@@ -693,3 +693,56 @@ Esta versión reduce el plan original de once fases a siete fases obligatorias y
 3. evitar métricas infladas mediante un protocolo temporal estricto y, cuando sea posible, corridas independientes.
 
 La simplificación no disminuye el rigor: elimina burocracia, preserva reproducibilidad y dirige el esfuerzo hacia la validez de los resultados necesarios para cumplir el objetivo general.
+
+---
+
+# 13. Resultados de F2 — Inventario, Diccionario y Auditoría de Datos
+
+*(Sección poblada al completar F2 — 2026-07-08)*
+
+## 13.1 Mapa de procedencia: archivo raw → clase F0–F8
+
+| Archivo raw | Clase | Switch | Componente | Tipo de falla | Muestras |
+|---|---|---|---|---|---:|
+| `normal_operation/NORMAL_OP.csv` | F0 | — | Todos normales | Operación normal | 4 295 |
+| `fault_scenarios/HB2_HIGH_SIDE_OC.csv` | F1 | S3 (HB2-HS) | IGBT lado alto HB2 | Circuito abierto | 692 |
+| `fault_scenarios/HB3_LOW_SIDE_OC.csv` | F2 | S6 (HB3-LS) | IGBT lado bajo HB3 | Circuito abierto | 1 122 |
+| `fault_scenarios/HB1_LOW_SIDE_SC.csv` | F3 | S2 (HB1-LS) | IGBT lado bajo HB1 | Cortocircuito | 407 |
+| `fault_scenarios/HB2_HIGH_SIDE_SC.csv` | F4 | S3 (HB2-HS) | IGBT lado alto HB2 | Cortocircuito | 341 |
+| `fault_scenarios/HB3_HIGH_SIDE_SC.csv` | F5 | S5 (HB3-HS) | IGBT lado alto HB3 | Cortocircuito | 412 |
+| `fault_scenarios/HB1_OVER_TEMP.csv` | F6 | — | Half-bridge 1 | Sobretemperatura | 854 |
+| `fault_scenarios/HB1&2_OVER_TEMP.csv` | F7 | — | Half-bridge 1 y 2 | Sobretemperatura | 1 735 |
+| `fault_scenarios/HB3_OVER_TEMP.csv` | F8 | — | Half-bridge 3 | Sobretemperatura | 1 034 |
+| **Total** | | | | | **10 892** |
+
+Topología: S1=HB1-HS, S2=HB1-LS, S3=HB2-HS, S4=HB2-LS, S5=HB3-HS, S6=HB3-LS. S4 no presenta falla en este dataset.
+
+## 13.2 Diccionario de datos validado
+
+| Variable | Sensor | Unidad en dataset | Rango observado | Varianza | Uso |
+|---|---|---|---|---|---|
+| Ia | ACS712 20A (fase A) | Cuentas ADC 0–1023 | 350–651 | 5 310 | Predictor |
+| Ib | ACS712 20A (fase B) | Cuentas ADC 0–1023 | 355–647 | 6 399 | Predictor |
+| VDC | ACS712 + R=100 Ω | Cuentas ADC 0–1023 | 494–518 | 1.5 | Predictor (baja varianza) |
+| IDC | ACS712 20A (DC) | Cuentas ADC 0–1023 | 488–517 | 1.9 | Predictor (baja varianza) |
+| T1 | NTC NTCLE413 — HB1 (inversa) | Cuentas ADC 0–1023 | 281–554 | 4 379 | Predictor |
+| T2 | NTC NTCLE413 — HB2 (inversa) | Cuentas ADC 0–1023 | 357–542 | 1 108 | Predictor |
+| T3 | NTC NTCLE413 — HB3 (inversa) | Cuentas ADC 0–1023 | 317–533 | 1 016 | Predictor |
+| VD | ACS712 (diferencial) | Cuentas ADC 0–1023 | 494–523 | 1.4 | Predictor (baja varianza) |
+| FDD | Etiqueta manual | Categórica F0–F8 | — | — | **Target — nunca predictor** |
+
+Nota: T1, T2, T3 son inversamente proporcionales a la temperatura real (NTC + divisor de voltaje). La calibración a °C existe en `thermistor_calib_data/` pero no se aplica; se mantienen cuentas ADC.
+
+## 13.3 Calidad de datos (sobre raw_data/dataset_CSV.csv)
+
+- Nulos: 0 en todas las columnas
+- Infinitos: 0
+- Duplicados exactos: 17 (0.16%) — se eliminan en `build_dataset.py`
+- Columnas constantes: ninguna
+- Rango ADC: todos dentro de 0–1023
+
+## 13.4 Limitación estructural F6–F8 — Confound de temperatura absoluta
+
+AUC de temperatura sola para separar clases de sobretemperatura ≥ 0.998. El índice temporal también separa F6 y F8 con AUC = 1.000. Esta limitación se declara en las conclusiones del trabajo. Mitigación: feature `Temp_Diff_Max` a calcular en F3.
+
+**Gate G1 — Datos confiables: APROBADO (2026-07-08)**

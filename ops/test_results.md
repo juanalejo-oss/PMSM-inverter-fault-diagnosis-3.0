@@ -10,7 +10,7 @@
 
 | ID | Prueba | Estado | Fase | Fecha |
 |----|--------|--------|------|-------|
-| T1 | Integridad de datos | PENDIENTE | F2–F3 | — |
+| T1 | Integridad de datos | PARCIAL (F2 OK, falta canónico) | F2–F3 | 2026-07-08 |
 | T2 | Procedencia | PENDIENTE | F2–F3 | — |
 | T3 | Antífuga | PENDIENTE | F3–F4 | — |
 | T4 | Split | PENDIENTE | F4 | — |
@@ -32,7 +32,14 @@
 - [ ] Columnas constantes (varianza = 0)
 - [ ] Rango físicamente plausible por variable (0–1023 para ADC)
 
-**Resultado:** PENDIENTE — se ejecuta en F2/F3 sobre `data/processed/dataset_canonical.csv`
+**Resultado F2 (sobre raw_data/dataset_CSV.csv — 2026-07-08):**
+- [x] Nulos por columna: **0** en todas (Ia, Ib, VDC, IDC, T1, T2, T3, VD, FDD)
+- [x] Infinitos por columna: **0** en todas
+- [x] Duplicados exactos (todas las columnas): **17 filas** (0.16% de 10 892) → se eliminarán en `build_dataset.py` (ver D-F2-004)
+- [x] Columnas constantes: **ninguna** — varianza mínima = 1.4 (VD), todas tienen varianza > 0
+- [x] Rango ADC plausible (0–1023): Ia 350–651, Ib 355–647, VDC 494–518, IDC 488–517, T1 281–554, T2 357–542, T3 317–533, VD 494–523
+
+**Estado:** PARCIAL — se confirma sobre `dataset_canonical.csv` en F3
 
 ---
 
@@ -139,15 +146,39 @@
 
 ### QA-F2-01 — Diagnóstico de confound F6–F8 (temperatura absoluta)
 
-**Criterio:** AUC de temperatura absoluta (T1, T2 o T3) como predictor univariado de clases de sobretemperatura, calculado sobre el dataset completo. Si AUC > 0.85, declarar como limitación y considerar feature diferencial `Temp_Diff_Max`.
+**Criterio:** AUC > 0.85 → declarar limitación y considerar feature diferencial `Temp_Diff_Max`.
 
-**Resultado:** PENDIENTE
+**Resultado (2026-07-08) — CONFIRMADO, AUC CRÍTICO:**
+
+| Clase | Sensor | AUC (vs otras clases OT) | AUC (vs F0) |
+|-------|--------|--------------------------|-------------|
+| F6 | T1 | **0.998** | **1.000** |
+| F6 | T2 | 0.968 | 0.975 |
+| F6 | T3 | 0.905 | 0.639 |
+| F7 | T1 | 0.549 | **1.000** |
+| F7 | T2 | 0.867 | **0.998** |
+| F7 | T3 | 0.616 | 0.696 |
+| F8 | T1 | **1.000** | 0.986 |
+| F8 | T2 | 0.535 | **1.000** |
+| F8 | T3 | **1.000** | **1.000** |
+
+**Interpretación física:** En cuentas ADC, el termistor NTC en divisor de voltaje produce valores MENORES cuando la temperatura real es MAYOR. Las medias por clase confirman esto: F0 (normal): T1≈510, T2≈501, T3≈476. F6 (HB1 caliente): T1≈319. F8 (HB3 caliente): T3≈376.
+
+**Decisión:** Limitación estructural confirmada (ver D-F2-006). La temperatura absoluta sola separa casi perfectamente las clases de sobretemperatura. El modelo puede aprender nivel térmico absoluto en lugar de la firma dinámica de la falla. Se requiere análisis de feature `Temp_Diff_Max` en F3 y análisis de importancia en F5.
 
 ### QA-F2-02 — Diagnóstico de confound F6–F8 (índice temporal)
 
-**Criterio:** AUC del índice de fila (posición temporal) como predictor univariado de clases de sobretemperatura. Si AUC > 0.75, declarar como limitación.
+**Criterio:** AUC > 0.75 → declarar limitación.
 
-**Resultado:** PENDIENTE
+**Resultado (2026-07-08) — CONFIRMADO:**
+
+| Clase | AUC (índice de fila vs otras clases OT) |
+|-------|----------------------------------------|
+| F6 | **1.000** |
+| F7 | 0.548 |
+| F8 | **1.000** |
+
+**Interpretación:** Las muestras de F6 y F8 están completamente separadas temporalmente del resto de clases OT. Esto confirma que el orden de concatenación en el dataset CSV introduce fuga temporal. Se debe aplicar split estrictamente temporal por clase en F4 para que el test corresponda al final de cada corrida, no a una mezcla. La variable índice de fila (posición en el CSV) nunca debe ser predictor.
 
 ---
 

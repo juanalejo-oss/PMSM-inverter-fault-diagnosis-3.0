@@ -135,4 +135,117 @@ Los directorios `ops/`, `src/`, `outputs/` y `manuscript/` se crean según la re
 
 ---
 
-*Última actualización: 2026-06-26 — F1 completada, G1 pendiente de F2.*
+---
+
+## F2 — Auditoría Física y de Datos
+
+### D-F2-001 — Mapa de procedencia archivo raw → clase F0–F8
+
+**Fecha:** 2026-07-08  
+**Decisión:** Se establece el mapeo definitivo entre archivos raw y clases de falla. El nombre de archivo usa notación HB (half-bridge); `fault_definitions.csv` usa notación de switch (S1–S6). La equivalencia física es:
+
+| Archivo raw | Clase | Switch | Tipo | Componente |
+|---|---|---|---|---|
+| `NORMAL_OP.csv` | F0 | — | Normal | — |
+| `HB2_HIGH_SIDE_OC.csv` | F1 | S3 | OC lado alto | HB2 |
+| `HB3_LOW_SIDE_OC.csv` | F2 | S6 | OC lado bajo | HB3 |
+| `HB1_LOW_SIDE_SC.csv` | F3 | S2 | SC lado bajo | HB1 |
+| `HB2_HIGH_SIDE_SC.csv` | F4 | S3 | SC lado alto | HB2 |
+| `HB3_HIGH_SIDE_SC.csv` | F5 | S5 | SC lado alto | HB3 |
+| `HB1_OVER_TEMP.csv` | F6 | — | Sobretemperatura | HB1 |
+| `HB1&2_OVER_TEMP.csv` | F7 | — | Sobretemperatura | HB1+HB2 |
+| `HB3_OVER_TEMP.csv` | F8 | — | Sobretemperatura | HB3 |
+
+Topología de switches: S1=HB1-HS, S2=HB1-LS, S3=HB2-HS, S4=HB2-LS (sin falla en dataset), S5=HB3-HS, S6=HB3-LS.  
+**Autorizado por:** Auditor de datos
+
+---
+
+### D-F2-002 — Convención ADC y dirección de los termistores
+
+**Fecha:** 2026-07-08  
+**Decisión:** Todas las variables se almacenan en cuentas ADC (0–1023). Los sensores de corriente (ACS712 20A, 100 mV/A) y voltaje DC (ACS712 en serie con 100 Ω, 100 mV/V) se leen directamente como voltaje proporcional. Los termistores (NTCLE413, NTC 10k + divisor de voltaje 10k) producen valores ADC **inversamente proporcionales** a la temperatura real: a mayor temperatura, menor resistencia NTC, menor voltaje, menor ADC.
+
+- T1, T2, T3 en cuentas ADC = temperatura inversa (sin calibración a °C verificada externamente).
+- En operación normal: T1≈510, T2≈501, T3≈476 ADC.
+- En sobretemperatura: T1≈319 (F6-HB1 caliente), T1≈369 (F7), T3≈376 (F8-HB3 caliente).
+- La calibración en `thermistor_calib_data/` existe pero no se aplica en el dataset raw. Se mantienen cuentas ADC en el dataset canónico (decisión de F2).
+
+**Justificación:** La calibración física no ha sido verificada externamente para este banco. Convertir a °C introduciría una transformación monotónica que no cambia la información discriminante. Se documenta como limitación de interpretabilidad.  
+**Autorizado por:** Auditor de datos
+
+---
+
+### D-F2-003 — Variables de baja varianza: VDC, IDC, VD
+
+**Fecha:** 2026-07-08  
+**Decisión:** Las variables VDC (var=1.5, rango 494–518), IDC (var=1.9, rango 488–517) y VD (var=1.4, rango 494–523) tienen varianza extremadamente baja en comparación con Ia (var=5310), Ib (var=6399), T1 (var=4379). Se **mantienen como predictores en Nivel 1** por las siguientes razones:
+1. No son constantes; tienen varianza > 0.
+2. Pueden capturar señales de falla sutiles (cambios de 1–5 ADC en bus DC).
+3. La eliminación a priori requiere justificación física más sólida que la varianza global.
+
+El análisis de importancia en F5 determinará su contribución real al modelo.  
+**Autorizado por:** Auditor de datos
+
+---
+
+### D-F2-004 — Tratamiento de duplicados exactos
+
+**Fecha:** 2026-07-08  
+**Decisión:** Se encontraron **17 filas duplicadas exactas** (0.16% de 10 892 muestras). Se eliminarán en `src/build_dataset.py` usando `drop_duplicates()` sobre todas las columnas, manteniendo la primera ocurrencia. Justificación: los duplicados exactos son inconsistentes con un sistema de adquisición continua a ~10 Hz; probablemente artefactos de concatenación o lectura del archivo. El impacto es despreciable (< 0.2%).  
+**Autorizado por:** Auditor de datos + Ingeniero de pipeline
+
+---
+
+### D-F2-005 — Variables prohibidas como predictores (confirmación F2)
+
+**Fecha:** 2026-07-08  
+**Decisión:** Se confirma y amplía la lista de variables prohibidas como predictores (D-F1-005):
+- `Timestamp` (columna implícita en archivos raw — no se transfiere al dataset consolidado, confirmar en build_dataset.py)
+- `FDD` — etiqueta de clase (target)
+- `source_file` — metadato de procedencia
+- `run_id` — metadato de procedencia
+- Índice de fila (posición en el CSV)
+
+Adicionalmente: si se generan features `*_MovingAvg` o `*_RateOfChange`, deben calcularse **dentro** de cada partición, nunca sobre la serie completa.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F2-006 — Limitación estructural F6–F8: confound de temperatura absoluta CONFIRMADO
+
+**Fecha:** 2026-07-08  
+**Decisión:** El diagnóstico de confound (QA-F2-01 y QA-F2-02 en `ops/test_results.md`) confirma con AUC ≥ 0.998 que la temperatura absoluta (T1, T2 o T3 en cuentas ADC) sola separa casi perfectamente las clases de sobretemperatura entre sí y respecto a F0. El índice temporal también separa perfectamente F6 y F8 del resto de clases OT (AUC = 1.000).
+
+**Implicaciones obligatorias para las siguientes fases:**
+1. **F3:** Calcular feature diferencial `Temp_Diff_Max = max(T_ref) - min(T1, T2, T3)` donde `T_ref` es la mediana de temperatura en F0 por sensor. Incluirlo como predictor alternativo en el análisis.
+2. **F4:** Verificar que el split temporal no asigne sistemáticamente temperaturas más altas al test set que al train set dentro de las corridas F6–F8.
+3. **F5:** Reportar importancia de T1/T2/T3 absolutas vs `Temp_Diff_Max` en el modelo candidato.
+4. **F6/F7:** Si el modelo usa temperatura absoluta, declarar explícitamente: *"La clasificación de F6–F8 refleja el nivel térmico de régimen permanente, no la firma diferencial dinámica de la falla."*
+5. **Conclusiones:** Esta limitación se declara en la sección de limitaciones del manuscrito, independientemente del resultado.
+
+**Autorizado por:** Integrador
+
+---
+
+### D-F2-007 — Gate G1 — Datos confiables
+
+**Fecha:** 2026-07-08  
+**Decisión: APROBADO**
+
+Evidencia verificada:
+
+| Criterio G1 | Estado |
+|---|---|
+| Cada clase F0–F8 tiene definición física trazable | ✓ (D-F2-001) |
+| Cada predictor tiene procedencia y significado conocido | ✓ (D-F2-002, D-F2-003) |
+| Archivos defectuosos o derivados corruptos excluidos | ✓ (no se encontraron archivos defectuosos; 17 duplicados se eliminan en build_dataset.py) |
+| Timestamp, source_file, run_id e índices no son predictores | ✓ (D-F2-005) |
+| Incertidumbres no resueltas declaradas como limitaciones | ✓ (D-F2-002: calibración °C; D-F2-006: confound F6–F8) |
+
+**Los datos pueden entrar al pipeline. F3 puede iniciarse.**  
+**Autorizado por:** Integrador
+
+---
+
+*Última actualización: 2026-07-08 — F2 completada, G1 APROBADO.*
