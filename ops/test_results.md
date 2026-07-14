@@ -10,7 +10,7 @@
 
 | ID | Prueba | Estado | Fase | Fecha |
 |----|--------|--------|------|-------|
-| T1 | Integridad de datos | PARCIAL (F2 OK, falta canónico) | F2–F3 | 2026-07-08 |
+| T1 | Integridad de datos | PARCIAL (F2 OK via script, falta canónico) | F2–F3 | 2026-07-13 |
 | T2 | Procedencia | PENDIENTE | F2–F3 | — |
 | T3 | Antífuga | PENDIENTE | F3–F4 | — |
 | T4 | Split | PENDIENTE | F4 | — |
@@ -140,9 +140,36 @@
 
 ---
 
-## Pruebas Adicionales de F2 (QA de Datos)
+## Pruebas QA de F2 — COMPLETADAS (reproducibles por src/analyze_data.py)
 
-*(Se registran aquí al ejecutar la auditoría de datos en F2)*
+*Todas reproducibles ejecutando: `python src/analyze_data.py`*
+
+### QA-F2-03 — Integridad del dataset raw
+
+**Criterio:** 0 nulos, 0 infinitos, 0 columnas constantes, todos los valores en rango ADC 0–1023. Total de muestras = 10 892.
+
+**Resultado (2026-07-13) — COMPLETADO (reproducible):**
+
+| Verificación | Resultado | Estado |
+|---|---|---|
+| Nulos | 0 | PASS |
+| Infinitos | 0 | PASS |
+| Columnas constantes | 0 | PASS |
+| Valores fuera de 0–1023 | 0 | PASS |
+| Duplicados exactos | 17 (0.16%) | ACCION → eliminar en build_dataset.py |
+| Total muestras | 10 892 | PASS |
+
+Script: `src/analyze_data.py` → `outputs/tables/f2_data_quality.csv`
+
+### QA-F2-04 — Distribución de clases y desbalance
+
+**Criterio:** Documentar distribución completa F0–F8. Si razón máxima de desbalance > 5:1, se requieren pesos de clase en entrenamiento.
+
+**Resultado (2026-07-13) — COMPLETADO:**
+
+Razón máxima de desbalance: F0/F4 = 4295/341 = **12.6:1** → pesos de clase **obligatorios** en F5.
+
+Script: `src/analyze_data.py` → `outputs/tables/f2_class_distribution.csv` · `outputs/figures/f2_class_distribution.png`
 
 ### QA-F2-01 — Diagnóstico de confound F6–F8 (temperatura absoluta)
 
@@ -166,6 +193,10 @@
 
 **Decisión:** Limitación estructural confirmada (ver D-F2-006). La temperatura absoluta sola separa casi perfectamente las clases de sobretemperatura. El modelo puede aprender nivel térmico absoluto en lugar de la firma dinámica de la falla. Se requiere análisis de feature `Temp_Diff_Max` en F3 y análisis de importancia en F5.
 
+Script: `src/analyze_data.py` → `outputs/tables/f2_thermal_confound_auc.csv` · `outputs/figures/f2_thermal_signatures_by_class.png`
+
+**Estado: COMPLETADO (2026-07-13)**
+
 ### QA-F2-02 — Diagnóstico de confound F6–F8 (índice temporal)
 
 **Criterio:** AUC > 0.75 → declarar limitación.
@@ -179,6 +210,10 @@
 | F8 | **1.000** |
 
 **Interpretación:** Las muestras de F6 y F8 están completamente separadas temporalmente del resto de clases OT. Esto confirma que el orden de concatenación en el dataset CSV introduce fuga temporal. Se debe aplicar split estrictamente temporal por clase en F4 para que el test corresponda al final de cada corrida, no a una mezcla. La variable índice de fila (posición en el CSV) nunca debe ser predictor.
+
+Script: `src/analyze_data.py` → `outputs/tables/f2_temporal_confound_auc.csv` · `outputs/figures/f2_temporal_order_by_class.png`
+
+**Estado: COMPLETADO (2026-07-13)**
 
 ---
 

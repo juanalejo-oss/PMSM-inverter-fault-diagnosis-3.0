@@ -1,10 +1,10 @@
-﻿Class , Location , Description , Samples 
- F0 , No fault , Normal operating condition ,4295
- F1 , S3 , High-side OC fault ,692
- F2 , S6 , Low-side OC fault ,1122
- F3 , S2 , Low-side SC fault ,407
- F4 , S3 , High-side SC fault ,341
- F5 , S5 , High-side SC fault ,412
- F6 , HB1 , Overheating fault ,854
- F7 , HB1 & HB2 , Overheating fault ,1735
- F8 , HB3 , Overheating fault ,1034
+class,location,description,fault_family,samples,source_file
+F0,None,Normal operating condition,Normal,4295,NORMAL_OP.csv
+F1,S3 (HB2 high-side),High-side open-circuit fault,OC,692,HB2_HIGH_SIDE_OC.csv
+F2,S6 (HB3 low-side),Low-side open-circuit fault,OC,1122,HB3_LOW_SIDE_OC.csv
+F3,S2 (HB1 low-side),Low-side short-circuit fault,SC,407,HB1_LOW_SIDE_SC.csv
+F4,S3 (HB2 high-side),High-side short-circuit fault,SC,341,HB2_HIGH_SIDE_SC.csv
+F5,S5 (HB3 high-side),High-side short-circuit fault,SC,412,HB3_HIGH_SIDE_SC.csv
+F6,HB1,Overheating fault (single half-bridge),Thermal,854,HB1_OVER_TEMP.csv
+F7,HB1 and HB2,Overheating fault (two half-bridges),Thermal,1735,HB1&2_OVER_TEMP.csv
+F8,HB3,Overheating fault (single half-bridge),Thermal,1034,HB3_OVER_TEMP.csv

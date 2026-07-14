@@ -11,11 +11,13 @@
 
 | Gate | Descripción | Estado | Fecha |
 |------|-------------|--------|-------|
-| G1 — Datos confiables | Los datos pueden entrar al pipeline | PENDIENTE | — |
+| G1 — Datos confiables | Los datos pueden entrar al pipeline | **APROBADO** | 2026-07-08 |
 | G2 — Protocolo válido | Puede comenzar el entrenamiento | PENDIENTE | — |
 | G3 — Modelo candidato | Puede abrirse el test final | PENDIENTE | — |
 | G4 — Cierre científico | El trabajo está listo para informe | PENDIENTE | — |
 | G5-VEX — Validación externa | Opcional: generalización experimental | NO ACTIVADO | — |
+
+> **Nota operativa G1:** Los datos están habilitados para entrar a F3. Antes de iniciar F4, los resultados de F2 deben ser completamente reproducibles desde `src/analyze_data.py` y el dataset canónico debe pasar las pruebas T1–T3.
 
 ---
 
@@ -90,15 +92,39 @@ Cualquier excepción debe quedar registrada y aprobada explícitamente en este r
 
 ---
 
-### D-F1-006 — Criterios de éxito mínimos (pre-definidos antes de entrenar)
+### D-F1-006 — Criterios de éxito (revisados 2026-07-13 por indicación del tutor)
 
-**Fecha:** 2026-06-26  
-**Decisión:** El trabajo se considera exitoso si cumple todos los siguientes criterios en el test final (a definirse exactamente en F4):
-- Clasificación binaria: recall de falla ≥ 0.85 y tasa de falsas alarmas ≤ 0.15
-- Clasificación multiclase: macro-F1 ≥ 0.75
-- El modelo candidato supera al menos un baseline físico en macro-F1 en validación
-- Resultados reproducibles: scripts regeneran el dataset y las métricas
-- No se usa ninguna variable prohibida
+**Fecha original:** 2026-06-26 | **Revisión:** 2026-07-13
+
+**Corrección:** Los criterios originales mezclaban condiciones de validez metodológica con métricas de desempeño. Se separan en dos categorías distintas.
+
+#### Condiciones de validez metodológica (no negociables — falla = trabajo inválido)
+
+- No usar `Timestamp`, `FDD`, `source_file`, `run_id`, índice de fila ni nombres de archivo como predictores.
+- Usar split temporal bloqueado por clase/corrida (sin solapamiento entre train, validation y test).
+- Ajustar escalamiento, imputación, selección y tuning exclusivamente con datos de train.
+- No abrir el test final antes de congelar el modelo candidato.
+- Dataset canónico regenerable desde raw mediante `src/build_dataset.py`.
+
+#### Criterios mínimos de desempeño académico (se confirman en F4 antes del entrenamiento)
+
+| Métrica | Umbral mínimo | Clasificación |
+|---|---|---|
+| Recall binario de falla | ≥ 0.90 | Binaria |
+| Specificity | ≥ 0.90 | Binaria |
+| False alarm rate | ≤ 0.10 | Binaria |
+| Macro-F1 | ≥ 0.80 | Multiclase |
+| Balanced accuracy | ≥ 0.80 | Multiclase |
+| Recall por clase (F3–F5 críticas) | ≥ 0.75 | Multiclase |
+| Recall y F1 por clase | Reportar todas | Multiclase |
+| Comparación vs baseline físico | Obligatoria | Ambas |
+| Comparación vs baseline supervisado simple | Obligatoria | Ambas |
+| Comparación vs baseline térmico (F6–F8) | Obligatoria | Multiclase |
+
+**Nota importante:** Estos umbrales son criterios de validación interna para una tesis académica, **no** criterios de despliegue industrial. Una tasa de falsas alarmas de 10 % o un recall de 90 % no son aceptables en muchas aplicaciones reales. Las conclusiones deben declarar este alcance explícitamente.
+
+**Nota:** Si algún umbral resulta inalcanzable por limitaciones estructurales del dataset (e.g., confound F6–F8), se documenta como limitación del trabajo en F6/F7. No se relaja el protocolo metodológico.  
+**Autorizado por:** Integrador (revisión por tutor 2026-07-13)
 
 **Nota:** Estos umbrales son orientativos y se confirman/ajustan en F4 (gate G2) antes de entrenar. Si los umbrales resultan inalcanzables por limitaciones del dataset, se documenta como limitación del trabajo, no se relaja el protocolo.  
 **Autorizado por:** Integrador
@@ -131,9 +157,28 @@ Los directorios `ops/`, `src/`, `outputs/` y `manuscript/` se crean según la re
 
 | Gate | Fecha | Decisión | Evidencia adjunta |
 |------|-------|----------|-------------------|
-| — | — | — | — |
+| G1 — Datos confiables | 2026-07-08 | APROBADO | D-F2-007; QA-F2-01/02 en test_results.md |
 
 ---
+
+### D-F1-009 — Cierre formal de F1
+
+**Fecha:** 2026-07-13  
+**Decisión:** F1 se considera completada. Evidencia:
+
+- Alcance congelado: clasificación supervisada *offline*, validación interna temporal.
+- Tareas binaria (F0 vs F1–F8) y multiclase (F0–F8) definidas con métricas primarias.
+- Claims permitidos y prohibidos registrados formalmente (D-F1-004).
+- Variables prohibidas como predictores declaradas (D-F1-005, confirmado en D-F2-005).
+- Condiciones de validez metodológica separadas de criterios de desempeño (D-F1-006 revisado).
+- Módulo VEX declarado opcional (D-F1-003).
+- Matriz de trazabilidad inicial creada (`ops/traceability.csv`).
+
+**Salvedades:**
+- Los criterios cuantitativos de desempeño quedan como preliminares y deben confirmarse en F4 antes de cualquier entrenamiento.
+- Los criterios no son criterios de despliegue industrial; son umbrales de validación interna para una tesis académica.
+
+**Autorizado por:** Integrador (revisión por tutor 2026-07-13)
 
 ---
 
@@ -248,4 +293,34 @@ Evidencia verificada:
 
 ---
 
-*Última actualización: 2026-07-08 — F2 completada, G1 APROBADO.*
+### D-F2-007b — Precisión sobre calibración ADC → °C (adición 2026-07-13)
+
+**Fecha:** 2026-07-13  
+**Decisión:** Complemento a D-F2-002. La conversión a °C **no se usará como predictor ni como base de claims físicos cuantitativos** en ninguna fase. Las conclusiones térmicas se expresarán en términos relativos de cuentas ADC, salvo que se valide formalmente la calibración con datos independientes. Esto evita afirmaciones del tipo "temperatura de X °C" sin respaldo experimental verificado.  
+**Autorizado por:** Integrador (revisión por tutor 2026-07-13)
+
+---
+
+### D-F2-008 — Cierre formal de F2 con salvedad reproducible
+
+**Fecha:** 2026-07-13  
+**Decisión:** F2 se considera completada. Evidencia documentada:
+
+- Inventario completo de archivos raw con mapeo a F0–F8 (D-F2-001).
+- Diccionario de datos validado: 8 predictores con sensor, principio y rango (D-F2-002, D-F2-003).
+- Variables prohibidas confirmadas (D-F2-005).
+- Calidad de datos verificada: 0 nulos, 0 infinitos, 17 duplicados a eliminar (D-F2-004).
+- Confound F6–F8 confirmado con AUC ≥ 0.998 (D-F2-006; QA-F2-01, QA-F2-02).
+- Gate G1 aprobado (D-F2-007).
+
+**Salvedad operativa (indicación del tutor 2026-07-13):**  
+F2 está documentada pero aún no completamente reproducible. Antes de iniciar F4:
+1. `src/analyze_data.py` debe regenerar automáticamente todas las tablas y figuras de F2.
+2. El dataset canónico (`data/processed/dataset_canonical.csv`) debe pasar las pruebas T1–T3.
+3. Los resultados de `src/analyze_data.py` deben coincidir con los valores documentados en `ops/test_results.md`.
+
+**Autorizado por:** Integrador (revisión por tutor 2026-07-13)
+
+---
+
+*Última actualización: 2026-07-13 — F1 y F2 cerradas formalmente; G1 APROBADO; criterios de éxito separados en validez metodológica y desempeño académico.*

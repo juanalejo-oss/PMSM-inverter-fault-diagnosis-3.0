@@ -1,0 +1,8 @@
+verificacion,resultado,criterio_aceptacion,estado
+Nulos (todas las columnas),0,= 0,PASS
+Infinitos (predictores),0,= 0,PASS
+Duplicados exactos (todas las columnas),17,Eliminar en build_dataset.py,ACCION
+Duplicados en predictores,17,Confirmar en build_dataset.py,ACCION
+Columnas con varianza = 0,0,= 0,PASS
+Valores fuera de rango ADC 0–1023,0,= 0,PASS
+Total de muestras,10892,= 10 892,PASS

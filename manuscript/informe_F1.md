@@ -97,27 +97,96 @@ Fijar el objetivo defendible, el alcance, los criterios de éxito y la estructur
 
 ---
 
-## 8. Criterio de aceptación de F1
+## 8. Tabla F1.6 — Alcance vs No Alcance del Proyecto
+
+*(Revisión 2026-07-13 por indicación del tutor — pragmáticamente indispensable para la defensa)*
+
+| Dimensión | Dentro del alcance | Fuera del alcance |
+|---|---|---|
+| **Tipo de problema** | Clasificación supervisada *offline* de condiciones operativas en régimen permanente | Mantenimiento predictivo industrial desplegado |
+| **Datos** | Dataset Bacha et al. (2025) — banco experimental inversor-PMSM | Nuevas corridas independientes no disponibles |
+| **Validación** | Interna temporal sobre el mismo banco | Generalización a corridas nuevas o sistemas distintos |
+| **Fallas cubiertas** | F0–F8 previamente etiquetadas | Fallas incipientes no etiquetadas o transiciones dinámicas |
+| **Salida del modelo** | Clase de condición operativa discreta | RUL, tiempo hasta falla, degradación continua |
+| **Despliegue** | Offline / diagnóstico diferido | Tiempo real, HIL, sistema embebido industrial |
+| **Metrología térmica** | Cuentas ADC (relación inversa con temp. real) | Temperatura calibrada en °C con verificación externa |
+| **Validación externa** | No incluida (módulo VEX opcional) | Generalización universal a todo sistema PMSM |
+
+---
+
+## 9. Tabla F1.7 — Claims Permitidos y Prohibidos con Evidencia Requerida
+
+*(Revisión 2026-07-13 — operacionaliza la lista de claims como tabla de control)*
+
+| Claim | Estado | Evidencia necesaria |
+|---|---|---|
+| El algoritmo clasifica F0–F8 en el dataset disponible | **Permitido** | Métricas en test interno (F6) |
+| Las variables eléctricas y térmicas son discriminantes entre clases observadas | **Permitido** | Análisis F3 + comparación vs baseline (F5) |
+| El modelo supera a las reglas físicas simples en el dataset | **Permitido condicionado** | Comparación baseline físico vs ML en validation (F5) |
+| Los resultados son válidos bajo un protocolo sin fuga de información | **Permitido** | Pruebas T3–T5 aprobadas (F4) |
+| Generaliza a cualquier inversor PMSM o condición operativa | **Prohibido** | Requeriría módulo VEX con corridas independientes |
+| Detecta fallas tempranas o incipientes | **Prohibido** | Requeriría datos de transición, no régimen permanente |
+| Mejora la confiabilidad operacional de una planta industrial | **Prohibido** | Requeriría validación operacional en campo |
+| Precisión de 99 % con división aleatoria | **Prohibido** | Inflaría métricas por muestras correlacionadas temporalmente |
+| La temperatura detectada es X °C | **Prohibido sin calibración** | Requeriría validación formal de calibración termistor |
+
+---
+
+## 10. Tabla F1.8 — Criterios de Éxito Revisados (revisión 2026-07-13)
+
+*(Separación de condiciones de validez metodológica y criterios de desempeño académico)*
+
+### Condiciones de validez metodológica (no negociables)
+
+| Condición | Verificación |
+|---|---|
+| No usar Timestamp, FDD, source_file, run_id, índice de fila como predictores | Pruebas T2, T3 |
+| Split temporal bloqueado por clase/corrida — sin solapamiento | Prueba T4 |
+| Escalamiento, imputación, selección y tuning solo con train | Prueba T5 |
+| No abrir el test final antes de congelar el modelo candidato | Gate G3 |
+| Dataset canónico regenerable desde raw | Prueba T6 |
+
+### Criterios mínimos de desempeño académico (umbrales preliminares — confirmar en F4)
+
+| Métrica | Umbral | Clasificación |
+|---|---|---|
+| Recall binario de falla | ≥ 0.90 | Binaria |
+| Specificity | ≥ 0.90 | Binaria |
+| False alarm rate | ≤ 0.10 | Binaria |
+| Macro-F1 | ≥ 0.80 | Multiclase |
+| Balanced accuracy | ≥ 0.80 | Multiclase |
+| Recall por clase — F3, F4, F5 (críticas) | ≥ 0.75 | Multiclase |
+| Recall y F1 por las 9 clases | Reportar todas | Multiclase |
+| Comparación vs baseline físico | Obligatoria | Ambas |
+| Comparación vs baseline supervisado simple | Obligatoria | Ambas |
+| Comparación vs baseline térmico para F6–F8 | Obligatoria | Multiclase |
+
+> **Advertencia:** Estos son criterios de validación interna para una tesis académica, **no** criterios de despliegue industrial. Una tasa de falsas alarmas de 10 % o un recall de 90 % pueden ser inaceptables en aplicaciones reales. Las conclusiones del trabajo deben declarar este alcance explícitamente.
+
+---
+
+## 11. Criterio de aceptación de F1
 
 > El proyecto tiene alcance congelado, objetivos medibles y una declaración explícita de qué no se pretende demostrar.
 
 **Verificación:**
 
 - [x] Clasificación binaria y multiclase definidas con métricas primarias y secundarias
-- [x] Claims permitidos registrados y fundamentados
-- [x] Claims prohibidos registrados con condición de bloqueo (BLOCKED)
+- [x] Condiciones de validez metodológica separadas de criterios de desempeño (revisión 2026-07-13)
+- [x] Claims permitidos, condicionados y prohibidos tabulados con evidencia requerida
+- [x] Tabla explícita de alcance vs no alcance
 - [x] Módulo VEX declarado como opcional y no condicionante del cierre
-- [x] Variables prohibidas como predictores declaradas formalmente
-- [x] Criterios de éxito mínimos pre-fijados antes de cualquier entrenamiento
-- [x] Limitación estructural de F6–F8 declarada anticipadamente
-- [x] Artefactos de control creados: `ops/traceability.csv`, `ops/decision_log.md`, `ops/test_results.md`
+- [x] Variables prohibidas declaradas formalmente (D-F1-005)
+- [x] Limitación estructural de F6–F8 declarada anticipadamente (D-F1-007)
+- [x] Cierre formal registrado en ops/decision_log.md (D-F1-009)
+- [x] Artefactos de control: `ops/traceability.csv`, `ops/decision_log.md`, `ops/test_results.md`
 
-**Resultado: APROBADO — F2 puede iniciarse.**
+**Resultado: APROBADO — F2 completada y G1 APROBADO.**
 
 ---
 
 *Artefactos trazables de esta fase:*  
 - `Plan_Maestro_Ejecutar.md` — Contrato científico central  
 - `ops/traceability.csv` — Matriz objetivo–evidencia–script–output  
-- `ops/decision_log.md` — Decisiones D-F1-001 a D-F1-008  
+- `ops/decision_log.md` — Decisiones D-F1-001 a D-F1-009  
 - `ops/test_results.md` — Plantilla de pruebas T1–T8  
