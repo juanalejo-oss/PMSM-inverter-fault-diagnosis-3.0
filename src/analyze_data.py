@@ -1,8 +1,9 @@
 """
 F2 - Auditoría física y de datos
-Genera todas las tablas y figuras de la Fase F2.
+F3 - Análisis de pertinencia del dataset canónico
+Genera todas las tablas y figuras de las fases F2 y F3.
 
-Outputs generados:
+Outputs generados (F2):
   outputs/tables/f2_data_quality.csv
   outputs/tables/f2_class_distribution.csv
   outputs/tables/f2_variable_ranges.csv
@@ -13,8 +14,13 @@ Outputs generados:
   outputs/figures/f2_thermal_signatures_by_class.png
   outputs/figures/f2_temporal_order_by_class.png
 
-Fuente de datos: raw_data/dataset_CSV.csv
+Outputs generados (F3):
+  outputs/figures/series_temporales.png
+  outputs/figures/correlacion.png
+
+Fuente de datos: raw_data/dataset_CSV.csv (F2), data/processed/dataset_canonical.csv (F3)
 Ejecución: python src/analyze_data.py
+Requisito previo F3: ejecutar antes python src/build_dataset.py
 """
 
 import os
@@ -31,7 +37,8 @@ warnings.filterwarnings("ignore")
 
 # ── Rutas ──────────────────────────────────────────────────────────────────────
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW_CSV   = os.path.join(ROOT, "raw_data", "dataset_CSV.csv")
+RAW_CSV      = os.path.join(ROOT, "raw_data", "dataset_CSV.csv")
+CANONICAL_CSV = os.path.join(ROOT, "data", "processed", "dataset_canonical.csv")
 OUT_TABLES = os.path.join(ROOT, "outputs", "tables")
 OUT_FIGS   = os.path.join(ROOT, "outputs", "figures")
 
@@ -356,7 +363,70 @@ plt.close(fig)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# 11. RESUMEN DE CONSOLA
+# 11. F3 — SERIES TEMPORALES REPRESENTATIVAS → series_temporales.png
+# ══════════════════════════════════════════════════════════════════════════════
+print("Generando series_temporales.png (F3)...")
+if not os.path.exists(CANONICAL_CSV):
+    print(f"  AVISO: no existe {CANONICAL_CSV}. Ejecute primero: python src/build_dataset.py")
+else:
+    dfc = pd.read_csv(CANONICAL_CSV)
+    # Una clase representativa de F0 y de cada familia de falla (OC, SC, Thermal)
+    REPRESENTATIVE = {"F0": "Normal", "F1": "OC", "F3": "SC", "F6": "Thermal"}
+    fig, axes = plt.subplots(len(REPRESENTATIVE), 1, figsize=(11, 9), sharex=False)
+    for ax, (cls, familia) in zip(axes, REPRESENTATIVE.items()):
+        sub = dfc[dfc["FDD"] == cls].reset_index(drop=True)
+        ax.plot(sub.index, sub["Ia"], label="Ia", linewidth=0.8, color="#4C72B0")
+        ax.plot(sub.index, sub["Ib"], label="Ib", linewidth=0.8, color="#DD8452")
+        ax.plot(sub.index, sub["T1"], label="T1", linewidth=0.8, color="#55A868")
+        ax.set_title(f"{cls} ({familia}) — n={len(sub)}", fontsize=10)
+        ax.set_ylabel("Cuentas ADC", fontsize=9)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.tick_params(labelsize=8)
+        ax.legend(fontsize=7, loc="upper right", framealpha=0.85)
+    axes[-1].set_xlabel("Índice de muestra dentro de la corrida (sin escala temporal verificada)", fontsize=9)
+    fig.suptitle(
+        "Series representativas por familia de falla — dataset canónico (cuentas ADC)",
+        fontsize=12, y=1.0,
+    )
+    plt.tight_layout()
+    fig.savefig(os.path.join(OUT_FIGS, "series_temporales.png"), dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 12. F3 — MATRIZ DE CORRELACIÓN DE PREDICTORES → correlacion.png
+# ══════════════════════════════════════════════════════════════════════════════
+print("Generando correlacion.png (F3)...")
+if os.path.exists(CANONICAL_CSV):
+    dfc = pd.read_csv(CANONICAL_CSV)
+    corr_cols = PRED_COLS + ["Temp_Diff_Max"]
+    corr = dfc[corr_cols].corr(method="pearson")
+
+    fig, ax = plt.subplots(figsize=(8, 7))
+    im = ax.imshow(corr.values, cmap="coolwarm", vmin=-1, vmax=1)
+    ax.set_xticks(range(len(corr_cols)))
+    ax.set_yticks(range(len(corr_cols)))
+    ax.set_xticklabels(corr_cols, rotation=45, ha="right", fontsize=9)
+    ax.set_yticklabels(corr_cols, fontsize=9)
+    for i in range(len(corr_cols)):
+        for j in range(len(corr_cols)):
+            ax.text(j, i, f"{corr.values[i, j]:.2f}", ha="center", va="center",
+                    fontsize=7.5, color="black")
+    fig.colorbar(im, ax=ax, shrink=0.8, label="Correlación de Pearson")
+    ax.set_title(
+        "Matriz de correlación de predictores — dataset canónico\n"
+        "(incluye Temp_Diff_Max; cuentas ADC, sin ventanas)",
+        fontsize=11,
+    )
+    plt.tight_layout()
+    fig.savefig(os.path.join(OUT_FIGS, "correlacion.png"), dpi=150, bbox_inches="tight")
+    plt.close(fig)
+else:
+    print(f"  AVISO: no existe {CANONICAL_CSV}. Ejecute primero: python src/build_dataset.py")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 13. RESUMEN DE CONSOLA
 # ══════════════════════════════════════════════════════════════════════════════
 print("\n" + "="*60)
 print("RESUMEN F2 — analyze_data.py completado")

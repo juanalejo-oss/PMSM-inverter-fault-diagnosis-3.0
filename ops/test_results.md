@@ -10,9 +10,9 @@
 
 | ID | Prueba | Estado | Fase | Fecha |
 |----|--------|--------|------|-------|
-| T1 | Integridad de datos | PARCIAL (F2 OK via script, falta canónico) | F2–F3 | 2026-07-13 |
-| T2 | Procedencia | PENDIENTE | F2–F3 | — |
-| T3 | Antífuga | PENDIENTE | F3–F4 | — |
+| T1 | Integridad de datos | PASS (confirmado sobre dataset_canonical.csv) | F2–F3 | 2026-09-06 |
+| T2 | Procedencia | PASS | F2–F3 | 2026-09-06 |
+| T3 | Antífuga | PARCIAL (lista de predictores OK, falta verificación de pipeline) | F3–F4 | 2026-09-06 |
 | T4 | Split | PENDIENTE | F4 | — |
 | T5 | Pipeline | PENDIENTE | F4–F5 | — |
 | T6 | Reproducibilidad | PENDIENTE | F5–F6 | — |
@@ -39,7 +39,14 @@
 - [x] Columnas constantes: **ninguna** — varianza mínima = 1.4 (VD), todas tienen varianza > 0
 - [x] Rango ADC plausible (0–1023): Ia 350–651, Ib 355–647, VDC 494–518, IDC 488–517, T1 281–554, T2 357–542, T3 317–533, VD 494–523
 
-**Estado:** PARCIAL — se confirma sobre `dataset_canonical.csv` en F3
+**Resultado F3 (sobre data/processed/dataset_canonical.csv — 2026-09-06, `src/build_dataset.py`):**
+- [x] Nulos por columna: **0**
+- [x] Infinitos por columna: **0**
+- [x] Duplicados exactos (Ia,Ib,VDC,IDC,T1,T2,T3,VD,FDD): **0** (17 eliminados respecto al raw, ver D-F3-004)
+- [x] Columnas constantes: **ninguna**
+- [x] Total muestras tras deduplicación: **10 875**
+
+**Estado:** PASS — confirmado sobre `dataset_canonical.csv` en F3 (D-F3-005)
 
 ---
 
@@ -48,12 +55,14 @@
 **Criterio de aceptación:** Cada fila del dataset canónico tiene columnas `source_file` y `run_id` derivadas de los archivos raw. Estas columnas no aparecen entre predictores.
 
 **Verificaciones requeridas:**
-- [ ] `source_file` presente en dataset canónico (no nula)
-- [ ] `run_id` presente en dataset canónico (no nulo)
-- [ ] `source_file` y `run_id` ausentes de la lista de features de cualquier modelo
-- [ ] Trazabilidad: cada valor de `source_file` corresponde a un archivo en `raw_data/`
+- [x] `source_file` presente en dataset canónico (no nula)
+- [x] `run_id` presente en dataset canónico (no nulo)
+- [x] `source_file` y `run_id` ausentes de la lista de features de cualquier modelo
+- [x] Trazabilidad: cada valor de `source_file` corresponde a un archivo en `raw_data/`
 
-**Resultado:** PENDIENTE — se ejecuta en F3 al construir `dataset_canonical.csv`
+**Resultado (2026-09-06, `src/build_dataset.py`):** `source_file` y `run_id` derivados del mapeo clase→archivo auditado en D-F2-001, sin nulos, marcados como `metadato_no_predictivo` en `outputs/tables/data_summary.csv` (D-F3-005).
+
+**Estado:** PASS
 
 ---
 
@@ -62,11 +71,12 @@
 **Criterio de aceptación:** `Timestamp`, índice de fila, `source_file`, `run_id` y etiqueta (`FDD`) no aparecen en predictores. Las features `*_MovingAvg` y `*_RateOfChange` se recalcularon estrictamente dentro de cada partición del split, no sobre la serie completa.
 
 **Verificaciones requeridas:**
-- [ ] Lista de predictores no contiene: Timestamp, source_file, run_id, FDD, índice de fila
-- [ ] Si existen features de ventana (MovingAvg, RateOfChange): recalculadas dentro de cada split
-- [ ] Inspección del pipeline: ninguna transformación usa datos de validation o test durante el ajuste
+- [x] Lista de predictores no contiene: Timestamp, source_file, run_id, FDD, índice de fila
+- [x] No existen features de ventana (`*_MovingAvg`, `*_RateOfChange`) en el dataset canónico de F3 — el legado `processed_data/converted_dataset.csv` que sí las contenía queda excluido del pipeline (D-F3-003)
+- [ ] `Temp_Diff_Max`, si se usa como predictor en F5, debe recalcularse por partición (mediana F0 de train únicamente) — pendiente de aplicar en F4 (D-F3-002)
+- [ ] Inspección del pipeline: ninguna transformación usa datos de validation o test durante el ajuste — pendiente, se define en F4
 
-**Resultado:** PENDIENTE — se ejecuta en F3/F4
+**Resultado:** PARCIAL — lista de predictores del dataset canónico confirmada limpia (F3); recalculo por partición de `Temp_Diff_Max` y verificación de pipeline pendientes en F4
 
 ---
 
@@ -217,4 +227,36 @@ Script: `src/analyze_data.py` → `outputs/tables/f2_temporal_confound_auc.csv` 
 
 ---
 
-*Última actualización: 2026-06-26 — Plantilla creada en F1. Todas las pruebas PENDIENTE.*
+## Pruebas QA de F3 — COMPLETADAS (reproducibles por src/build_dataset.py y src/analyze_data.py)
+
+### QA-F3-01 — Construcción del dataset canónico
+
+**Criterio:** Dataset regenerable desde raw, 0 nulos/infinitos/duplicados/columnas constantes tras deduplicación.
+
+**Resultado (2026-09-06):**
+
+| Verificación | Resultado | Estado |
+|---|---|---|
+| Filas crudas | 10 892 | — |
+| Duplicados exactos eliminados | 17 | ACCIÓN aplicada |
+| Filas dataset canónico | 10 875 | PASS |
+| Nulos | 0 | PASS |
+| Infinitos | 0 | PASS |
+| Columnas constantes | 0 | PASS |
+| `source_file` / `run_id` presentes y no nulos | Sí | PASS |
+
+Script: `src/build_dataset.py` → `data/processed/dataset_canonical.csv` · `outputs/tables/data_summary.csv`
+
+### QA-F3-02 — Pertinencia de variables (correlación y series representativas)
+
+**Criterio:** Documentar correlación entre predictores y comportamiento temporal representativo por familia de falla, sin introducir features de ventana.
+
+**Resultado (2026-09-06):** Correlación Ia–Ib = -0.77 (fases complementarias, coherente con topología half-bridge). `Temp_Diff_Max` anti-correlacionado con T1 (-0.85), T2 (-0.60), T3 (-0.44), consistente con su construcción como diferencia respecto a la línea base de F0. VDC, IDC y VD no muestran correlación relevante con el resto de predictores.
+
+Script: `src/analyze_data.py` → `outputs/figures/series_temporales.png` · `outputs/figures/correlacion.png`
+
+**Estado: COMPLETADO (2026-09-06)**
+
+---
+
+*Última actualización: 2026-09-06 — F3 completada: T1 y T2 en PASS sobre el dataset canónico, T3 en PARCIAL (lista de predictores confirmada, pipeline pendiente en F4).*

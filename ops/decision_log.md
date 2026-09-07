@@ -323,4 +323,60 @@ F2 está documentada pero aún no completamente reproducible. Antes de iniciar F
 
 ---
 
-*Última actualización: 2026-07-13 — F1 y F2 cerradas formalmente; G1 APROBADO; criterios de éxito separados en validez metodológica y desempeño académico.*
+## F3 — Dataset Canónico y Análisis de Pertinencia
+
+### D-F3-001 — Fuente de construcción del dataset canónico y ubicación de `data/processed/`
+
+**Fecha:** 2026-09-06  
+**Decisión:** `src/build_dataset.py` construye el dataset canónico a partir de `raw_data/dataset_CSV.csv`, reutilizando el mapeo clase→archivo raw ya auditado y aprobado en G1 (D-F2-001), ahora expresado con rutas relativas a `raw_data/` (p. ej. `fault_scenarios/HB1_OVER_TEMP.csv`). No se renombra ni se mueve `raw_data/` a `data/raw/`: la carpeta permanece de solo lectura en su ubicación original (equivalencia funcional ya declarada en D-F1-008), y únicamente se introduce la carpeta canónica `data/processed/` para el artefacto de salida `dataset_canonical.csv`, tal como exige la estructura mínima del Plan Maestro. Se evita así una reescritura de historial git sobre archivos de datos crudos sin beneficio de reproducibilidad adicional.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F3-002 — Implementación de `Temp_Diff_Max` y advertencia de fuga para uso futuro como predictor
+
+**Fecha:** 2026-09-06  
+**Decisión:** Se implementa `Temp_Diff_Max = max(mediana_F0(T1,T2,T3)) - min(T1,T2,T3)` exactamente como se definió en D-F2-006, calculando la mediana de referencia de F0 sobre la totalidad del dataset canónico (uso descriptivo/EDA de F3). Se deja registrado explícitamente que este cálculo **no es válido tal cual para modelado**: si `Temp_Diff_Max` se usa como predictor en F5, debe recalcularse en F4 usando únicamente la mediana de F0 del *train* de cada partición, aplicando la misma regla antifuga ya establecida para `*_MovingAvg`/`*_RateOfChange` (Plan Maestro F3, actividad 8). Esta advertencia queda documentada también en `outputs/tables/data_summary.csv`.  
+**Justificación:** Calcular la mediana de F0 sobre el dataset completo (incluyendo futuras particiones de validation/test) introduce una fuga leve de información hacia el protocolo de F4/F5 si no se recalcula por partición.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F3-003 — Nivel de representación: Nivel 1 sin ventanas ni calibración física
+
+**Fecha:** 2026-09-06  
+**Decisión:** El dataset canónico mantiene las 8 variables originales (Ia, Ib, VDC, IDC, T1, T2, T3, VD) en cuentas ADC sin calibración física (ratifica D-F2-002/D-F2-003/D-F2-007b) y sin features de ventana (`*_MovingAvg`, `*_RateOfChange`). El archivo legado `processed_data/converted_dataset.csv` (generado por `code/data_conversion_script_v4.py`) queda excluido del pipeline canónico: aplica una calibración ADC→unidades físicas no verificada y calcula ventanas móviles sobre la serie completa concatenada, lo cual viola la regla antifuga de features de ventana (Plan Maestro F3.8). No se elimina el archivo (no se justifica una acción destructiva), pero no es fuente de ningún artefacto de F3 en adelante.  
+**Autorizado por:** Ingeniero de pipeline
+
+---
+
+### D-F3-004 — Tratamiento de duplicados y etiqueta binaria en el dataset canónico
+
+**Fecha:** 2026-09-06  
+**Decisión:** Se eliminan 17 filas duplicadas exactas (`drop_duplicates` sobre Ia,Ib,VDC,IDC,T1,T2,T3,VD,FDD, `keep="first"`), coincidiendo con el conteo documentado en QA-F2-03. El dataset canónico resultante tiene 10 875 filas. Se agrega `label_binary` (F0=0 Normal, F1–F8=1 Falla) como columna de etiqueta adicional a `FDD`, ambas nunca utilizables como predictores.  
+**Autorizado por:** Ingeniero de pipeline
+
+---
+
+### D-F3-005 — Cierre formal de F3
+
+**Fecha:** 2026-09-06  
+**Decisión: COMPLETADO**
+
+Evidencia verificada:
+
+| Criterio | Estado |
+|---|---|
+| Dataset regenerable desde raw mediante `src/build_dataset.py` | ✓ (10 875 filas, 0 nulos, 0 infinitos, 0 columnas constantes, 0 duplicados exactos remanentes) |
+| `source_file` y `run_id` presentes y no predictivos (T2) | ✓ derivados del mapeo D-F2-001 |
+| Timestamp, índice de fila, `source_file`, `run_id`, `FDD` fuera de predictores | ✓ (`outputs/tables/data_summary.csv`) |
+| Selección de variables defendible física y estadísticamente | ✓ Nivel 1 (D-F3-003); `Temp_Diff_Max` condicionado (D-F3-002) |
+| Series temporales representativas y matriz de correlación | ✓ `outputs/figures/series_temporales.png`, `outputs/figures/correlacion.png` |
+
+**Salvedad para F4:** `Temp_Diff_Max` debe recalcularse por partición si se usa como predictor (D-F3-002). T1 queda PARCIAL→PASS sobre el dataset canónico; T2 pasa a PASS.
+
+**Autorizado por:** Integrador
+
+---
+
+*Última actualización: 2026-09-06 — F3 completada (dataset canónico construido y verificado); F1 y F2 permanecen cerradas formalmente; G1 APROBADO.*

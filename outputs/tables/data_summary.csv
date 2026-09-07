@@ -1,0 +1,16 @@
+variable,tipo,incluido,justificacion
+Ia,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+Ib,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+VDC,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+IDC,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+T1,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+T2,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+T3,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+VD,predictor_nivel1,Si,Variable medida original en cuentas ADC (D-F2-002/D-F2-003); Nivel 1 sin transformacion fisica ni ventana.
+Temp_Diff_Max,feature_derivada,Si (uso condicionado),"Feature diferencial contra confound de temperatura absoluta F6-F8 (D-F2-006). Calculada aqui con mediana GLOBAL de F0 (fines descriptivos F3). Si se usa como predictor en F5, debe recalcularse en F4 con la mediana de F0 solo del train (misma regla antifuga que *_MovingAvg/*_RateOfChange)."
+label_binary,etiqueta_binaria,Si (target),F0=0 (Normal) vs F1-F8=1 (Falla). Nunca debe usarse como predictor.
+FDD,etiqueta_multiclase,Si (target),Etiqueta multiclase F0-F8. Nunca debe usarse como predictor (D-F1-005).
+source_file,metadato_no_predictivo,Si (trazabilidad T2),Procedencia trazable al archivo raw en raw_data/ (D-F2-001). Prohibido como predictor.
+run_id,metadato_no_predictivo,Si (trazabilidad T2),Identificador de corrida unica por clase (D-F1-007). Prohibido como predictor.
+Timestamp,excluida,No,No se transfiere al dataset consolidado raw_data/dataset_CSV.csv (D-F2-005).
+indice_de_fila / nombre_de_archivo,excluida,No,"Prohibido como predictor por fuga directa de informacion temporal/de clase (D-F1-005, QA-F2-02)."
