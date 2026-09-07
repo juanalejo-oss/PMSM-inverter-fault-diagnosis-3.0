@@ -746,3 +746,96 @@ Nota: T1, T2, T3 son inversamente proporcionales a la temperatura real (NTC + di
 AUC de temperatura sola para separar clases de sobretemperatura ≥ 0.998. El índice temporal también separa F6 y F8 con AUC = 1.000. Esta limitación se declara en las conclusiones del trabajo. Mitigación: feature `Temp_Diff_Max` a calcular en F3.
 
 **Gate G1 — Datos confiables: APROBADO (2026-07-08)**
+
+---
+
+# 14. Resultados de F4 — Protocolo de Validación y Antífuga
+
+*(Sección poblada al completar F4 — 2026-09-06)*
+
+## 14.1 Unidad experimental y split temporal
+
+Unidad experimental: corrida única por clase (D-F1-007). Split bloqueado por clase/corrida, cronológico y sin mezcla: **60% train (segmento inicial) / 20% validation (segmento intermedio) / 20% test (segmento final)** (D-F4-001, D-F4-002). Verificación automática de disjunción y orden cronológico: PASS para las 9 clases (T4).
+
+| Clase | n_train | n_validation | n_test | N efectivo test ≥ 80 |
+|---|---:|---:|---:|---|
+| F0 | 2573 | 857 | 859 | Sí |
+| F1 | 415 | 138 | 139 | Sí |
+| F2 | 672 | 224 | 225 | Sí |
+| F3 | 244 | 81 | 82 | Sí |
+| F4 | 200 | 66 | 68 | **No** |
+| F5 | 246 | 82 | 82 | Sí |
+| F6 | 512 | 170 | 172 | Sí |
+| F7 | 1040 | 346 | 348 | Sí |
+| F8 | 620 | 206 | 208 | Sí |
+
+**Limitación declarada (D-F4-007):** la clase F4 queda con 68 muestras en test (< 80); sus métricas por clase en F6 deben interpretarse con intervalos de confianza más amplios.
+
+## 14.2 Métricas fijadas antes de entrenar (D-F4-003)
+
+- **Binaria (F0 vs. F1–F8):** recall de falla, specificity, precision, F1, tasa de falsas alarmas.
+- **Multiclase (F0–F8):** macro-F1 (primaria), balanced accuracy, F1 y recall por clase, matriz de confusión normalizada.
+
+Implementadas en `src/train_models.py::binary_metrics` y `multiclass_metrics`, a reutilizar sin redefinir en F5/F6.
+
+## 14.3 Pesos de clase (obligatorios, calculados solo con train — D-F4-004)
+
+| Clase | Peso |
+|---|---:|
+| F0 | 0.282 |
+| F1 | 1.746 |
+| F2 | 1.078 |
+| F3 | 2.970 |
+| F4 | 3.623 |
+| F5 | 2.946 |
+| F6 | 1.415 |
+| F7 | 0.697 |
+| F8 | 1.169 |
+
+## 14.4 Recalculo antifuga de `Temp_Diff_Max` (D-F4-005)
+
+`Temp_Diff_Max` se recalculó usando únicamente la mediana de F0 en train (T1=514.0, T2=503.0, T3=474.0 ADC), aplicada como constante fija a validation y test. Reemplaza el cálculo descriptivo de F3 (mediana global de F0), que no era válido para modelado. Resultado guardado en `data/processed/dataset_split.csv`.
+
+## 14.5 Confound térmico F6–F8 en el split (D-F4-006)
+
+Se confirma sesgo térmico intra-corrida en el sensor primario de cada clase de sobretemperatura (F6/T1, F7/T2, F8/T3: temperatura media en test mayor que en train). Dado que el sesgo es estructural (corrida única con calentamiento monótono) y `Temp_Diff_Max` no elimina la tendencia temporal dentro de una misma clase, **se declara que la evaluación de F6, F7 y F8 refleja un contexto de régimen permanente de temperatura creciente dentro de una corrida, sin evidencia de generalización a corridas nuevas.**
+
+## 14.6 Pipeline antífuga (T5)
+
+`src/train_models.py::build_preprocessing_pipeline()` define el escalamiento a ajustar (`.fit`) únicamente con train; F5 debe extenderlo con selección de variables y tuning dentro del mismo `Pipeline` para preservar la regla antifuga.
+
+**Gate G2 — Protocolo válido: APROBADO (2026-09-06)**
+
+---
+
+# 15. Resultados de F5 — Baselines y Entrenamiento Secuencial
+
+*(Sección poblada al completar F5 — 2026-09-06)*
+
+## 15.1 Baseline físico (Nivel A, dos reglas)
+
+1. **Regla térmica (obligatoria F6–F8):** percentil 1 de T1/T2/T3 en F0 (train). El patrón de ramas activadas reproduce la taxonomía física: T1 → F6, T1+T2 → F7, T3 → F8.
+2. **Regla de desequilibrio de corriente (familia OC/SC):** percentil 10 de `|Ia-Ib|` en F0 (train); asigna la clase más frecuente de la familia eléctrica como mejor estimación puntual (limitación declarada: 2 sensores de corriente no bastan para resolver el subtipo exacto).
+
+## 15.2 Comparación baseline–modelo en validation
+
+| Modelo | Tipo | Macro-F1 | Balanced Acc. | Recall falla | False alarm rate |
+|---|---|---:|---:|---:|---:|
+| baseline_fisico | baseline físico | 0.2223 | 0.3098 | 0.9992 | 0.1727 |
+| baseline_LR | baseline supervisado | 0.8990 | 0.9397 | 0.9970 | 0.2019 |
+| RandomForest | candidato | 0.9803 | 0.9843 | 0.9977 | 0.0222 |
+| HistGradientBoosting | candidato | 0.9842 | 0.9854 | 0.9977 | 0.0175 |
+
+**Candidato final seleccionado y congelado: HistGradientBoosting**, por la regla de decisión (macro-F1 → recall de falla → tasa de falsas alarmas → complejidad computacional): empató en macro-F1 y recall con RandomForest, y ganó el desempate por menor tasa de falsas alarmas (D-F5-004).
+
+**Conclusión sobre el valor de ML:** el baseline físico tiene alto recall (0.999) pero pobre resolución multiclase (macro-F1=0.222) y falsas alarmas elevadas (17.3%). ML mejora sustancialmente ambas dimensiones (macro-F1=0.984, falsas alarmas=1.75%).
+
+## 15.3 Importancia de variables — confound F6–F8 (D-F2-006)
+
+Importancia T1+T2+T3 (absolutas) = 0.8046 vs. Temp_Diff_Max = 0.0108 (permutation importance en validation). **Declaración obligatoria:** la clasificación de F6, F7 y F8 refleja el nivel térmico absoluto de régimen permanente alcanzado durante la corrida, no una firma dinámica diferencial de la falla. Baseline de temperatura absoluta restringido a F6–F8: macro-F1=0.591; HistGradientBoosting en el mismo subconjunto: macro-F1=1.000.
+
+## 15.4 Reproducibilidad
+
+Semilla fija `RANDOM_STATE=42`; hiperparámetros documentados en `outputs/tables/f5_candidate_hyperparams.csv`; modelo serializado en `outputs/models/HistGradientBoosting.joblib`. No se realizó búsqueda de hiperparámetros (grid/random search); se compararon configuraciones fijas por tipo de modelo.
+
+**Gate G3 — Modelo candidato: APROBADO (2026-09-06)**

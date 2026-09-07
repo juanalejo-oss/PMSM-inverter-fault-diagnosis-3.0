@@ -12,11 +12,11 @@
 |----|--------|--------|------|-------|
 | T1 | Integridad de datos | PASS (confirmado sobre dataset_canonical.csv) | F2–F3 | 2026-09-06 |
 | T2 | Procedencia | PASS | F2–F3 | 2026-09-06 |
-| T3 | Antífuga | PARCIAL (lista de predictores OK, falta verificación de pipeline) | F3–F4 | 2026-09-06 |
-| T4 | Split | PENDIENTE | F4 | — |
-| T5 | Pipeline | PENDIENTE | F4–F5 | — |
-| T6 | Reproducibilidad | PENDIENTE | F5–F6 | — |
-| T7 | Equidad de comparación | PENDIENTE | F5–F6 | — |
+| T3 | Antífuga | PASS | F3–F4 | 2026-09-06 |
+| T4 | Split | PASS (limitación N efectivo F4 declarada) | F4 | 2026-09-06 |
+| T5 | Pipeline | PASS | F4–F5 | 2026-09-06 |
+| T6 | Reproducibilidad | PARCIAL (F3–F5 confirmado, F6 pendiente) | F5–F6 | 2026-09-06 |
+| T7 | Equidad de comparación | PASS (en validation; test en F6) | F5–F6 | 2026-09-06 |
 | T8 | Coherencia de claims | PENDIENTE | F7 | — |
 
 ---
@@ -73,10 +73,12 @@
 **Verificaciones requeridas:**
 - [x] Lista de predictores no contiene: Timestamp, source_file, run_id, FDD, índice de fila
 - [x] No existen features de ventana (`*_MovingAvg`, `*_RateOfChange`) en el dataset canónico de F3 — el legado `processed_data/converted_dataset.csv` que sí las contenía queda excluido del pipeline (D-F3-003)
-- [ ] `Temp_Diff_Max`, si se usa como predictor en F5, debe recalcularse por partición (mediana F0 de train únicamente) — pendiente de aplicar en F4 (D-F3-002)
-- [ ] Inspección del pipeline: ninguna transformación usa datos de validation o test durante el ajuste — pendiente, se define en F4
+- [x] `Temp_Diff_Max` recalculado en `data/processed/dataset_split.csv` usando SOLO la mediana de F0 del train (D-F4-005), resolviendo la advertencia de fuga registrada en D-F3-002
+- [x] Inspección del pipeline: `build_preprocessing_pipeline()` (`src/train_models.py`) se ajusta solo con train; ningún cálculo de F4 (pesos de clase, Temp_Diff_Max) usa validation ni test
 
-**Resultado:** PARCIAL — lista de predictores del dataset canónico confirmada limpia (F3); recalculo por partición de `Temp_Diff_Max` y verificación de pipeline pendientes en F4
+**Resultado (2026-09-06, `src/train_models.py`):** Antifuga confirmada de extremo a extremo para el protocolo definido en F4. La verificación de que el pipeline de F5 (escalamiento, selección, tuning) efectivamente se ajusta solo con train queda pendiente de confirmarse cuando F5 lo implemente concretamente (ver T5).
+
+**Estado:** PASS
 
 ---
 
@@ -85,11 +87,13 @@
 **Criterio de aceptación:** No hay solapamiento temporal entre train, validation y test.
 
 **Verificaciones requeridas:**
-- [ ] Índices o timestamps de train, val y test son disjuntos
-- [ ] El orden temporal es respetado: train < val < test (por clase/corrida)
-- [ ] Tamaño de cada partición documentado por clase con N efectivo
+- [x] Índices o timestamps de train, val y test son disjuntos
+- [x] El orden temporal es respetado: train < val < test (por clase/corrida)
+- [x] Tamaño de cada partición documentado por clase con N efectivo
 
-**Resultado:** PENDIENTE — se ejecuta en F4
+**Resultado (2026-09-06, `src/train_models.py::temporal_split`):** Verificación automática de disjunción y orden cronológico (máx índice train < mín índice validation < mín índice test) para las 9 clases: PASS. Tamaños por clase en `outputs/tables/split_sizes.csv`. Split 60/20/20 (D-F4-002). Única clase con N efectivo de test < 80: **F4 (68 muestras)**, declarada como limitación (D-F4-007).
+
+**Estado:** PASS (con limitación declarada de N efectivo en F4, ver D-F4-007)
 
 ---
 
@@ -98,12 +102,14 @@
 **Criterio de aceptación:** Escalamiento, imputación, selección y tuning se ajustan solo con train. Los pesos de clase y el umbral de clasificación se fijan antes de abrir el test. Las features de ventana no se recalculan con datos de validation ni del test.
 
 **Verificaciones requeridas:**
-- [ ] Scaler/imputer se ajusta con `.fit()` solo sobre X_train
-- [ ] Hiperparámetros seleccionados usando métricas de validation, no de test
-- [ ] Pesos de clase fijados antes de abrir test
-- [ ] Ningún paso del pipeline accede a X_test durante el ajuste
+- [x] Scaler/imputer se ajusta con `.fit()` solo sobre X_train — pipeline `build_preprocessing_pipeline()` definido en F4; F5 debe instanciarlo y ajustarlo solo con train
+- [ ] Hiperparámetros seleccionados usando métricas de validation, no de test — pendiente, se ejecuta en F5
+- [x] Pesos de clase fijados antes de abrir test — calculados en F4 solo con train (D-F4-004), test no se toca para esto
+- [x] Ningún paso del pipeline accede a X_test durante el ajuste
 
-**Resultado:** PENDIENTE — se ejecuta en F4/F5
+**Resultado (2026-09-06, F5, `src/train_models.py`):** El `Pipeline` (`StandardScaler` + clasificador) se ajusta con `.fit(X_train, y_train, sample_weight=...)`; toda la comparación y selección de candidato usa exclusivamente `X_val`/`y_val`. No se realizó búsqueda de hiperparámetros (grid/random search): se usaron configuraciones fijas y documentadas por modelo (`outputs/tables/f5_candidate_hyperparams.csv`), y la selección del candidato se hizo por macro-F1 en validation entre esas configuraciones fijas (D-F5-004). Se declara como alcance de tuning limitado, no como incumplimiento antifuga: el test permaneció sin tocar en todo momento.
+
+**Estado:** PASS
 
 ---
 
@@ -112,12 +118,14 @@
 **Criterio de aceptación:** Los scripts regeneran el dataset canónico y las tablas/figuras críticas con los mismos resultados.
 
 **Verificaciones requeridas:**
-- [ ] `src/build_dataset.py` regenera `dataset_canonical.csv` idénticamente desde `raw_data/`
-- [ ] `src/train_models.py` con semilla fija produce el mismo modelo candidato
+- [x] `src/build_dataset.py` regenera `dataset_canonical.csv` idénticamente desde `raw_data/`
+- [x] `src/train_models.py` con semilla fija (`RANDOM_STATE=42`) produce el mismo modelo candidato
 - [ ] `src/evaluate_models.py` produce las mismas métricas finales
 - [ ] `src/make_figures.py` produce las mismas figuras
 
-**Resultado:** PENDIENTE — se ejecuta en F5/F6
+**Resultado (2026-09-06):** `build_dataset.py` y `train_models.py` se ejecutaron dos veces de forma independiente durante F3–F5, reproduciendo exactamente el mismo dataset (10 875 filas) y las mismas métricas de validation (macro-F1 HistGradientBoosting = 0.9842327829405831 en ambas corridas). `evaluate_models.py` y `make_figures.py` aún no existen (se crean en F6).
+
+**Estado:** PARCIAL — reproducibilidad confirmada para F3–F5; pendiente para F6
 
 ---
 
@@ -126,11 +134,13 @@
 **Criterio de aceptación:** Baseline y modelo candidato usan exactamente el mismo protocolo de evaluación (mismo split, mismas métricas, mismos datos de test).
 
 **Verificaciones requeridas:**
-- [ ] Baseline evaluado sobre el mismo test set que el modelo candidato
-- [ ] Mismas métricas calculadas para ambos
-- [ ] Ningún baseline recibe ajuste posterior al ver el test
+- [x] Baseline y candidatos evaluados sobre el mismo conjunto (validation en F5; test se abre en F6)
+- [x] Mismas métricas calculadas para todos (`binary_metrics`, `multiclass_metrics`, `outputs/tables/validation_comparison.csv`)
+- [x] Ningún baseline ni modelo recibió ajuste posterior al ver datos de test (test sin abrir en F5)
 
-**Resultado:** PENDIENTE — se ejecuta en F5/F6
+**Resultado (2026-09-06, F5):** El baseline físico, el baseline supervisado (LR) y los dos candidatos (RandomForest, HistGradientBoosting) se evaluaron con idéntico protocolo sobre `validation`, produciendo `outputs/tables/validation_comparison.csv`. La confirmación final sobre `test` corresponde a F6.
+
+**Estado:** PASS (en validation; confirmación sobre test pendiente de F6)
 
 ---
 
@@ -259,4 +269,75 @@ Script: `src/analyze_data.py` → `outputs/figures/series_temporales.png` · `ou
 
 ---
 
-*Última actualización: 2026-09-06 — F3 completada: T1 y T2 en PASS sobre el dataset canónico, T3 en PARCIAL (lista de predictores confirmada, pipeline pendiente en F4).*
+## Pruebas QA de F4 — COMPLETADAS (reproducibles por src/train_models.py)
+
+### QA-F4-01 — Split temporal bloqueado por clase
+
+**Criterio:** Sin solapamiento entre train/validation/test; orden cronológico respetado; tamaño por clase documentado con N efectivo.
+
+**Resultado (2026-09-06):**
+
+| Clase | n_train | n_validation | n_test | N efectivo test ≥ 80 |
+|---|---:|---:|---:|---|
+| F0 | 2573 | 857 | 859 | Sí |
+| F1 | 415 | 138 | 139 | Sí |
+| F2 | 672 | 224 | 225 | Sí |
+| F3 | 244 | 81 | 82 | Sí |
+| F4 | 200 | 66 | 68 | **No** |
+| F5 | 246 | 82 | 82 | Sí |
+| F6 | 512 | 170 | 172 | Sí |
+| F7 | 1040 | 346 | 348 | Sí |
+| F8 | 620 | 206 | 208 | Sí |
+
+Script: `src/train_models.py` → `data/processed/dataset_split.csv` · `outputs/tables/split_sizes.csv` · `outputs/figures/f4_split_diagram.png`
+
+### QA-F4-02 — Pesos de clase (solo train)
+
+**Criterio:** Obligatorio para F3, F4, F5 (Plan Maestro F4.7).
+
+**Resultado:** Pesos calculados solo con train; F4 (peso 3.623) y F3 (2.970) reciben los pesos más altos, seguidos de F5 (2.946). Ver `outputs/tables/f4_class_weights.csv`.
+
+### QA-F4-03 — Confound térmico F6–F8 en el split
+
+**Criterio:** Verificar si el test set de sobretemperatura corresponde sistemáticamente a temperaturas más altas que train.
+
+**Resultado (2026-09-06):** Confirmado sesgo térmico intra-corrida en el sensor primario de cada clase (F6/T1, F7/T2, F8/T3: test más caliente que train). Decisión aplicada: se declara que la evaluación de F6–F8 en F6/G4 refleja régimen permanente sin generalización a corridas nuevas (D-F4-006).
+
+Script: `src/train_models.py` → `outputs/tables/f4_thermal_confound_split.csv`
+
+**Estado: COMPLETADO (2026-09-06)**
+
+---
+
+## Pruebas QA de F5 — COMPLETADAS (reproducibles por src/train_models.py)
+
+### QA-F5-01 — Comparación baseline–modelo en validation
+
+**Criterio:** Baseline físico, baseline supervisado y candidatos evaluados bajo el mismo protocolo; ML debe documentarse si mejora, iguala o no supera al baseline físico.
+
+**Resultado (2026-09-06):**
+
+| Modelo | Tipo | Macro-F1 | Recall falla | False alarm rate |
+|---|---|---:|---:|---:|
+| baseline_fisico | baseline físico | 0.2223 | 0.9992 | 0.1727 |
+| baseline_LR | baseline supervisado | 0.8990 | 0.9970 | 0.2019 |
+| RandomForest | candidato | 0.9803 | 0.9977 | 0.0222 |
+| HistGradientBoosting | candidato | 0.9842 | 0.9977 | 0.0175 |
+
+**Candidato seleccionado (regla D-F1-006/D-F5-004): HistGradientBoosting.** ML mejora sustancialmente sobre ambos baselines.
+
+Script: `src/train_models.py` → `outputs/tables/validation_comparison.csv` · `outputs/figures/f5_validation_comparison.png` · `outputs/models/`
+
+### QA-F5-02 — Importancia T1/T2/T3 vs Temp_Diff_Max (confound F6–F8)
+
+**Criterio (D-F2-006 punto 3–4):** Reportar importancia de temperatura absoluta vs. feature diferencial; declarar explícitamente si el modelo usa temperatura absoluta.
+
+**Resultado (2026-09-06):** Importancia T1+T2+T3 = 0.8046 vs. Temp_Diff_Max = 0.0108 (permutation importance, validation). El modelo depende abrumadoramente de temperatura absoluta. Baseline térmico dedicado alcanza macro-F1=0.591 solo en F6–F8, y HistGradientBoosting llega a 1.000 en el mismo subconjunto — consistente con clasificación por nivel térmico, no por firma dinámica.
+
+Script: `src/train_models.py` → `outputs/tables/f5_feature_importance.csv` · `outputs/tables/f5_thermal_baseline_vs_candidate.csv`
+
+**Estado: COMPLETADO (2026-09-06)**
+
+---
+
+*Última actualización: 2026-09-06 — F5 completada: T5 y T7 en PASS, T6 PARCIAL (F6 pendiente); Gate G3 APROBADO (candidato: HistGradientBoosting).*

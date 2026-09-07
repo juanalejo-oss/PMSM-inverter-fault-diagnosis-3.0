@@ -12,7 +12,8 @@
 | Gate | Descripción | Estado | Fecha |
 |------|-------------|--------|-------|
 | G1 — Datos confiables | Los datos pueden entrar al pipeline | **APROBADO** | 2026-07-08 |
-| G2 — Protocolo válido | Puede comenzar el entrenamiento | PENDIENTE | — |
+| G2 — Protocolo válido | Puede comenzar el entrenamiento | **APROBADO** | 2026-09-06 |
+| G3 — Modelo candidato | Puede abrirse el test final | **APROBADO** | 2026-09-06 |
 | G3 — Modelo candidato | Puede abrirse el test final | PENDIENTE | — |
 | G4 — Cierre científico | El trabajo está listo para informe | PENDIENTE | — |
 | G5-VEX — Validación externa | Opcional: generalización experimental | NO ACTIVADO | — |
@@ -158,6 +159,8 @@ Los directorios `ops/`, `src/`, `outputs/` y `manuscript/` se crean según la re
 | Gate | Fecha | Decisión | Evidencia adjunta |
 |------|-------|----------|-------------------|
 | G1 — Datos confiables | 2026-07-08 | APROBADO | D-F2-007; QA-F2-01/02 en test_results.md |
+| G2 — Protocolo válido | 2026-09-06 | APROBADO | D-F4-008; T4 PASS, T3/T5 PARCIAL documentado en test_results.md |
+| G3 — Modelo candidato | 2026-09-06 | APROBADO | D-F5-007; validation_comparison.csv, test aún sin abrir |
 
 ---
 
@@ -379,4 +382,226 @@ Evidencia verificada:
 
 ---
 
-*Última actualización: 2026-09-06 — F3 completada (dataset canónico construido y verificado); F1 y F2 permanecen cerradas formalmente; G1 APROBADO.*
+## F4 — Protocolo de Validación y Antífuga
+
+### D-F4-001 — Unidad experimental y estrategia de split
+
+**Fecha:** 2026-09-06  
+**Decisión:** La unidad experimental real es la corrida única por clase (D-F1-007): cada clase F0–F8 corresponde a un único archivo/corrida continua sin repeticiones independientes. El split se bloquea por clase y respeta el orden cronológico original preservado en el dataset canónico (no se mezclan filas entre clases ni se reordenan dentro de una clase).  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F4-002 — Proporciones de split temporal 60/20/20
+
+**Fecha:** 2026-09-06  
+**Decisión:** Para cada clase, el primer 60% de las filas (en orden original) se asigna a train, el siguiente 20% a validation y el último 20% a test (`src/train_models.py::temporal_split`). No hay solapamiento ni mezcla entre particiones (verificado automáticamente: máx(índice train) < mín(índice validation) < mín(índice test) por clase).  
+**Justificación:** 60/20/20 preserva suficiente volumen de entrenamiento para las clases minoritarias de cortocircuito (F3, F4, F5) mientras deja validation y test con tamaño razonable para estimar métricas. Proporciones más agresivas de test (p. ej. 70/15/15) degradarían aún más el N efectivo ya límite de F4.  
+**Resultado T4 (verificación automática de solapamiento):** PASS para las 9 clases.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F4-003 — Métricas fijadas antes de entrenar
+
+**Fecha:** 2026-09-06  
+**Decisión:** Se implementan en `src/train_models.py` las funciones `binary_metrics()` (recall de falla, specificity, precision, F1, tasa de falsas alarmas) y `multiclass_metrics()` (macro-F1, balanced accuracy, F1 y recall por clase, matriz de confusión normalizada), exactamente como se definieron en D-F1-002 y el Plan Maestro F4.4. F5 y F6 deben importar y reutilizar estas funciones sin redefinirlas.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F4-004 — Pesos de clase obligatorios, calculados solo con train
+
+**Fecha:** 2026-09-06  
+**Decisión:** Se calculan pesos de clase inversamente proporcionales a la frecuencia (fórmula `n_samples / (n_clases * conteo_clase)`), usando ÚNICAMENTE las filas de train (`compute_class_weights()`). Resultado guardado en `outputs/tables/f4_class_weights.csv`:
+
+| Clase | Peso (train) |
+|---|---:|
+| F0 | 0.282 |
+| F1 | 1.746 |
+| F2 | 1.078 |
+| F3 | 2.970 |
+| F4 | 3.623 |
+| F5 | 2.946 |
+| F6 | 1.415 |
+| F7 | 0.697 |
+| F8 | 1.169 |
+
+**Justificación:** Cumple la obligatoriedad establecida en el Plan Maestro F4.7 para las clases minoritarias de cortocircuito (F3, F4, F5), que reciben los pesos más altos.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F4-005 — Resolución de la advertencia de fuga registrada en D-F3-002 (Temp_Diff_Max)
+
+**Fecha:** 2026-09-06  
+**Decisión:** `Temp_Diff_Max` se recalcula en `src/train_models.py::recompute_temp_diff_max()` usando EXCLUSIVAMENTE la mediana de F0 dentro de train (T1=514.0, T2=503.0, T3=474.0 en cuentas ADC), y esa constante fija se aplica por igual a validation y test. Esto reemplaza el cálculo de F3 (D-F3-002), que usaba la mediana global de F0 con fines descriptivos y no era válido para modelado. El dataset resultante con split y `Temp_Diff_Max` corregido se guarda en `data/processed/dataset_split.csv`.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F4-006 — Confirmación de confound térmico F6–F8 en el split
+
+**Fecha:** 2026-09-06  
+**Decisión:** Se confirma sesgo térmico intra-corrida en el split para el sensor primario de cada clase de sobretemperatura: F6 (T1: ADC medio train=322.2 → test=320.6, más caliente en test), F7 (T2: ADC medio train=439.0 → test=381.7, más caliente en test; T1 no muestra el mismo sesgo) y F8 (T3: ADC medio train=391.6 → test=342.6, más caliente en test, la diferencia más marcada). Ver `outputs/tables/f4_thermal_confound_split.csv`.  
+
+**Decisión aplicada (según Plan Maestro F4.9):** Dado que el sesgo es consecuencia estructural de una única corrida con calentamiento monótono (D-F1-007) y `Temp_Diff_Max` no elimina la tendencia temporal dentro de una misma clase (solo corrige el nivel base entre clases), **se declara explícitamente que la evaluación de F6, F7 y F8 en F6/G4 refleja un contexto de régimen permanente de temperatura creciente dentro de una corrida, sin evidencia de generalización a corridas nuevas.** Esta limitación se mantiene en las conclusiones independientemente del desempeño observado.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F4-007 — N efectivo de test por clase
+
+**Fecha:** 2026-09-06  
+**Decisión:** Tras el split 60/20/20, la clase F4 queda con 68 muestras en test (< 80). Se declara como limitación de fiabilidad de la métrica por clase para F4 en F6/F7: el intervalo de confianza del recall/F1 de F4 en test será más ancho que el de las demás clases y debe interpretarse con cautela. Las demás clases (F0, F1, F2, F3, F5, F6, F7, F8) tienen N efectivo ≥ 80 en test. Ver `outputs/tables/split_sizes.csv`.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F4-008 — Gate G2 — Protocolo válido
+
+**Fecha:** 2026-09-06  
+**Decisión: APROBADO**
+
+Evidencia verificada:
+
+| Criterio G2 | Estado |
+|---|---|
+| No hay solapamiento entre train, validation y test | ✓ T4 PASS (verificación automática en `train_models.py`) |
+| El test final queda blindado | ✓ Ningún script de F4 evalúa métricas de desempeño sobre test; test solo se usa aquí para diagnóstico de confound (D-F4-006), no para selección de modelo |
+| Se prohíbe usar metadata como predictor | ✓ Confirmado en `data_summary.csv` (F3) y `f4_leakage_risks.csv` |
+| Toda transformación se ajusta usando solo train | ✓ `build_preprocessing_pipeline()` (a ajustar solo con train en F5); pesos de clase (D-F4-004) y `Temp_Diff_Max` (D-F4-005) ya calculados solo con train |
+| Las métricas se fijan antes del entrenamiento | ✓ D-F4-003, implementadas en código antes de F5 |
+
+**Salvedades para F5/F6:**
+- `Temp_Diff_Max` como predictor debe usar la versión de `dataset_split.csv` (recalculada solo con train), nunca la de `dataset_canonical.csv` (F3, descriptiva).
+- La clase F4 tiene N efectivo de test bajo (68 muestras); reportar con cautela (D-F4-007).
+- F6–F8 se evalúan bajo el marco de "régimen permanente sin generalización a corridas nuevas" (D-F4-006).
+
+**El protocolo puede comenzar el entrenamiento. F5 puede iniciarse.**  
+**Autorizado por:** Integrador
+
+---
+
+## F5 — Baselines y Entrenamiento Secuencial
+
+### D-F5-001 — Diseño del baseline físico (Nivel A, dos reglas)
+
+**Fecha:** 2026-09-06  
+**Decisión:** Se implementan exactamente dos reglas físicas, con umbrales calibrados ÚNICAMENTE con train (`src/train_models.py::fit_baseline_fisico`):
+
+1. **Regla térmica (obligatoria para F6–F8):** percentil 1 de T1/T2/T3 en F0 (train) como umbral; por debajo (ADC inverso = más caliente) se activa. El patrón de ramas activadas reproduce literalmente la taxonomía física (D-F2-001): solo T1 → F6 (HB1), T1 y T2 → F7 (HB1+HB2), solo T3 → F8 (HB3).
+2. **Regla de desequilibrio de corriente (familia OC/SC):** percentil 10 de `|Ia-Ib|` en F0 (train). Los cortocircuitos y circuitos abiertos reducen la amplitud instantánea de oscilación entre fases medidas. Al no existir base física suficiente para resolver el subtipo exacto (OC vs. SC, ni la rama) con solo dos sensores de corriente, el baseline asigna la clase más frecuente de la familia eléctrica en train como mejor estimación puntual — limitación declarada explícitamente, no oculta.
+
+La regla térmica tiene prioridad sobre la eléctrica en caso de disparo simultáneo (mayor confiabilidad física, AUC≥0.998 en QA-F2-01). Documentado en `outputs/tables/f5_baseline_rules.csv`.  
+**Autorizado por:** Auditor de datos y física + Ingeniero de pipeline
+
+---
+
+### D-F5-002 — Selección de modelos supervisados (Nivel B y C)
+
+**Fecha:** 2026-09-06  
+**Decisión:** Nivel B: Logistic Regression (`baseline_LR`). Nivel C: Random Forest y HistGradientBoosting (máximo permitido: 3; se implementan 2). Se descarta XGBoost en favor de HistGradientBoosting porque este último es nativo de scikit-learn (ya es dependencia del proyecto) y evita agregar una dependencia externa sin beneficio metodológico claro en este dataset de tamaño moderado (10 875 filas). Se descarta SVM por no aportar contraste adicional relevante frente a los dos modelos de árbol ya incluidos, dado el tamaño y la naturaleza tabular del problema.  
+**Semilla:** `RANDOM_STATE = 42` para todos los modelos y el split.  
+**Variables:** Nivel 1 (Ia, Ib, VDC, IDC, T1, T2, T3, VD) + `Temp_Diff_Max` (mandatado por D-F2-006 para el análisis de confound de F5, no es una ventana ni una característica ad-hoc).  
+**Autorizado por:** Ingeniero de pipeline
+
+---
+
+### D-F5-003 — Pesos de clase aplicados vía sample_weight
+
+**Fecha:** 2026-09-06  
+**Decisión:** Los pesos de clase calculados en F4 con solo train (D-F4-004) se aplican a los tres modelos supervisados mediante `sample_weight` en `.fit()`, dentro de un `Pipeline` (`StandardScaler` + clasificador) ajustado únicamente con train. Esto cumple T5 para el pipeline de entrenamiento de F5.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F5-004 — Resultados de comparación en validation y selección del candidato
+
+**Fecha:** 2026-09-06  
+**Resultado (`outputs/tables/validation_comparison.csv`, `src/train_models.py`):**
+
+| Modelo | Tipo | Macro-F1 | Balanced Acc. | Recall falla | Specificity | False alarm rate | Tiempo ajuste (s) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| baseline_fisico | baseline físico | 0.2223 | 0.3098 | 0.9992 | 0.8273 | 0.1727 | 0.000 |
+| baseline_LR | baseline supervisado | 0.8990 | 0.9397 | 0.9970 | 0.7981 | 0.2019 | 0.197 |
+| RandomForest | candidato | 0.9803 | 0.9843 | 0.9977 | 0.9778 | 0.0222 | 0.736 |
+| HistGradientBoosting | candidato | 0.9842 | 0.9854 | 0.9977 | 0.9825 | 0.0175 | 2.993 |
+
+**Aplicación de la regla de decisión (D-F1-006 / Plan Maestro F5.5):**
+1. Macro-F1: RandomForest (0.9803) y HistGradientBoosting (0.9842) — diferencia = 0.0039 < 0.01 → **empate**.
+2. Desempate por recall de falla: ambos 0.9977 → **empate persiste**.
+3. Desempate por tasa de falsas alarmas: HistGradientBoosting (0.0175) < RandomForest (0.0222) → **HistGradientBoosting gana el desempate**.
+
+**Candidato final seleccionado y congelado: `HistGradientBoosting`** (hiperparámetros en `outputs/tables/f5_candidate_hyperparams.csv`; modelo serializado en `outputs/models/HistGradientBoosting.joblib`).
+
+**Conclusión sobre el valor agregado de ML (obligatoria por Plan Maestro §1.2):** El baseline físico alcanza un recall de falla alto (0.999) pero a costa de una tasa de falsas alarmas considerable (17.3%) y una resolución multiclase pobre (macro-F1=0.222, ya que solo puede resolver 5 de 9 clases de forma indirecta). Los modelos de ML mejoran sustancialmente ambas dimensiones: HistGradientBoosting reduce la tasa de falsas alarmas a 1.75% y eleva el macro-F1 a 0.984. **El aprendizaje automático demuestra una mejora clara y medible frente a los baselines físico y supervisado simple**, dentro del alcance de validación interna de este trabajo.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F5-005 — Importancia de variables: temperatura absoluta vs. Temp_Diff_Max (resuelve D-F2-006 punto 3)
+
+**Fecha:** 2026-09-06  
+**Resultado (`permutation_importance` sobre validation, `outputs/tables/f5_feature_importance.csv`):**
+
+| Feature | Importancia (caída de macro-F1 al permutar) |
+|---|---:|
+| T1 | 0.4119 |
+| T2 | 0.2173 |
+| T3 | 0.1754 |
+| Ib | 0.0541 |
+| Ia | 0.0199 |
+| Temp_Diff_Max | 0.0108 |
+| IDC | 0.0015 |
+| VDC | -0.0002 |
+| VD | -0.0004 |
+
+Suma de importancia de T1+T2+T3 (absolutas) = 0.8046, frente a Temp_Diff_Max = 0.0108. **El modelo candidato depende abrumadoramente de la temperatura absoluta, no de la firma diferencial.**
+
+**Declaración obligatoria (D-F2-006 punto 4):** *La clasificación de F6, F7 y F8 por parte de `HistGradientBoosting` refleja el nivel térmico absoluto de régimen permanente alcanzado durante la corrida, no una firma dinámica diferencial de la falla.* Esta declaración se mantiene en las conclusiones del trabajo (F6/F7) independientemente del excelente desempeño observado (macro-F1=1.000 en el subconjunto F6–F8 de validation, ver D-F5-006).  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F5-006 — Baseline de temperatura absoluta vs. candidato, restringido a F6–F8
+
+**Fecha:** 2026-09-06  
+**Resultado (`outputs/tables/f5_thermal_baseline_vs_candidate.csv`, evaluado solo en F6/F7/F8 de validation):**
+
+| Modelo | Macro-F1 (solo F6–F8) | Balanced accuracy (solo F6–F8) |
+|---|---:|---:|
+| baseline_temperatura_absoluta | 0.5911 | 0.6535 |
+| HistGradientBoosting | 1.0000 | 1.0000 |
+
+**Interpretación:** El baseline de umbral simple (una sola regla por sensor) ya captura una fracción relevante de la separación entre F6/F7/F8 (macro-F1=0.59), pero el modelo de ML resuelve el resto de la ambigüedad (patrones de umbral simultáneo, ruido de sensor) alcanzando una separación perfecta en validation. Esto es consistente con D-F5-005: ambos métodos usan fundamentalmente temperatura absoluta, y la clasificación de F6–F8 debe interpretarse como discriminación por nivel térmico, no por dinámica de falla.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F5-007 — Gate G3 — Modelo candidato
+
+**Fecha:** 2026-09-06  
+**Decisión: APROBADO**
+
+Evidencia verificada:
+
+| Criterio G3 | Estado |
+|---|---|
+| Existe baseline reproducible | ✓ `fit_baseline_fisico`/`predict_baseline_fisico`, umbrales calibrados solo con train (D-F5-001) |
+| El modelo candidato se seleccionó sin abrir el test | ✓ Toda la comparación y selección (D-F5-004) usa exclusivamente `validation`; el test permanece sin tocar en F5 (D-F5-006 de esta sección usa `validation`, no test) |
+| Se documenta si ML mejora, iguala o no supera las reglas físicas | ✓ ML mejora sustancialmente (D-F5-004) |
+| Los modelos no usan variables prohibidas | ✓ `FEATURES` = Nivel 1 + Temp_Diff_Max; sin Timestamp/source_file/run_id/FDD/índice (ver `data_summary.csv`) |
+| La configuración del candidato final puede reproducirse | ✓ Semilla fija (42), hiperparámetros en `f5_candidate_hyperparams.csv`, modelo serializado en `outputs/models/` |
+
+**Salvedades para F6:**
+- F6–F8 deben reportarse bajo la declaración de D-F5-005/D-F4-006: nivel térmico de régimen permanente, sin generalización a corridas nuevas.
+- La clase F4 mantiene N efectivo de test bajo (68 muestras, D-F4-007); sus métricas en test deben reportarse con esa salvedad.
+- El test final (nunca visto hasta ahora) se abre por primera vez en F6.
+
+**El test final puede abrirse. F6 puede iniciarse.**  
+**Autorizado por:** Integrador
+
+---
+
+*Última actualización: 2026-09-06 — F5 completada; Gate G3 APROBADO (candidato: HistGradientBoosting); F1–F4 permanecen cerradas formalmente.*
