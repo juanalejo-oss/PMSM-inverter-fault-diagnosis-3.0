@@ -38,7 +38,7 @@ Outputs generados (F4):
   outputs/tables/f4_class_weights.csv
   outputs/figures/f4_split_diagram.png
 
-Outputs generados (F5):
+Outputs generados (F5 Rama A — supervisada):
   outputs/tables/f5_baseline_rules.csv
   outputs/tables/validation_comparison.csv
   outputs/tables/f5_candidate_hyperparams.csv
@@ -46,6 +46,19 @@ Outputs generados (F5):
   outputs/tables/f5_thermal_baseline_vs_candidate.csv
   outputs/figures/f5_validation_comparison.png
   outputs/models/{baseline_LR,RandomForest,HistGradientBoosting}.joblib
+
+Outputs generados (F5 Rama B — one-class, revision del tutor 2026-09-07):
+  outputs/tables/f5_unsupervised_hyperparams.csv
+  outputs/tables/f5_pca_limits.csv
+  outputs/tables/f5_unsupervised_recall_by_fault.csv
+  outputs/tables/f5_unsupervised_validation_comparison.csv
+  outputs/figures/f5_supervised_vs_unsupervised_binary.png
+  outputs/models/{IsolationForest,OneClassSVM,PCA_monitoring}.joblib
+
+Outputs generados (F4-REV — revision del tutor 2026-09-07):
+  outputs/tables/f4_experimental_unit.csv
+  outputs/tables/f4_temporal_dependence.csv
+  outputs/tables/f4_split_sensitivity.csv
 
 Fuente de datos: data/processed/dataset_canonical.csv
 Ejecucion: python src/train_models.py
@@ -154,8 +167,9 @@ def compute_class_weights(y_train):
 #    Se definen aqui como funciones fijas; F5/F6 las importan sin redefinirlas.
 # ══════════════════════════════════════════════════════════════════════════
 def binary_metrics(y_true, y_pred):
-    """y_true/y_pred: 0=Normal, 1=Falla. Retorna dict con las 5 metricas
-    binarias fijadas en el Plan Maestro F4.4."""
+    """y_true/y_pred: 0=Normal, 1=Falla. Retorna dict con las metricas
+    binarias fijadas en el Plan Maestro F4.4, mas FNR (revision del tutor,
+    2026-09-07: "anadir FNR y precision por clase")."""
     from sklearn.metrics import recall_score, precision_score, f1_score, confusion_matrix
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
     recall_falla = recall_score(y_true, y_pred, pos_label=1, zero_division=0)
@@ -163,25 +177,30 @@ def binary_metrics(y_true, y_pred):
     precision = precision_score(y_true, y_pred, pos_label=1, zero_division=0)
     f1 = f1_score(y_true, y_pred, pos_label=1, zero_division=0)
     false_alarm_rate = fp / (fp + tn) if (fp + tn) > 0 else np.nan
+    fnr = fn / (fn + tp) if (fn + tp) > 0 else np.nan
     return {
         "recall_falla": recall_falla,
         "specificity": specificity,
         "precision": precision,
         "f1": f1,
         "false_alarm_rate": false_alarm_rate,
+        "fnr": fnr,
+        "balanced_accuracy_bin": (recall_falla + specificity) / 2,
     }
 
 
 def multiclass_metrics(y_true, y_pred, labels=CLASS_ORDER):
-    """Retorna dict con macro-F1, balanced accuracy, F1/recall por clase y
-    matriz de confusion normalizada, fijadas en el Plan Maestro F4.4."""
+    """Retorna dict con macro-F1, balanced accuracy, F1/recall/precision por
+    clase y matriz de confusion normalizada, fijadas en el Plan Maestro F4.4
+    (precision por clase anadida por revision del tutor, 2026-09-07)."""
     from sklearn.metrics import (
-        f1_score, balanced_accuracy_score, recall_score, confusion_matrix,
+        f1_score, balanced_accuracy_score, recall_score, precision_score, confusion_matrix,
     )
     macro_f1 = f1_score(y_true, y_pred, labels=labels, average="macro", zero_division=0)
     balanced_acc = balanced_accuracy_score(y_true, y_pred)
     f1_per_class = dict(zip(labels, f1_score(y_true, y_pred, labels=labels, average=None, zero_division=0)))
     recall_per_class = dict(zip(labels, recall_score(y_true, y_pred, labels=labels, average=None, zero_division=0)))
+    precision_per_class = dict(zip(labels, precision_score(y_true, y_pred, labels=labels, average=None, zero_division=0)))
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     cm_norm = cm.astype(float) / cm.sum(axis=1, keepdims=True)
     return {
@@ -189,6 +208,8 @@ def multiclass_metrics(y_true, y_pred, labels=CLASS_ORDER):
         "balanced_accuracy": balanced_acc,
         "f1_per_class": f1_per_class,
         "recall_per_class": recall_per_class,
+        "precision_per_class": precision_per_class,
+        "confusion_matrix": cm,
         "confusion_matrix_normalized": cm_norm,
     }
 
@@ -293,7 +314,12 @@ def fit_and_evaluate(name, estimator, X_train, y_train, sample_weight, X_val, y_
     y_pred_bin = pd.Series(y_pred, index=y_val.index) if not isinstance(y_pred, pd.Series) else y_pred
     y_pred_bin = (y_pred_bin != "F0").astype(int)
     bm = binary_metrics(y_val_bin.to_numpy(), y_pred_bin.to_numpy())
-    return pipe, mc, bm, fit_time
+    # Score continuo P(no F0) para ROC-AUC/PR-AUC, comparable con Rama B (one-class).
+    proba = pipe.predict_proba(X_val)
+    f0_idx = list(pipe.named_steps["clf"].classes_).index("F0")
+    score_fault = 1 - proba[:, f0_idx]
+    sm = score_metrics(y_val_bin.to_numpy(), score_fault)
+    return pipe, mc, bm, fit_time, sm
 
 
 def select_candidate(results, margin=MACRO_F1_TIE_MARGIN):
@@ -316,6 +342,202 @@ def select_candidate(results, margin=MACRO_F1_TIE_MARGIN):
                     if candidate["fit_time_s"] < champion["fit_time_s"]:
                         champion = candidate
     return champion
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# F4-REV — UNIDAD EXPERIMENTAL, DEPENDENCIA TEMPORAL, SENSIBILIDAD DE SPLIT
+# (Observaciones del tutor, 2026-09-07 — ver ops/decision_log.md seccion F4-REV)
+#
+# Terminologia obligatoria desde aqui en adelante: "validacion temporal
+# intra-corrida" / "validacion interna temporal" / "evaluacion sobre
+# segmentos temporales no solapados de la misma corrida". Se evita
+# "validacion independiente" o "generalizacion experimental" salvo que
+# existan corridas realmente independientes (modulo VEX).
+# ══════════════════════════════════════════════════════════════════════════
+def build_experimental_unit_table(df):
+    """clase | source_file | run_id | n_corridas_independientes | n_muestras |
+    train | validation | test. Deja inequivocamente indicado que, al existir
+    una sola corrida por clase, train/validation/test son segmentos de la
+    MISMA realizacion experimental (no corridas independientes)."""
+    rows = []
+    for cls in CLASS_ORDER:
+        sub = df[df["FDD"] == cls]
+        counts = sub["split"].value_counts().reindex(SPLIT_ORDER).fillna(0).astype(int)
+        rows.append({
+            "clase": cls,
+            "source_file": sub["source_file"].iloc[0],
+            "run_id": int(sub["run_id"].iloc[0]),
+            "n_corridas_independientes": 1,
+            "n_muestras": len(sub),
+            "n_train": counts["train"], "n_validation": counts["validation"], "n_test": counts["test"],
+            "misma_realizacion_experimental": "Si: train/validation/test son segmentos temporales de UNA sola corrida",
+        })
+    return pd.DataFrame(rows)
+
+
+def estimate_autocorrelation_and_neff(df_train, variable, max_lag=50):
+    """Autocorrelacion muestral hasta max_lag, lag de decorrelacion (primer
+    lag con |rho|<1/e) y N_efectivo aproximado (formula AR(1):
+    N_eff = N*(1-rho1)/(1+rho1)). Soporte metodologico: demuestra que
+    muestras consecutivas no son independientes; no es un objetivo nuevo."""
+    x = df_train[variable].to_numpy(dtype=float)
+    x = x - x.mean()
+    n = len(x)
+    var0 = np.dot(x, x) / n if n > 0 else 0.0
+    if n < 5 or var0 == 0:
+        return {"rho_lag1": np.nan, "lag_decorrelacion": np.nan, "n": n, "n_efectivo": n}
+    lag_decorr = None
+    rho1 = None
+    for lag in range(1, min(max_lag, n - 1) + 1):
+        rho = np.dot(x[:-lag], x[lag:]) / ((n - lag) * var0)
+        if lag == 1:
+            rho1 = rho
+        if lag_decorr is None and abs(rho) < (1 / np.e):
+            lag_decorr = lag
+    if lag_decorr is None:
+        lag_decorr = min(max_lag, n - 1)
+    if rho1 is not None and -1 < rho1 < 1:
+        n_eff = max(1, int(n * (1 - rho1) / (1 + rho1)))
+    else:
+        n_eff = n
+    return {"rho_lag1": round(float(rho1), 4) if rho1 is not None else np.nan,
+            "lag_decorrelacion": int(lag_decorr), "n": n, "n_efectivo": n_eff}
+
+
+def build_temporal_dependence_table(df):
+    """Para Ia (comun a todas las clases) y, en clases OT, el sensor termico
+    primario, calcula autocorrelacion/N_efectivo SOLO sobre el segmento
+    train de cada clase (una sola corrida por clase; la conclusion
+    cualitativa -muestras consecutivas correlacionadas- aplica igual a
+    validation/test de la misma corrida)."""
+    primary_thermal = {"F6": "T1", "F7": "T2", "F8": "T3"}
+    rows = []
+    for cls in CLASS_ORDER:
+        train_sub = df[(df["FDD"] == cls) & (df["split"] == "train")]
+        r = estimate_autocorrelation_and_neff(train_sub, "Ia")
+        rows.append({"clase": cls, "variable": "Ia", "familia": "electrica/comun", **r})
+        if cls in primary_thermal:
+            sensor = primary_thermal[cls]
+            r2 = estimate_autocorrelation_and_neff(train_sub, sensor)
+            rows.append({"clase": cls, "variable": sensor, "familia": "termica", **r2})
+    return pd.DataFrame(rows)
+
+
+def split_sensitivity_check(df_full, champion_pipe, alt_splits):
+    """Reentrana UNICAMENTE el modelo ya seleccionado (mismos hiperparametros
+    fijos, sin nueva busqueda) bajo cortes de split alternativos, para
+    verificar si las conclusiones (macro-F1, recall, FAR) cambian de forma
+    importante al mover el punto de corte. Nunca toca test. No se usa para
+    reseleccionar el candidato."""
+    ModelClass = type(champion_pipe.named_steps["clf"])
+    hyperparams = champion_pipe.named_steps["clf"].get_params()
+    rows = []
+    for label, (tf, vf) in alt_splits.items():
+        d = df_full.copy()
+        d["split"] = temporal_split(d, train_frac=tf, val_frac=vf)
+        d["Temp_Diff_Max"], _, _ = recompute_temp_diff_max(d)
+        tr = d[d["split"] == "train"]
+        va = d[d["split"] == "validation"]
+        X_tr, y_tr = tr[FEATURES], tr["FDD"]
+        X_va, y_va = va[FEATURES], va["FDD"]
+        w = compute_class_weights(y_tr)
+        sw = y_tr.map(w)
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
+        pipe = Pipeline([("scaler", StandardScaler()), ("clf", ModelClass(**hyperparams))])
+        pipe.fit(X_tr, y_tr, clf__sample_weight=sw)
+        pred = pipe.predict(X_va)
+        mc = multiclass_metrics(y_va.to_numpy(), pred)
+        y_va_bin = (y_va != "F0").astype(int).to_numpy()
+        pred_bin = (pd.Series(pred, index=y_va.index) != "F0").astype(int).to_numpy()
+        bm = binary_metrics(y_va_bin, pred_bin)
+        rows.append({
+            "split_label": label, "train_frac": tf, "val_frac": vf, "test_frac": round(1 - tf - vf, 2),
+            "macro_f1": mc["macro_f1"], "balanced_accuracy": mc["balanced_accuracy"],
+            "recall_falla": bm["recall_falla"], "false_alarm_rate": bm["false_alarm_rate"],
+        })
+    return pd.DataFrame(rows)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# F5 RAMA B — DETECCION ONE-CLASS / NO SUPERVISADA (revision del tutor, 2026-09-07)
+#
+# Pregunta distinta a la Rama A (clasificacion supervisada F0-F8): dado un
+# detector ajustado SOLO con F0-train, ¿distingue Normal de Falla sin haber
+# visto ninguna etiqueta de falla durante el ajuste? Prohibido usar F1-F8,
+# validation, test o estadisticas globales para ajustar estos 3 modelos.
+# ══════════════════════════════════════════════════════════════════════════
+def select_best_threshold(scores_val, y_val_bin):
+    """Umbral sobre un score continuo (mayor = mas anomalo) que maximiza F1
+    binario en validation. Unico paso de 'tuning' permitido para los modelos
+    one-class; test nunca se usa aqui."""
+    from sklearn.metrics import f1_score
+    candidates = np.unique(np.percentile(scores_val, np.linspace(1, 99.5, 197)))
+    best_thr, best_f1 = candidates[0], -1.0
+    for thr in candidates:
+        pred = (scores_val > thr).astype(int)
+        f1 = f1_score(y_val_bin, pred, pos_label=1, zero_division=0)
+        if f1 > best_f1:
+            best_f1, best_thr = f1, thr
+    return float(best_thr), float(best_f1)
+
+
+def score_metrics(y_true_bin, scores):
+    """ROC-AUC y PR-AUC a partir del score continuo (mayor = mas anomalo)."""
+    from sklearn.metrics import roc_auc_score, average_precision_score
+    try:
+        roc_auc = roc_auc_score(y_true_bin, scores)
+        pr_auc = average_precision_score(y_true_bin, scores)
+    except ValueError:
+        roc_auc, pr_auc = np.nan, np.nan
+    return {"roc_auc": roc_auc, "pr_auc": pr_auc}
+
+
+def fit_isolation_forest(X_f0_train_scaled):
+    from sklearn.ensemble import IsolationForest
+    model = IsolationForest(n_estimators=200, max_samples="auto", contamination="auto",
+                             random_state=RANDOM_STATE, n_jobs=-1)
+    model.fit(X_f0_train_scaled)
+    return model
+
+
+def fit_one_class_svm(X_f0_train_scaled, X_val_scaled, y_val_bin):
+    """Pequena rejilla de nu (D-F5-RB-002), seleccionada solo con validation."""
+    from sklearn.svm import OneClassSVM
+    best = None
+    for nu in [0.01, 0.05, 0.1]:
+        model = OneClassSVM(kernel="rbf", gamma="scale", nu=nu)
+        model.fit(X_f0_train_scaled)
+        scores = -model.decision_function(X_val_scaled)
+        _, f1 = select_best_threshold(scores, y_val_bin)
+        if best is None or f1 > best[0]:
+            best = (f1, nu, model)
+    _, best_nu, best_model = best
+    return best_model, best_nu
+
+
+def fit_pca_monitoring(X_f0_train_scaled, variance_target=0.90):
+    """PCA ajustado solo con F0-train. Numero de componentes: minimo que
+    explica >= variance_target de la varianza (criterio fijado a priori,
+    documentado; no se usa test para decidirlo)."""
+    from sklearn.decomposition import PCA
+    pca_full = PCA(random_state=RANDOM_STATE).fit(X_f0_train_scaled)
+    cum_var = np.cumsum(pca_full.explained_variance_ratio_)
+    n_components = int(np.searchsorted(cum_var, variance_target) + 1)
+    n_components = min(n_components, X_f0_train_scaled.shape[1])
+    pca = PCA(n_components=n_components, random_state=RANDOM_STATE).fit(X_f0_train_scaled)
+    return pca, n_components, cum_var[n_components - 1]
+
+
+def pca_hotelling_spe(pca, X_scaled):
+    """T^2 de Hotelling (dentro del subespacio) y SPE/Q (error de
+    reconstruccion, fuera del subespacio)."""
+    scores = pca.transform(X_scaled)
+    eigenvalues = pca.explained_variance_
+    t2 = np.sum((scores ** 2) / eigenvalues, axis=1)
+    reconstructed = pca.inverse_transform(scores)
+    spe = np.sum((X_scaled - reconstructed) ** 2, axis=1)
+    return t2, spe
 
 
 def main():
@@ -457,6 +679,18 @@ def main():
     plt.close(fig)
     print("  Figura guardada: f4_split_diagram.png")
 
+    # -- Tabla: unidad experimental real (revision del tutor, D-F4-REV-001) --
+    experimental_unit_df = build_experimental_unit_table(df)
+    experimental_unit_df.to_csv(os.path.join(OUT_TABLES, "f4_experimental_unit.csv"), index=False)
+    print("  Tabla guardada: f4_experimental_unit.csv "
+          "(train/validation/test = misma corrida en las 9 clases)")
+
+    # -- Tabla: dependencia temporal / N efectivo (revision del tutor, D-F4-REV-002) --
+    temporal_dep_df = build_temporal_dependence_table(df)
+    temporal_dep_df.to_csv(os.path.join(OUT_TABLES, "f4_temporal_dependence.csv"), index=False)
+    print("  Tabla guardada: f4_temporal_dependence.csv")
+    print(temporal_dep_df.to_string(index=False))
+
     # -- Resumen de consola -------------------------------------------------
     print("\n" + "=" * 60)
     print("RESUMEN F4 - train_models.py (protocolo y antifuga) completado")
@@ -467,6 +701,11 @@ def main():
     print("  Pesos de clase (train):")
     for c, w in sorted(weights.items()):
         print(f"    {c}: {w:.3f}")
+    print("\n  NOTA METODOLOGICA (revision del tutor, 2026-09-07): cada clase F0-F8 "
+          "proviene de una unica corrida; train/validation/test son segmentos "
+          "temporales de esa MISMA corrida. Las metricas de este trabajo "
+          "constituyen validacion temporal intra-corrida, no evidencia de "
+          "generalizacion a nuevas realizaciones experimentales.")
 
     # ════════════════════════════════════════════════════════════════════
     # F5 — BASELINES Y ENTRENAMIENTO SECUENCIAL
@@ -508,7 +747,7 @@ def main():
     fitted_pipes = {}
     for name, estimator in get_candidate_models().items():
         print(f"Entrenando {name}...")
-        pipe, mc, bm, fit_time = fit_and_evaluate(
+        pipe, mc, bm, fit_time, sm = fit_and_evaluate(
             name, estimator, X_train, y_train, sample_weight_train, X_val, y_val
         )
         fitted_pipes[name] = pipe
@@ -516,8 +755,10 @@ def main():
             "modelo": name, "macro_f1": mc["macro_f1"],
             "balanced_accuracy": mc["balanced_accuracy"],
             "recall_falla": bm["recall_falla"], "specificity": bm["specificity"],
-            "precision": bm["precision"], "f1_binario": bm["f1"],
+            "precision": bm["precision"], "f1_binario": bm["f1"], "fnr": bm["fnr"],
+            "balanced_accuracy_bin": bm["balanced_accuracy_bin"],
             "false_alarm_rate": bm["false_alarm_rate"], "fit_time_s": round(fit_time, 3),
+            "roc_auc": sm["roc_auc"], "pr_auc": sm["pr_auc"],
         })
         import joblib
         joblib.dump(pipe, os.path.join(OUT_MODELS, f"{name}.joblib"))
@@ -550,6 +791,20 @@ def main():
     hp_rows = [{"hiperparametro": k, "valor": str(v)} for k, v in sorted(hyperparams.items())]
     pd.DataFrame(hp_rows).to_csv(os.path.join(OUT_TABLES, "f5_candidate_hyperparams.csv"), index=False)
     print("  Tabla guardada: f5_candidate_hyperparams.csv")
+
+    # -- Sensibilidad al punto de corte del split (revision del tutor, D-F4-REV-003) --
+    # Repite SOLO el modelo ya seleccionado (mismos hiperparametros) bajo dos
+    # cortes alternativos. No reabre test, no reselecciona candidato.
+    print("Ejecutando prueba de sensibilidad al punto de corte temporal...")
+    alt_splits = {"50_25_25": (0.50, 0.25), "70_15_15": (0.70, 0.15),
+                  "60_20_20_original": (TRAIN_FRAC, VAL_FRAC)}
+    sensitivity_df = split_sensitivity_check(df, champion_pipe, alt_splits)
+    sensitivity_df.to_csv(os.path.join(OUT_TABLES, "f4_split_sensitivity.csv"), index=False)
+    print("  Tabla guardada: f4_split_sensitivity.csv")
+    print(sensitivity_df.to_string(index=False))
+    macro_f1_range = sensitivity_df["macro_f1"].max() - sensitivity_df["macro_f1"].min()
+    print(f"  Rango de macro-F1 entre cortes alternativos: {macro_f1_range:.4f} "
+          f"({'conclusiones estables' if macro_f1_range < 0.03 else 'conclusiones sensibles al corte -> declarar limitacion'})")
 
     # -- Analisis de importancia T1/T2/T3 vs Temp_Diff_Max (D-F2-006, D-F5-005) --
     # Se usa permutation_importance sobre validation (no train) para que la
@@ -616,6 +871,174 @@ def main():
     fig.savefig(os.path.join(OUT_FIGS, "f5_validation_comparison.png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
     print("  Figura guardada: f5_validation_comparison.png")
+
+    # ════════════════════════════════════════════════════════════════════
+    # F5 RAMA B — DETECCION ONE-CLASS (revision del tutor, 2026-09-07)
+    # Pregunta distinta: un detector ajustado SOLO con F0-train, ¿distingue
+    # Normal de Falla sin haber visto ninguna etiqueta de falla?
+    # ════════════════════════════════════════════════════════════════════
+    print("\n" + "=" * 60)
+    print("F5 Rama B - Deteccion one-class (Isolation Forest, OC-SVM, PCA-)")
+    print("=" * 60)
+    import joblib
+    from sklearn.preprocessing import StandardScaler as _StandardScaler
+
+    f0_train_df = train_df[train_df["FDD"] == "F0"]
+    X_f0_train = f0_train_df[FEATURES]
+    scaler_f0 = _StandardScaler().fit(X_f0_train)  # AJUSTADO SOLO CON F0-TRAIN
+    X_f0_train_scaled = scaler_f0.transform(X_f0_train)
+    X_val_scaled = scaler_f0.transform(X_val)
+
+    unsup_hp_rows = []
+
+    # -- Isolation Forest --------------------------------------------------
+    print("Entrenando Isolation Forest (solo F0-train)...")
+    if_model = fit_isolation_forest(X_f0_train_scaled)
+    if_scores_val = -if_model.decision_function(X_val_scaled)
+    if_thr, _ = select_best_threshold(if_scores_val, y_val_bin)
+    if_pred_val = (if_scores_val > if_thr).astype(int)
+    if_bm = binary_metrics(y_val_bin, if_pred_val)
+    if_sm = score_metrics(y_val_bin, if_scores_val)
+    joblib.dump({"scaler": scaler_f0, "model": if_model, "threshold": if_thr},
+                os.path.join(OUT_MODELS, "IsolationForest.joblib"))
+    unsup_hp_rows += [
+        {"modelo": "IsolationForest", "hiperparametro": "n_estimators", "valor": 200},
+        {"modelo": "IsolationForest", "hiperparametro": "max_samples", "valor": "auto"},
+        {"modelo": "IsolationForest", "hiperparametro": "contamination", "valor": "auto"},
+        {"modelo": "IsolationForest", "hiperparametro": "umbral_score (validation)", "valor": round(if_thr, 4)},
+    ]
+
+    # -- One-Class SVM -------------------------------------------------------
+    print("Entrenando One-Class SVM (solo F0-train)...")
+    ocsvm_model, ocsvm_nu = fit_one_class_svm(X_f0_train_scaled, X_val_scaled, y_val_bin)
+    ocsvm_scores_val = -ocsvm_model.decision_function(X_val_scaled)
+    ocsvm_thr, _ = select_best_threshold(ocsvm_scores_val, y_val_bin)
+    ocsvm_pred_val = (ocsvm_scores_val > ocsvm_thr).astype(int)
+    ocsvm_bm = binary_metrics(y_val_bin, ocsvm_pred_val)
+    ocsvm_sm = score_metrics(y_val_bin, ocsvm_scores_val)
+    joblib.dump({"scaler": scaler_f0, "model": ocsvm_model, "threshold": ocsvm_thr},
+                os.path.join(OUT_MODELS, "OneClassSVM.joblib"))
+    unsup_hp_rows += [
+        {"modelo": "OneClassSVM", "hiperparametro": "kernel", "valor": "rbf"},
+        {"modelo": "OneClassSVM", "hiperparametro": "gamma", "valor": "scale"},
+        {"modelo": "OneClassSVM", "hiperparametro": "nu (elegido en validation, grid [0.01,0.05,0.1])", "valor": ocsvm_nu},
+        {"modelo": "OneClassSVM", "hiperparametro": "umbral_score (validation)", "valor": round(ocsvm_thr, 4)},
+    ]
+
+    # -- PCA + Hotelling T^2 + SPE/Q -----------------------------------------
+    print("Ajustando PCA de monitoreo (solo F0-train)...")
+    pca_model, n_components, var_explained = fit_pca_monitoring(X_f0_train_scaled, variance_target=0.90)
+    t2_train, spe_train = pca_hotelling_spe(pca_model, X_f0_train_scaled)
+    t2_val, spe_val = pca_hotelling_spe(pca_model, X_val_scaled)
+    from sklearn.metrics import f1_score as _f1_score
+    best_pct, best_f1_pca, t2_limit, spe_limit = None, -1.0, None, None
+    for pct in [95, 97.5, 99]:
+        t2_lim_c = np.percentile(t2_train, pct)
+        spe_lim_c = np.percentile(spe_train, pct)
+        pred_c = ((t2_val > t2_lim_c) | (spe_val > spe_lim_c)).astype(int)
+        f1_c = _f1_score(y_val_bin, pred_c, pos_label=1, zero_division=0)
+        if f1_c > best_f1_pca:
+            best_f1_pca, best_pct, t2_limit, spe_limit = f1_c, pct, t2_lim_c, spe_lim_c
+    pca_pred_val = ((t2_val > t2_limit) | (spe_val > spe_limit)).astype(int)
+    pca_score_val = np.maximum(t2_val / t2_limit, spe_val / spe_limit)  # >1 = anomalo
+    pca_bm = binary_metrics(y_val_bin, pca_pred_val)
+    pca_sm = score_metrics(y_val_bin, pca_score_val)
+    joblib.dump({"scaler": scaler_f0, "model": pca_model, "t2_limit": t2_limit, "spe_limit": spe_limit},
+                os.path.join(OUT_MODELS, "PCA_monitoring.joblib"))
+    unsup_hp_rows += [
+        {"modelo": "PCA_monitoring", "hiperparametro": "n_components", "valor": n_components},
+        {"modelo": "PCA_monitoring", "hiperparametro": "varianza_explicada_objetivo", "valor": 0.90},
+        {"modelo": "PCA_monitoring", "hiperparametro": "varianza_explicada_real", "valor": round(float(var_explained), 4)},
+        {"modelo": "PCA_monitoring", "hiperparametro": "percentil_limite (elegido en validation, grid [95,97.5,99])", "valor": best_pct},
+    ]
+    pd.DataFrame(unsup_hp_rows).to_csv(os.path.join(OUT_TABLES, "f5_unsupervised_hyperparams.csv"), index=False)
+    print("  Tabla guardada: f5_unsupervised_hyperparams.csv")
+
+    pca_limits_df = pd.DataFrame([{
+        "modelo": "PCA_monitoring", "n_components": n_components,
+        "criterio_n_components": "minimo de componentes con varianza acumulada >= 90% (F0-train)",
+        "varianza_explicada": round(float(var_explained), 4),
+        "criterio_limite": f"percentil {best_pct} de T2/SPE en F0-train, seleccionado por F1 en validation",
+        "T2_limit": round(float(t2_limit), 4), "SPE_limit": round(float(spe_limit), 4),
+        "regla_anomalia": "T2 > T2_limit OR SPE > SPE_limit",
+    }])
+    pca_limits_df.to_csv(os.path.join(OUT_TABLES, "f5_pca_limits.csv"), index=False)
+    print("  Tabla guardada: f5_pca_limits.csv")
+
+    # -- Recall de anomalia por clase de falla (F1-F8) -----------------------
+    unsup_models_val = {
+        "IsolationForest": if_pred_val, "OneClassSVM": ocsvm_pred_val, "PCA_monitoring": pca_pred_val,
+    }
+    recall_by_fault_rows = []
+    for name, pred_val in unsup_models_val.items():
+        row = {"modelo": name}
+        for cls in CLASS_ORDER[1:]:  # F1..F8
+            mask = (val_df["FDD"] == cls).to_numpy()
+            row[cls] = round(float(pred_val[mask].mean()), 4) if mask.sum() > 0 else np.nan
+        recall_by_fault_rows.append(row)
+    recall_by_fault_df = pd.DataFrame(recall_by_fault_rows)
+    recall_by_fault_df.to_csv(os.path.join(OUT_TABLES, "f5_unsupervised_recall_by_fault.csv"), index=False)
+    print("  Tabla guardada: f5_unsupervised_recall_by_fault.csv")
+    print(recall_by_fault_df.to_string(index=False))
+
+    # -- Tabla principal: supervisados vs no supervisados en la tarea binaria comun --
+    combined_rows = [
+        {"modelo": "baseline_fisico", "tipo": "fisico", "recall_falla": bm_baseline["recall_falla"],
+         "specificity": bm_baseline["specificity"], "precision": bm_baseline["precision"],
+         "f1": bm_baseline["f1"], "false_alarm_rate": bm_baseline["false_alarm_rate"],
+         "fnr": bm_baseline["fnr"], "balanced_accuracy_bin": bm_baseline["balanced_accuracy_bin"],
+         "roc_auc": np.nan, "pr_auc": np.nan},
+    ]
+    tipo_map = {"baseline_LR": "supervisado", "RandomForest": "supervisado", "HistGradientBoosting": "supervisado"}
+    for r in results:
+        combined_rows.append({
+            "modelo": r["modelo"], "tipo": tipo_map[r["modelo"]],
+            "recall_falla": r["recall_falla"], "specificity": r["specificity"],
+            "precision": r["precision"], "f1": r["f1_binario"],
+            "false_alarm_rate": r["false_alarm_rate"], "fnr": r["fnr"],
+            "balanced_accuracy_bin": r["balanced_accuracy_bin"],
+            "roc_auc": r["roc_auc"], "pr_auc": r["pr_auc"],
+        })
+    for name, bm_u, sm_u in [("IsolationForest", if_bm, if_sm), ("OneClassSVM", ocsvm_bm, ocsvm_sm),
+                              ("PCA_monitoring", pca_bm, pca_sm)]:
+        combined_rows.append({
+            "modelo": name, "tipo": "one-class",
+            "recall_falla": bm_u["recall_falla"], "specificity": bm_u["specificity"],
+            "precision": bm_u["precision"], "f1": bm_u["f1"],
+            "false_alarm_rate": bm_u["false_alarm_rate"], "fnr": bm_u["fnr"],
+            "balanced_accuracy_bin": bm_u["balanced_accuracy_bin"],
+            "roc_auc": sm_u["roc_auc"], "pr_auc": sm_u["pr_auc"],
+        })
+    combined_df = pd.DataFrame(combined_rows)[
+        ["modelo", "tipo", "recall_falla", "specificity", "precision", "f1",
+         "false_alarm_rate", "fnr", "balanced_accuracy_bin", "roc_auc", "pr_auc"]
+    ]
+    combined_df.to_csv(os.path.join(OUT_TABLES, "f5_unsupervised_validation_comparison.csv"), index=False)
+    print("  Tabla guardada: f5_unsupervised_validation_comparison.csv (tarea binaria comun, 7 modelos)")
+    print(combined_df.to_string(index=False))
+
+    # -- Figura unica: supervisados vs no supervisados (tarea binaria) -------
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+    metrics_to_plot2 = [("f1", "F1 binario"), ("recall_falla", "Recall de falla"),
+                         ("false_alarm_rate", "Tasa de falsas alarmas")]
+    colors2 = {"fisico": "#8C8C8C", "supervisado": "#4C72B0", "one-class": "#DA8BC3"}
+    for ax, (metric, title) in zip(axes, metrics_to_plot2):
+        names = combined_df["modelo"].tolist()
+        values = combined_df[metric].tolist()
+        bar_colors = [colors2[t] for t in combined_df["tipo"]]
+        ax.bar(names, values, color=bar_colors)
+        ax.set_title(title, fontsize=10)
+        ax.set_xticks(range(len(names)))
+        ax.set_xticklabels(names, rotation=35, ha="right", fontsize=8)
+        ax.spines[["top", "right"]].set_visible(False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c, label=t) for t, c in colors2.items()]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=3, frameon=False, fontsize=9)
+    fig.suptitle("Clasificacion supervisada vs. deteccion one-class — tarea binaria comun (Normal vs. Falla)",
+                 fontsize=12)
+    plt.tight_layout()
+    fig.savefig(os.path.join(OUT_FIGS, "f5_supervised_vs_unsupervised_binary.png"), dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print("  Figura guardada: f5_supervised_vs_unsupervised_binary.png")
 
     # -- Resumen de consola F5 ----------------------------------------------
     print("\n" + "=" * 60)

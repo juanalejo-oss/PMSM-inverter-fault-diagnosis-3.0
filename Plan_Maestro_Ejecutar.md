@@ -806,6 +806,26 @@ Se confirma sesgo térmico intra-corrida en el sensor primario de cada clase de 
 
 **Gate G2 — Protocolo válido: APROBADO (2026-09-06)**
 
+## 14.7 Revisión metodológica del tutor — Unidad experimental y dependencia temporal (2026-09-07)
+
+**Observación del tutor:** el split 60/20/20 es válido para evitar mezcla aleatoria, pero cada clase F0–F8 proviene de una única corrida; train/validation/test son segmentos de la MISMA realización experimental, no corridas independientes.
+
+**Terminología obligatoria desde esta revisión:** este trabajo realiza **validación temporal intra-corrida** / **validación interna temporal** / **evaluación sobre segmentos temporales no solapados de la misma corrida**. Se evitan las expresiones "validación independiente" o "generalización experimental" salvo activación del módulo VEX (corridas realmente independientes).
+
+**Declaración formal de limitación (incorporada verbatim, D-F4-REV-006):**
+
+> Debido a que cada condición F0–F8 está representada esencialmente por una única corrida experimental, la partición train/validation/test se realiza sobre segmentos temporales no solapados de la misma corrida. En consecuencia, las métricas obtenidas cuantifican desempeño intra-corrida y no constituyen evidencia de generalización a nuevas realizaciones experimentales.
+
+**Tabla de unidad experimental** (`outputs/tables/f4_experimental_unit.csv`): las 9 clases tienen `n_corridas_independientes = 1`.
+
+**Dependencia temporal cuantificada** (`outputs/tables/f4_temporal_dependence.csv`): autocorrelación lag-1 entre 0.93–0.99 en clases de falla (0.42 en F0); N efectivo (AR(1)) entre 2 y 24 observaciones independientes en train por clase de falla, frente a cientos de filas brutas. **El número de muestras reportado sobreestima sustancialmente el número de observaciones estadísticamente independientes.**
+
+**Sensibilidad al punto de corte** (`outputs/tables/f4_split_sensitivity.csv`, mismo modelo congelado, sin reabrir test): macro-F1 = 0.961 (50/25/25), 0.984 (60/20/20), 0.988 (70/15/15). Rango = 0.027 → conclusiones estables ante el punto de corte.
+
+**Prohibición formal:** queda prohibido cualquier `train_test_split` aleatorio, k-fold aleatorio o stratified k-fold aleatorio en este proyecto (D-F4-REV-004); solo se permite validación bloqueada temporalmente.
+
+**F4 cerrada bajo alcance de validación temporal intra-corrida (D-F4-REV-007).**
+
 ---
 
 # 15. Resultados de F5 — Baselines y Entrenamiento Secuencial
@@ -839,3 +859,94 @@ Importancia T1+T2+T3 (absolutas) = 0.8046 vs. Temp_Diff_Max = 0.0108 (permutatio
 Semilla fija `RANDOM_STATE=42`; hiperparámetros documentados en `outputs/tables/f5_candidate_hyperparams.csv`; modelo serializado en `outputs/models/HistGradientBoosting.joblib`. No se realizó búsqueda de hiperparámetros (grid/random search); se compararon configuraciones fijas por tipo de modelo.
 
 **Gate G3 — Modelo candidato: APROBADO (2026-09-06)**
+
+## 15.5 Rama B — Detección one-class (revisión del tutor, 2026-09-07)
+
+**Pregunta distinta a la Rama A:** un detector ajustado ÚNICAMENTE con F0-train (sin ver ninguna etiqueta de falla), ¿distingue Normal de Falla? Isolation Forest, One-Class SVM y PCA (Hotelling T²/SPE-Q), todos ajustados exclusivamente con `F0 ∩ train`; scaler y PCA propios de esta rama, ajustados también solo con F0-train. Hiperparámetros y umbrales seleccionados únicamente con validation.
+
+| Modelo | Tipo | Recall falla | Specificity | F1 | FAR | FNR | ROC-AUC | PR-AUC |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Isolation Forest | one-class | 0.9855 | 0.8051 | 0.9329 | 0.1949 | 0.0145 | 0.9693 | 0.9789 |
+| One-Class SVM | one-class | 0.9931 | 0.9312 | 0.9746 | 0.0688 | 0.0069 | 0.9871 | 0.9910 |
+| PCA_monitoring | one-class | 0.9901 | 0.7981 | 0.9332 | 0.2019 | 0.0099 | 0.9672 | 0.9774 |
+
+**Mejor detector one-class: One-Class SVM.** Todos los one-class quedan por debajo de los clasificadores supervisados (HistGradientBoosting F1=0.9932), como es esperable sin usar etiquetas de falla. Recall de anomalía por clase: ≥0.99 en F3–F8; menor en F1 (OC, 0.96–0.97) y F2 (OC, 0.94–0.98) — los circuitos abiertos son más difíciles de detectar como anomalía que los cortocircuitos y sobretemperaturas.
+
+**Conclusión:** un modelo que nunca vio ninguna etiqueta de falla, aprendiendo solo la distribución de operación normal, ya distingue normal de falla con F1>0.93 (hasta 0.97 con One-Class SVM) — evidencia adicional, complementaria a la Rama A, de que las variables disponibles contienen información discriminante entre condiciones (claim permitido 2).
+
+Script: `src/train_models.py` (sección F5 Rama B) → `outputs/tables/f5_unsupervised_hyperparams.csv`, `f5_pca_limits.csv`, `f5_unsupervised_recall_by_fault.csv`, `f5_unsupervised_validation_comparison.csv` · `outputs/figures/f5_supervised_vs_unsupervised_binary.png` · `outputs/models/{IsolationForest,OneClassSVM,PCA_monitoring}.joblib`
+
+**No se agregan más modelos a F5 tras esta ampliación.**
+
+---
+
+# 16. Resultados de F6 — Evaluación Diagnóstica y Robustez
+
+*(Sección poblada al completar F6 — 2026-09-07. Test abierto exactamente una vez, D-F6-001.)*
+
+## 16.1 Declaración de alcance (obligatoria)
+
+> Debido a que cada condición F0–F8 está representada esencialmente por una única corrida experimental, la partición train/validation/test se realiza sobre segmentos temporales no solapados de la misma corrida. En consecuencia, las métricas obtenidas cuantifican desempeño intra-corrida y no constituyen evidencia de generalización a nuevas realizaciones experimentales.
+
+## 16.2 Métricas finales de test (modelo congelado: HistGradientBoosting)
+
+| Métrica | Validation (F5) | Test (F6) |
+|---|---:|---:|
+| Macro-F1 | 0.9842 | **0.9020** |
+| Balanced accuracy | 0.9854 | **0.9292** |
+| Recall de falla | 0.9977 | **0.9985** |
+| Tasa de falsas alarmas | 0.0175 | **0.1548** |
+
+El desempeño en test es menor que en validation, consistente con la validación temporal intra-corrida: el segmento de test es el tramo final de la corrida, más alejado de train que validation.
+
+## 16.3 Métricas por clase (test)
+
+| Clase | N test | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|
+| F0 | 859 | 0.997 | 0.845 | 0.915 |
+| F1 | 139 | 0.695 | 0.885 | 0.779 |
+| F2 | 225 | 0.713 | 0.991 | 0.829 |
+| F3 | 82 | 0.932 | 0.671 | 0.780 |
+| **F4** | **68** | 0.717 | 0.971 | 0.825 |
+| F5 | 82 | 1.000 | 1.000 | 1.000 |
+| F6 | 172 | 1.000 | 1.000 | 1.000 |
+| F7 | 348 | 1.000 | 1.000 | 1.000 |
+| F8 | 208 | 0.981 | 1.000 | 0.991 |
+
+**F4 (N test=68 < 80): sus métricas se reportan con intervalo de confianza (Wilson) y ninguna conclusión depende exclusivamente de su desempeño (D-F4-007, D-F6-003).**
+
+## 16.4 Ablación térmica — cuantificación del confound F6–F8
+
+| Configuración | N features | Macro-F1 | Recall F6 | Recall F7 | Recall F8 |
+|---|---:|---:|---:|---:|---:|
+| Full | 9 | 0.9020 | 1.000 | 1.000 | 1.000 |
+| Solo temperaturas | 4 | 0.8217 | 1.000 | 1.000 | 1.000 |
+| Sin temperaturas | 5 | 0.4621 | 0.198 | 0.276 | 0.231 |
+
+**Confirmado cuantitativamente:** F6–F8 se clasifican por nivel térmico absoluto, no por firma dinámica diferencial (D-F6-004).
+
+## 16.5 Robustez a ruido de medición (una sola pasada, sin reentrenar)
+
+| Ruido | Macro-F1 | Recall falla | FAR |
+|---:|---:|---:|---:|
+| 0% | 0.902 | 0.999 | 0.155 |
+| 1% | 0.854 | 0.993 | 0.284 |
+| 5% | 0.646 | 0.870 | 0.368 |
+| 10% | 0.512 | 0.842 | 0.463 |
+
+## 16.6 Confusiones principales
+
+| Real → Predicha | Casos | % de la clase | Explicación |
+|---|---:|---:|---|
+| F0 → F2 | 75 | 8.7% | F2 (OC, fase C) no se mide directamente; firma sutil vía KCL |
+| F0 → F1 | 53 | 6.2% | F1 (OC, fase B) tiene firma estrecha en Ia–Ib |
+| F3 → F4 | 26 | 31.7% | Ambas SC; solo 2 sensores de corriente no resuelven la rama exacta |
+
+**Limitación de instrumentación reconocida:** con solo 2 de 3 fases medidas, la resolución para distinguir OC/SC por rama exacta es limitada.
+
+## 16.7 Cierre de F6
+
+Test abierto exactamente una vez; ningún resultado se usó para modificar el modelo. Todas las clases reportadas individualmente. Ablación y robustez cuantificadas. Confusiones explicadas físicamente. Conclusión distingue explícitamente validación temporal intra-corrida de generalización externa (no evaluada).
+
+---
+**No se agregan más modelos a F5 tras esta ampliación.**

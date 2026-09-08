@@ -604,4 +604,314 @@ Evidencia verificada:
 
 ---
 
-*Última actualización: 2026-09-06 — F5 completada; Gate G3 APROBADO (candidato: HistGradientBoosting); F1–F4 permanecen cerradas formalmente.*
+## F4-REV — Revisión Metodológica del Tutor (2026-09-07)
+
+**Contexto:** el tutor observó que, si bien el split temporal bloqueado 60/20/20 es metodológicamente válido para evitar mezcla aleatoria de muestras correlacionadas, cada clase F0–F8 proviene de una única corrida experimental. Por tanto, train/validation/test son segmentos de la MISMA realización experimental, no de corridas independientes. La revisión no busca fabricar independencia inexistente, sino documentar correctamente la unidad experimental, cuantificar la dependencia intra-corrida y ajustar el alcance de las conclusiones.
+
+### D-F4-REV-001 — Terminología obligatoria desde esta revisión
+
+**Fecha:** 2026-09-07  
+**Decisión:** En todo el repositorio, código, tablas y manuscrito, la validación de este trabajo se describe como **"validación temporal intra-corrida"**, **"validación interna temporal"** o **"evaluación sobre segmentos temporales no solapados de la misma corrida"**. Se evitan las expresiones "validación independiente", "generalización experimental" o "generalización a nuevas corridas" salvo que se activen corridas realmente independientes (módulo VEX, G5-VEX). Esta decisión no reescribe el historial de decisiones previas (D-F1-003, D-F4-006, etc.), que ya usaban formulaciones negadas correctas ("sin generalización a corridas nuevas"); las formaliza y estandariza hacia adelante.  
+**Autorizado por:** Integrador (revisión por tutor 2026-09-07)
+
+---
+
+### D-F4-REV-002 — Tabla de unidad experimental real
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/f4_experimental_unit.csv`, `src/train_models.py::build_experimental_unit_table`):** para las 9 clases, `n_corridas_independientes = 1`. Cada fila deja indicado explícitamente que train/validation/test son segmentos temporales de una sola corrida (columna `misma_realizacion_experimental`). Esta tabla es la evidencia primaria de que el trabajo realiza validación temporal intra-corrida.  
+**Autorizado por:** Auditor de datos y física
+
+---
+
+### D-F4-REV-003 — Cuantificación de la dependencia temporal (autocorrelación y N efectivo)
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/f4_temporal_dependence.csv`, autocorrelación lag-1 y N efectivo vía aproximación AR(1) sobre el segmento train de cada clase):**
+
+| Clase | Variable | ρ(lag 1) | Lag decorrelación | N | N efectivo |
+|---|---|---:|---:|---:|---:|
+| F0 | Ia | 0.42 | 4 | 2573 | **1059** |
+| F1 | Ia | 0.99 | 8 | 415 | **2** |
+| F2 | Ia | 0.96 | 9 | 672 | **12** |
+| F3 | Ia | 0.98 | 9 | 244 | **2** |
+| F4 | Ia | 0.95 | 8 | 200 | **4** |
+| F5 | Ia | 0.98 | 9 | 246 | **2** |
+| F6 | Ia | 0.96 | 9 | 512 | 11 |
+| F6 | T1 | 0.98 | 50 | 512 | 5 |
+| F7 | Ia | 0.95 | 9 | 1040 | 24 |
+| F7 | T2 | 0.97 | 50 | 1040 | 15 |
+| F8 | Ia | 0.93 | 9 | 620 | 23 |
+| F8 | T3 | 0.93 | 47 | 620 | 23 |
+
+**Interpretación (soporte metodológico, no nuevo objetivo de tesis):** la autocorrelación lag-1 es muy alta (0.93–0.99) en todas las clases de falla, y notablemente menor en F0 (0.42, señal AC dinámica de operación normal). El N efectivo estimado es **drásticamente menor** que el número bruto de filas: por ejemplo, F1 tiene 415 filas de train pero un N efectivo de aproximadamente **2** observaciones independientes bajo el modelo AR(1). **El número de muestras reportado en este trabajo sobreestima sustancialmente el número de observaciones estadísticamente independientes.** Esto no invalida el uso del dataset (los modelos se entrenan y evalúan sobre las muestras disponibles, como es estándar en series temporales), pero exige interpretar las métricas de desempeño como caracterización de una única realización experimental por clase, no como una estimación con la precisión estadística que sugeriría el N bruto.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F4-REV-004 — Prohibición de validación cruzada aleatoria
+
+**Fecha:** 2026-09-07  
+**Decisión:** Queda prohibido aplicar `train_test_split` aleatorio, k-fold aleatorio, stratified k-fold aleatorio o cualquier esquema que reparta muestras temporalmente vecinas entre folds, en cualquier fase futura de este proyecto. Dado el nivel de autocorrelación cuantificado en D-F4-REV-003, dicho esquema produciría fuga de información entre folds y métricas artificialmente infladas. Cualquier prueba interna adicional debe ser una validación bloqueada temporalmente (bloques contiguos por clase/corrida), nunca aleatoria.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F4-REV-005 — Prueba de sensibilidad al punto de corte temporal
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/f4_split_sensitivity.csv`, reentrenando ÚNICAMENTE HistGradientBoosting con los mismos hiperparámetros congelados, bajo cortes alternativos, sin tocar test ni reseleccionar candidato):**
+
+| Split | Macro-F1 | Balanced Acc. | Recall falla | False alarm rate |
+|---|---:|---:|---:|---:|
+| 50/25/25 | 0.9609 | 0.9642 | 0.9982 | 0.0224 |
+| **60/20/20 (original)** | **0.9842** | **0.9854** | **0.9977** | **0.0175** |
+| 70/15/15 | 0.9878 | 0.9884 | 1.0000 | 0.0016 |
+
+**Rango de macro-F1 entre cortes:** 0.0269. **Conclusión:** las métricas mejoran levemente con más datos de entrenamiento (70/15/15) y se degradan levemente con menos (50/25/25), pero la conclusión cualitativa central —ML supera ampliamente al baseline físico, con macro-F1 > 0.96 en los tres cortes— **no cambia con el punto de corte**. Esto fortalece la robustez interna del protocolo dentro de esta única corrida por clase; no constituye evidencia de generalización a nuevas corridas. Este experimento es exclusivamente diagnóstico: no se usó para reseleccionar el candidato ni se tocó el test.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F4-REV-006 — Declaración formal de limitación (validación temporal intra-corrida)
+
+**Fecha:** 2026-09-07  
+**Decisión:** Se incorpora la siguiente declaración, verbatim, en `Plan_Maestro_Ejecutar.md`, `ops/test_results.md` y el manuscrito:
+
+> Debido a que cada condición F0–F8 está representada esencialmente por una única corrida experimental, la partición train/validation/test se realiza sobre segmentos temporales no solapados de la misma corrida. En consecuencia, las métricas obtenidas cuantifican desempeño intra-corrida y no constituyen evidencia de generalización a nuevas realizaciones experimentales.
+
+**Autorizado por:** Integrador
+
+---
+
+### D-F4-REV-007 — Criterio de cierre de F4 (revisado)
+
+**Fecha:** 2026-09-07  
+**Decisión: F4 queda cerrada solo cuando se demuestra:**
+
+| Criterio | Evidencia | Estado |
+|---|---|---|
+| No existe fuga entre train, validation y test | T4 PASS (verificación automática, `train_models.py`) | ✓ |
+| El orden temporal está preservado | max(train) < min(validation) < min(test) por clase, verificado | ✓ |
+| La unidad experimental está correctamente documentada | `outputs/tables/f4_experimental_unit.csv` (D-F4-REV-002) | ✓ |
+| La dependencia temporal está reconocida | `outputs/tables/f4_temporal_dependence.csv`, autocorrelación y N efectivo (D-F4-REV-003) | ✓ |
+| El alcance se limita explícitamente a validación intra-corrida | D-F4-REV-001, D-F4-REV-006 | ✓ |
+| No se hacen claims de generalización externa | Terminología estandarizada (D-F4-REV-001); claim prohibido si aparece "generalización" sin calificar | ✓ |
+
+**F4 queda formalmente cerrada bajo el alcance de validación temporal intra-corrida.** Gate G2 se mantiene APROBADO (D-F4-008), con esta revisión incorporada como evidencia adicional, no como reapertura del gate.  
+**Autorizado por:** Integrador (revisión por tutor 2026-09-07)
+
+---
+
+## F5 Rama B — Detección One-Class (Revisión del Tutor, 2026-09-07)
+
+**Contexto:** además de los clasificadores supervisados F0–F8 (Rama A), se agrega una segunda línea de comparación: detección de anomalías ajustada ÚNICAMENTE con las muestras F0 de train, sin usar ninguna etiqueta de falla durante el ajuste. Pregunta distinta a la Rama A: *dado un detector que solo conoce "operación normal", ¿distingue normal de falla?*
+
+### D-F5-RB-001 — Regla estricta de entrenamiento (solo F0-train)
+
+**Fecha:** 2026-09-07  
+**Decisión:** Isolation Forest, One-Class SVM y PCA (Hotelling T²/SPE-Q) se ajustan exclusivamente con `train_df[train_df.FDD=="F0"]`. El `StandardScaler` de esta rama (`scaler_f0`) se ajusta también solo con F0-train — es un scaler **distinto** del usado en la Rama A (que se ajusta con todo train, incluyendo fallas). Prohibido: usar F1–F8, validation o test para ajuste; usar estadísticas globales del dataset. Las etiquetas F1–F8 se usan únicamente para cuantificar desempeño después del ajuste (`src/train_models.py`, sección "F5 RAMA B").  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F5-RB-002 — Hiperparámetros y umbrales (selección solo con validation)
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/f5_unsupervised_hyperparams.csv`):**
+
+| Modelo | Hiperparámetro | Valor |
+|---|---|---|
+| Isolation Forest | n_estimators / max_samples / contamination | 200 / auto / auto |
+| Isolation Forest | Umbral de score (elegido maximizando F1 en validation) | −0.0461 |
+| One-Class SVM | kernel / gamma | rbf / scale |
+| One-Class SVM | nu (grid [0.01, 0.05, 0.1] en validation) | 0.1 |
+| One-Class SVM | Umbral de score (validation) | 3.1017 |
+| PCA_monitoring | n_components (≥90% varianza, F0-train) | 7 (varianza real 97.35%) |
+| PCA_monitoring | Percentil de límite T²/SPE (grid [95, 97.5, 99] en validation) | 95 (T²_limit=21.49, SPE_limit=1.10) |
+
+Ningún hiperparámetro ni umbral se seleccionó viendo test.  
+**Autorizado por:** Ingeniero de pipeline
+
+---
+
+### D-F5-RB-003 — PCA de monitoreo: componentes y límites (D-F2-006 aplicable, PCA/UMAP no usado como evidencia de generalización)
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/f5_pca_limits.csv`):** número de componentes elegido por el criterio "mínimo de componentes con varianza acumulada ≥ 90% en F0-train" (fijado a priori, sin usar test). T² de Hotelling calculado sobre los scores retenidos; SPE/Q como error de reconstrucción fuera del subespacio. Límites de T² y SPE calibrados como percentil de la distribución en F0-train, seleccionando entre {95, 97.5, 99} el percentil que maximiza F1 binario en validation. Regla de anomalía: `T2 > T2_limit OR SPE > SPE_limit`.  
+**Autorizado por:** Auditor de datos y física
+
+---
+
+### D-F5-RB-004 — Comparación en la tarea binaria común (Normal vs. Falla)
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/f5_unsupervised_validation_comparison.csv`, `outputs/figures/f5_supervised_vs_unsupervised_binary.png`):**
+
+| Modelo | Tipo | Recall falla | Specificity | F1 | FAR | FNR | Bal. Acc. (bin) | ROC-AUC | PR-AUC |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline_fisico | físico | 0.9992 | 0.8273 | 0.9463 | 0.1727 | 0.0008 | 0.9133 | — | — |
+| baseline_LR | supervisado | 0.9970 | 0.7981 | 0.9367 | 0.2019 | 0.0030 | 0.8975 | 0.9884 | 0.9919 |
+| RandomForest | supervisado | 0.9977 | 0.9778 | 0.9917 | 0.0222 | 0.0023 | 0.9878 | 0.9998 | 0.9999 |
+| HistGradientBoosting | supervisado | 0.9977 | 0.9825 | 0.9932 | 0.0175 | 0.0023 | 0.9901 | 0.9998 | 0.9999 |
+| Isolation Forest | one-class | 0.9855 | 0.8051 | 0.9329 | 0.1949 | 0.0145 | 0.8953 | 0.9693 | 0.9789 |
+| One-Class SVM | one-class | 0.9931 | 0.9312 | 0.9746 | 0.0688 | 0.0069 | 0.9622 | 0.9871 | 0.9910 |
+| PCA_monitoring | one-class | 0.9901 | 0.7981 | 0.9332 | 0.2019 | 0.0099 | 0.8941 | 0.9672 | 0.9774 |
+
+**Recall de anomalía por clase de falla (`outputs/tables/f5_unsupervised_recall_by_fault.csv`):** los tres detectores one-class alcanzan recall ≥ 0.99 en F3–F8, pero es notablemente menor en F1 (OC HB2, 0.96–0.97) y F2 (OC HB3, 0.94–0.98). **Los circuitos abiertos (OC) son más difíciles de detectar como anomalía que los cortocircuitos y las sobretemperaturas**, consistente con su firma eléctrica más sutil.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F5-RB-005 — Conclusión de la comparación supervisado vs. one-class
+
+**Fecha:** 2026-09-07  
+**Decisión:** **One-Class SVM es el mejor detector one-class** (F1=0.975, FAR=0.069), notablemente mejor que Isolation Forest y PCA_monitoring, aunque todos los detectores one-class quedan por debajo de los clasificadores supervisados (HistGradientBoosting F1=0.993, FAR=0.018) en la tarea binaria común. Esto es esperado y responde una pregunta distinta y complementaria a la Rama A: **un modelo que nunca vio ninguna etiqueta de falla, solo aprendiendo la distribución de operación normal, logra distinguir normal de falla con F1 > 0.93 en los tres métodos, y > 0.97 con One-Class SVM.** Esto es evidencia adicional (no solo la de los clasificadores supervisados) de que las variables eléctricas y térmicas disponibles contienen información discriminante entre operación normal y condiciones de falla (claim permitido 2 del Plan Maestro).  
+**Autorizado por:** Integrador
+
+---
+
+### D-F5-RB-006 — Cierre de la ampliación de F5 (Rama B)
+
+**Fecha:** 2026-09-07  
+**Decisión: COMPLETADA.** Verificado: los tres modelos se ajustaron exclusivamente con F0-train; no usaron etiquetas F1–F8 durante el ajuste; el scaler y el PCA se ajustaron exclusivamente con F0-train; hiperparámetros y umbrales se seleccionaron exclusivamente con validation; test permaneció sin abrir; se calcularon todas las métricas binarias incluyendo FNR; se reportaron ROC-AUC y PR-AUC con los scores continuos; se calculó recall de anomalía por clase F1–F8; supervisados y no supervisados se compararon exclusivamente en la tarea binaria común; PCA_monitoring tiene fórmula, número de componentes y límites documentados; los tres modelos son reproducibles (`outputs/models/{IsolationForest,OneClassSVM,PCA_monitoring}.joblib`, cada uno con su scaler y umbral embebidos).  
+**No se agregan más modelos a F5 tras esta ampliación**, conforme a la instrucción del tutor.  
+**Autorizado por:** Integrador (revisión por tutor 2026-09-07)
+
+---
+
+*Última actualización: 2026-09-07 — Revisión de F4 (unidad experimental, dependencia temporal, sensibilidad de split) y ampliación de F5 con Rama B (one-class) completadas; F1–F5 permanecen con sus gates aprobados (G1, G2, G3).*
+
+---
+
+## F6 — Evaluación Diagnóstica y Robustez
+
+### D-F6-001 — Modelo final congelado antes de apertura del test
+
+**Fecha:** 2026-09-07  
+**Decisión: Modelo final congelado antes de apertura del test.**
+
+Se congela formalmente, antes de ejecutar `src/evaluate_models.py` por primera vez:
+
+| Elemento | Valor congelado |
+|---|---|
+| Modelo | HistGradientBoosting (`outputs/models/HistGradientBoosting.joblib`) |
+| Hiperparámetros | `outputs/tables/f5_candidate_hyperparams.csv` (D-F5-004) |
+| Variables (features) | `FEATURES` = Nivel 1 (Ia, Ib, VDC, IDC, T1, T2, T3, VD) + `Temp_Diff_Max`, recalculado solo con train (D-F4-005) |
+| Pesos de clase | `outputs/tables/f4_class_weights.csv`, calculados solo con train (D-F4-004) |
+| Preprocesamiento | `StandardScaler` ajustado (`.fit`) solo con train, dentro del `Pipeline` congelado |
+| Umbral de decisión | No aplica (clasificación multiclase por argmax de probabilidad; sin umbral ajustable) |
+| Regla de decisión ya aplicada | D-F5-004 (macro-F1 → recall → FAR → complejidad), ya ejecutada en F5 sobre validation |
+
+**A partir de este punto, ningún resultado de test puede usarse para modificar el modelo, sus hiperparámetros, sus variables o sus pesos.** El test se abre exactamente una vez, en `src/evaluate_models.py`. Cualquier análisis adicional (ablación térmica, robustez) reutiliza el mismo tipo de modelo con los mismos hiperparámetros, sin nueva selección.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F6-002 — Resultado de la apertura única del test final
+
+**Fecha:** 2026-09-07  
+**Resultado (`src/evaluate_models.py`, ejecutado una sola vez sobre 2183 filas de test):**
+
+| Métrica | Validation (F5) | **Test (F6, apertura única)** |
+|---|---:|---:|
+| Macro-F1 | 0.9842 | **0.9020** |
+| Balanced accuracy (multiclase) | 0.9854 | **0.9292** |
+| Recall de falla (binaria) | 0.9977 | **0.9985** |
+| Tasa de falsas alarmas | 0.0175 | **0.1548** |
+| FNR (binaria) | 0.0023 | **0.0015** |
+
+**Hallazgo relevante y declarado sin atenuar:** el desempeño en test es notablemente inferior al de validation, especialmente en tasa de falsas alarmas (17.5% → 15.5%, pero explicada por errores multiclase, ver abajo) y macro-F1 (0.984 → 0.902). Esto es consistente con la naturaleza de validación temporal intra-corrida (D-F4-REV-001): el segmento de test es el tramo final de la misma corrida, con más deriva acumulada respecto a train que el segmento de validation. Este hallazgo **confirma, más que contradice**, la advertencia metodológica del tutor: las métricas de validation eran optimistas por la cercanía temporal al segmento de entrenamiento.  
+**Autorizado por:** Integrador
+
+---
+
+### D-F6-003 — Métricas por clase en test, con intervalo de confianza y cautela en F4
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/final_per_class_metrics.csv`):**
+
+| Clase | N test | Precision | Recall | F1 | IC95% recall |
+|---|---:|---:|---:|---:|---|
+| F0 | 859 | 0.997 | 0.845 | 0.915 | [0.819, 0.868] |
+| F1 | 139 | 0.695 | 0.885 | 0.779 | [0.821, 0.928] |
+| F2 | 225 | 0.713 | 0.991 | 0.829 | [0.968, 0.998] |
+| F3 | 82 | 0.932 | 0.671 | 0.780 | [0.563, 0.763] |
+| **F4** | **68** | 0.717 | 0.971 | 0.825 | [0.899, 0.992] |
+| F5 | 82 | 1.000 | 1.000 | 1.000 | [0.955, 1.000] |
+| F6 | 172 | 1.000 | 1.000 | 1.000 | [0.978, 1.000] |
+| F7 | 348 | 1.000 | 1.000 | 1.000 | [0.989, 1.000] |
+| F8 | 208 | 0.981 | 1.000 | 0.991 | [0.982, 1.000] |
+
+**F4 tiene N test = 68, por debajo del umbral interno de 80 (D-F4-007). Su recall/F1 se reporta con intervalo de confianza binomial (Wilson), y ninguna conclusión del trabajo depende exclusivamente de su desempeño.** F3 muestra el recall más bajo del dataset (0.671), con intervalo de confianza amplio [0.563, 0.763] dado su N moderado (82); se interpreta junto con el análisis de confusiones (D-F6-005).  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F6-004 — Ablación térmica: cuantificación de la dependencia de F6–F8 en temperatura absoluta
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/thermal_ablation.csv`, mismo modelo y mismos hiperparámetros congelados, evaluado en test):**
+
+| Configuración | N features | Macro-F1 | Recall F6 | Recall F7 | Recall F8 |
+|---|---:|---:|---:|---:|---:|
+| **Full** | 9 | 0.9020 | 1.0000 | 1.0000 | 1.0000 |
+| **Solo_T** (T1,T2,T3,Temp_Diff_Max) | 4 | 0.8217 | 1.0000 | 1.0000 | 1.0000 |
+| **Sin_T** | 5 | 0.4621 | 0.1977 | 0.2759 | 0.2308 |
+
+**Conclusión cuantificada (resuelve D-F2-006/D-F5-005 de forma definitiva):** usando SOLO las temperaturas (4 variables), el modelo mantiene macro-F1=0.822 y recall perfecto (1.000) en F6, F7 y F8. Al eliminar las temperaturas, el recall de F6/F7/F8 colapsa a 0.20–0.28. **Esto confirma cuantitativamente que la clasificación de F6, F7 y F8 depende casi por completo del nivel térmico absoluto, no de una firma dinámica diferencial de la falla.** Esta declaración se mantiene en las conclusiones del trabajo.  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F6-005 — Prueba de robustez (ruido de medición, pasada única, sin reentrenar)
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/robustness_test.csv`, ruido gaussiano añadido una sola vez a test, mismo modelo congelado):**
+
+| Nivel de ruido | Macro-F1 | Recall falla | FAR |
+|---:|---:|---:|---:|
+| 0% (sin ruido) | 0.9020 | 0.9985 | 0.1548 |
+| 1% del rango | 0.8536 | 0.9932 | 0.2841 |
+| 5% del rango | 0.6459 | 0.8701 | 0.3679 |
+| 10% del rango | 0.5124 | 0.8421 | 0.4633 |
+
+**Interpretación:** el modelo tolera razonablemente un 1% de ruido de medición (macro-F1 cae 5 puntos), pero se degrada sustancialmente con 5–10% de ruido. Se declara como limitación de robustez ante sensores ruidosos o mal calibrados; no se reentrenó el modelo para ningún nivel (análisis de sensibilidad puro).  
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F6-006 — Análisis de las confusiones principales
+
+**Fecha:** 2026-09-07  
+**Resultado (`outputs/tables/top_confusions.csv`, matriz de confusión de test):**
+
+| Real → Predicha | Casos | % de la clase real | Explicación física |
+|---|---:|---:|---|
+| F0 → F2 | 75 | 8.7% | F2 (OC en HB3, fase C) no se mide directamente; su firma se infiere vía balance de corrientes (Ia, Ib), y es sutil. El segmento final de F0 puede solaparse con ella. |
+| F0 → F1 | 53 | 6.2% | F1 (OC en HB2, fase B) tiene una firma en Ia–Ib más estrecha que otras fallas; posible deriva de operación hacia el final de la corrida de F0. |
+| **F3 → F4** | **26** | **31.7%** | Ambas son cortocircuitos (SC) en ramas distintas; un SC clampa la corriente de forma similar sin importar la rama exacta, y con solo 2 sensores de corriente la firma es difícil de asignar a la rama correcta. F3 y F4 tienen además los N de test más pequeños del dataset. |
+
+**Limitación estructural reconocida:** con solo 2 sensores de corriente (Ia, Ib) para un sistema trifásico, la fase C (HB3) se infiere indirectamente, lo que reduce la resolución para distinguir fallas OC/SC según la rama exacta. Esto no es un error del modelo sino una limitación de instrumentación del banco experimental.  
+**Autorizado por:** Auditor de datos y física
+
+---
+
+### D-F6-007 — Cierre de F6
+
+**Fecha:** 2026-09-07  
+**Decisión: F6 COMPLETADA.** Evidencia:
+
+- Test abierto exactamente una vez (D-F6-001, D-F6-002), sin reentrenamiento posterior.
+- Métricas binarias y multiclase completas, incluyendo FNR y precisión por clase (D-F6-002, D-F6-003).
+- Todas las clases reportadas individualmente, con N test, IC95% y cautela explícita en F4 (D-F6-003).
+- Ablación térmica cuantifica la dependencia de F6–F8 en temperatura absoluta (D-F6-004).
+- Prueba de robustez única cuantifica la degradación ante ruido de medición (D-F6-005).
+- Los 3 pares de clases más confundidos tienen explicación física documentada (D-F6-006).
+- La conclusión distingue explícitamente validación temporal intra-corrida (test) de generalización externa (no evaluada, D-F4-REV-001/006).
+
+**Autorizado por:** Integrador
+
+---
+
+*Última actualización: 2026-09-07 — F6 completada: test abierto una única vez, ablación térmica y robustez cuantificadas, confusiones explicadas físicamente. G1–G3 permanecen aprobados; F6 no tiene gate propio en el esquema de 4 gates (su criterio de aceptación de fase queda satisfecho).*

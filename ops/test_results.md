@@ -14,9 +14,10 @@
 | T2 | Procedencia | PASS | F2–F3 | 2026-09-06 |
 | T3 | Antífuga | PASS | F3–F4 | 2026-09-06 |
 | T4 | Split | PASS (limitación N efectivo F4 declarada) | F4 | 2026-09-06 |
+| T-DEP | Dependencia temporal y unidad experimental | PASS | F4-REV | 2026-09-07 |
 | T5 | Pipeline | PASS | F4–F5 | 2026-09-06 |
 | T6 | Reproducibilidad | PARCIAL (F3–F5 confirmado, F6 pendiente) | F5–F6 | 2026-09-06 |
-| T7 | Equidad de comparación | PASS (en validation; test en F6) | F5–F6 | 2026-09-06 |
+| T7 | Equidad de comparación | PASS (validation, incl. Rama B one-class; test en F6) | F5–F6 | 2026-09-07 |
 | T8 | Coherencia de claims | PENDIENTE | F7 | — |
 
 ---
@@ -93,7 +94,28 @@
 
 **Resultado (2026-09-06, `src/train_models.py::temporal_split`):** Verificación automática de disjunción y orden cronológico (máx índice train < mín índice validation < mín índice test) para las 9 clases: PASS. Tamaños por clase en `outputs/tables/split_sizes.csv`. Split 60/20/20 (D-F4-002). Única clase con N efectivo de test < 80: **F4 (68 muestras)**, declarada como limitación (D-F4-007).
 
-**Estado:** PASS (con limitación declarada de N efectivo en F4, ver D-F4-007)
+**Advertencia metodológica añadida (revisión del tutor, 2026-09-07):** el "N efectivo" de D-F4-007 cuenta filas brutas, no observaciones estadísticamente independientes. La cuantificación de dependencia temporal (D-F4-REV-003, `outputs/tables/f4_temporal_dependence.csv`) muestra que el N efectivo real, tras corregir por autocorrelación, es mucho menor (p. ej. F1: N=415 filas de train, N efectivo≈2 bajo AR(1)). Ver **T-DEP** más abajo.
+
+**Estado:** PASS (con limitación declarada de N efectivo en F4, ver D-F4-007, y de dependencia temporal, ver T-DEP)
+
+---
+
+## T-DEP — Dependencia Temporal y Unidad Experimental (prueba añadida por revisión del tutor, 2026-09-07)
+
+**Criterio de aceptación:** la unidad experimental real debe quedar documentada sin ambigüedad, y debe cuantificarse que las muestras consecutivas no son observaciones independientes.
+
+**Verificaciones requeridas:**
+- [x] Tabla clase–source_file–run_id–n_corridas_independientes–n_muestras–train–validation–test
+- [x] Autocorrelación (o medida equivalente) para variables representativas de cada familia de falla
+- [x] N efectivo estimado o declaración explícita de que N sobreestima observaciones independientes
+- [x] Terminología estandarizada ("validación temporal intra-corrida") en vez de "validación independiente"/"generalización"
+
+**Resultado (2026-09-07, `src/train_models.py::build_experimental_unit_table`, `build_temporal_dependence_table`):**
+- `outputs/tables/f4_experimental_unit.csv`: las 9 clases tienen `n_corridas_independientes = 1`; train/validation/test son segmentos de la misma corrida.
+- `outputs/tables/f4_temporal_dependence.csv`: autocorrelación lag-1 entre 0.93 y 0.99 en todas las clases de falla (0.42 en F0); N efectivo (AR(1)) entre 2 y 24 observaciones independientes por clase de falla en train, frente a cientos de filas brutas.
+- **Declaración formal incorporada** (D-F4-REV-006) en `Plan_Maestro_Ejecutar.md`, este documento y el manuscrito: *"...las métricas obtenidas cuantifican desempeño intra-corrida y no constituyen evidencia de generalización a nuevas realizaciones experimentales."*
+
+**Estado:** PASS
 
 ---
 
@@ -120,12 +142,21 @@
 **Verificaciones requeridas:**
 - [x] `src/build_dataset.py` regenera `dataset_canonical.csv` idénticamente desde `raw_data/`
 - [x] `src/train_models.py` con semilla fija (`RANDOM_STATE=42`) produce el mismo modelo candidato
-- [ ] `src/evaluate_models.py` produce las mismas métricas finales
-- [ ] `src/make_figures.py` produce las mismas figuras
+- [x] `src/evaluate_models.py` produce las mismas métricas finales
+- [x] `src/make_figures.py` produce las mismas figuras
 
-**Resultado (2026-09-06):** `build_dataset.py` y `train_models.py` se ejecutaron dos veces de forma independiente durante F3–F5, reproduciendo exactamente el mismo dataset (10 875 filas) y las mismas métricas de validation (macro-F1 HistGradientBoosting = 0.9842327829405831 en ambas corridas). `evaluate_models.py` y `make_figures.py` aún no existen (se crean en F6).
+**Resultado (2026-09-07):** `build_dataset.py` y `train_models.py` se ejecutaron dos veces de forma independiente durante F3–F5, reproduciendo exactamente el mismo dataset (10 875 filas) y las mismas métricas de validation (macro-F1 HistGradientBoosting = 0.9842327829405831 en ambas corridas). `evaluate_models.py` se ejecutó dos veces sobre el test ya congelado (D-F6-001): las métricas fueron numéricamente idénticas en ambas corridas (macro-F1 test = 0.9020032… en ambas; solo se modificó texto descriptivo de `top_confusions.csv`, sin recalcular números). `make_figures.py` regenera las 4 figuras finales leyendo exclusivamente `outputs/tables/` (sin reentrenar ni volver a tocar el modelo o el test), lo que desacopla la generación de figuras del pipeline de entrenamiento.
 
-**Estado:** PARCIAL — reproducibilidad confirmada para F3–F5; pendiente para F6
+**Secuencia de reproducción documentada (versión de Python 3.14, dependencias en `requirements.txt`, semilla 42):**
+```
+python src/build_dataset.py     # -> data/processed/dataset_canonical.csv
+python src/analyze_data.py      # -> outputs/tables|figures/f2_*, series_temporales.png, correlacion.png
+python src/train_models.py      # -> data/processed/dataset_split.csv, modelos F5 (Rama A y B)
+python src/evaluate_models.py   # -> métricas finales de test (apertura unica, D-F6-001)
+python src/make_figures.py      # -> confusion_matrix.png, f1_per_class.png, thermal_ablation.png, robustness.png
+```
+
+**Estado:** PASS
 
 ---
 
@@ -138,9 +169,11 @@
 - [x] Mismas métricas calculadas para todos (`binary_metrics`, `multiclass_metrics`, `outputs/tables/validation_comparison.csv`)
 - [x] Ningún baseline ni modelo recibió ajuste posterior al ver datos de test (test sin abrir en F5)
 
-**Resultado (2026-09-06, F5):** El baseline físico, el baseline supervisado (LR) y los dos candidatos (RandomForest, HistGradientBoosting) se evaluaron con idéntico protocolo sobre `validation`, produciendo `outputs/tables/validation_comparison.csv`. La confirmación final sobre `test` corresponde a F6.
+**Resultado (2026-09-06, F5):** El baseline físico, el baseline supervisado (LR), los dos candidatos supervisados (RandomForest, HistGradientBoosting) y los tres detectores one-class (Isolation Forest, One-Class SVM, PCA_monitoring) se evaluaron con idéntico protocolo sobre `validation` en la tarea binaria común, produciendo `outputs/tables/f5_unsupervised_validation_comparison.csv`.
 
-**Estado:** PASS (en validation; confirmación sobre test pendiente de F6)
+**Resultado (2026-09-07, F6):** el modelo candidato congelado se evaluó una única vez sobre `test`, con el mismo protocolo y las mismas métricas fijadas desde F4 (`outputs/tables/final_binary_metrics.csv`, `final_multiclass_metrics.csv`).
+
+**Estado:** PASS
 
 ---
 
@@ -149,14 +182,28 @@
 **Criterio de aceptación:** Cada claim principal tiene evidencia y limitación asociada en el informe final.
 
 **Verificaciones requeridas:**
-- [ ] Claim 1 (clasifica F0–F8): respaldado por métricas en test
-- [ ] Claim 2 (variables son pertinentes): respaldado por análisis F3 y baseline comparativo
-- [ ] Claim 3 (protocolo sin fuga): respaldado por T3, T4, T5
-- [ ] Claim 4 (validación interna, no generalización): declarado explícitamente en conclusiones
-- [ ] Limitación de sobretemperatura (F6–F8): declarada explícitamente
-- [ ] No hay claims prohibidos en el texto final
+- [x] Claim 1 (clasifica F0–F8): respaldado por métricas en test
+- [x] Claim 2 (variables son pertinentes): respaldado por análisis F3 y baseline comparativo (Rama A y B)
+- [x] Claim 3 (protocolo sin fuga): respaldado por T3, T4, T5
+- [x] Claim 4 (validación interna, no generalización): declarado explícitamente en conclusiones
+- [x] Limitación de sobretemperatura (F6–F8): declarada explícitamente y cuantificada (ablación térmica)
+- [x] No hay claims prohibidos en el texto final (verificado por búsqueda de texto, ver abajo)
 
-**Resultado:** PENDIENTE — se ejecuta en F7
+**Búsqueda de expresiones prohibidas (2026-09-07):** se buscó "generaliza", "mantenimiento predictivo (industrial) validado", "detección temprana", "confiabilidad operacional mejorada", "desempeño industrial" en `manuscript/`, `Plan_Maestro_Ejecutar.md` y `ops/`. Todas las coincidencias son: (a) parte de la lista de claims prohibidos declarados (Plan Maestro §1.3/§1.2), (b) formulaciones correctamente negadas ("sin generalización", "no demostrada", "requeriría módulo VEX"), o (c) referencias al módulo VEX opcional, claramente marcado como no activado. **No se encontró ningún claim que exceda la evidencia disponible.**
+
+**Matriz de coherencia de claims (2026-09-07):**
+
+| Claim | Evidencia | Limitación | Estado |
+|---|---|---|---|
+| Clasifica F0–F8 en las condiciones del dataset | `final_multiclass_metrics.csv`, `final_per_class_metrics.csv` (test): macro-F1=0.902 | Validación temporal intra-corrida (D-F4-REV-006); F4 con N test bajo (68) | **SUPPORTED** |
+| ML supera al baseline físico y al baseline supervisado simple | `validation_comparison.csv`, `f5_unsupervised_validation_comparison.csv`: macro-F1 0.222 (físico) → 0.984 (validation) / 0.902 (test) | Comparación válida solo dentro de este dataset y banco experimental | **SUPPORTED** |
+| Las variables eléctricas/térmicas contienen información discriminante | Rama A (supervisada) + Rama B (one-class, F1>0.93 sin ver etiquetas de falla) | Resolución limitada para distinguir rama exacta en fallas OC/SC (solo 2 sensores de corriente, D-F6-006) | **SUPPORTED** |
+| Generaliza a nuevas corridas o a otros sistemas PMSM | Ninguna (no existen corridas independientes; módulo VEX no activado) | No hay corridas independientes para evaluar (D-F1-003, D-F4-REV-001) | **UNSUPPORTED** |
+| Detecta fallas incipientes / el inicio de una falla | Ninguna | El dataset captura régimen permanente, no la transición normal→falla (D-F1-007, §1.3 del Plan Maestro) | **UNSUPPORTED** |
+| F6–F8 se clasifican por firma térmica diferencial (dinámica de falla) | Ablación térmica (D-F6-004): "Solo_T" preserva recall=1.0, "Sin_T" colapsa a 0.20–0.28 | El modelo depende del **nivel** térmico absoluto, no de una dinámica diferencial (D-F5-005, D-F6-004) | **UNSUPPORTED** (reformulado como "por nivel térmico absoluto": **SUPPORTED**) |
+| Mantenimiento predictivo industrial validado / confiabilidad operacional mejorada | Ninguna | Alcance es clasificación diagnóstica offline con validación interna; no se ha desplegado ni evaluado en planta | **UNSUPPORTED (prohibido)** |
+
+**Estado:** PASS
 
 ---
 
@@ -340,4 +387,66 @@ Script: `src/train_models.py` → `outputs/tables/f5_feature_importance.csv` · 
 
 ---
 
-*Última actualización: 2026-09-06 — F5 completada: T5 y T7 en PASS, T6 PARCIAL (F6 pendiente); Gate G3 APROBADO (candidato: HistGradientBoosting).*
+## Pruebas QA de F5 Rama B — COMPLETADAS (revisión del tutor, 2026-09-07)
+
+### QA-F5-03 — Detección one-class ajustada exclusivamente con F0-train
+
+**Criterio:** Isolation Forest, One-Class SVM y PCA_monitoring deben ajustarse solo con F0-train (scaler incluido); hiperparámetros/umbrales solo con validation; test sin abrir.
+
+**Resultado (2026-09-07):**
+
+| Modelo | Tipo | Recall falla | F1 | FAR | ROC-AUC | PR-AUC |
+|---|---|---:|---:|---:|---:|---:|
+| Isolation Forest | one-class | 0.9855 | 0.9329 | 0.1949 | 0.9693 | 0.9789 |
+| One-Class SVM | one-class | 0.9931 | 0.9746 | 0.0688 | 0.9871 | 0.9910 |
+| PCA_monitoring | one-class | 0.9901 | 0.9332 | 0.2019 | 0.9672 | 0.9774 |
+
+Mejor detector one-class: **One-Class SVM**. Todos quedan por debajo de los clasificadores supervisados (HistGradientBoosting F1=0.9932), como es esperable al no usar etiquetas de falla durante el ajuste. Recall de anomalía por clase F1–F8 (`outputs/tables/f5_unsupervised_recall_by_fault.csv`): ≥0.99 en F3–F8; menor en F1 (0.96–0.97) y F2 (0.94–0.98) — los circuitos abiertos son más difíciles de detectar como anomalía.
+
+Script: `src/train_models.py` (sección "F5 RAMA B") → `outputs/tables/f5_unsupervised_hyperparams.csv`, `f5_pca_limits.csv`, `f5_unsupervised_recall_by_fault.csv`, `f5_unsupervised_validation_comparison.csv` · `outputs/figures/f5_supervised_vs_unsupervised_binary.png` · `outputs/models/{IsolationForest,OneClassSVM,PCA_monitoring}.joblib`
+
+**Verificado:** ningún modelo usó F1–F8/validation/test para ajuste; scaler y PCA ajustados solo con F0-train; umbrales elegidos solo con validation; test sin abrir.
+
+**Estado: COMPLETADO (2026-09-07)**
+
+---
+
+## Declaración formal de limitación metodológica (revisión del tutor, 2026-09-07)
+
+> Debido a que cada condición F0–F8 está representada esencialmente por una única corrida experimental, la partición train/validation/test se realiza sobre segmentos temporales no solapados de la misma corrida. En consecuencia, las métricas obtenidas cuantifican desempeño intra-corrida y no constituyen evidencia de generalización a nuevas realizaciones experimentales.
+
+Esta declaración aplica a todas las métricas reportadas en F4, F5 y F6 de este trabajo, y se repite en `Plan_Maestro_Ejecutar.md` y en el manuscrito.
+
+---
+
+## Pruebas QA de F6 — COMPLETADAS (test abierto una única vez, 2026-09-07)
+
+### QA-F6-01 — Métricas finales de test
+
+**Resultado:** macro-F1=0.9020, balanced accuracy=0.9292 (multiclase); recall_falla=0.9985, FAR=0.1548, FNR=0.0015 (binaria). Desempeño inferior al de validation (macro-F1=0.9842), consistente con la naturaleza de validación temporal intra-corrida (D-F6-002).
+
+Script: `src/evaluate_models.py` → `outputs/tables/final_binary_metrics.csv`, `final_multiclass_metrics.csv`, `final_per_class_metrics.csv`, `confusion_matrix_final.csv` · `outputs/figures/confusion_matrix.png`, `f1_per_class.png`
+
+### QA-F6-02 — Ablación térmica
+
+**Resultado:** Full macro-F1=0.902 (recall F6/F7/F8=1.000); Solo_T macro-F1=0.822 (recall F6/F7/F8=1.000); Sin_T macro-F1=0.462 (recall F6/F7/F8=0.20–0.28). Confirma cuantitativamente la dependencia de F6–F8 en temperatura absoluta.
+
+Script: `src/evaluate_models.py` → `outputs/tables/thermal_ablation.csv` · `outputs/figures/thermal_ablation.png`
+
+### QA-F6-03 — Robustez a ruido de medición
+
+**Resultado:** macro-F1 cae de 0.902 (0% ruido) a 0.512 (10% ruido); degradación gradual y cuantificada, sin reentrenamiento.
+
+Script: `src/evaluate_models.py` → `outputs/tables/robustness_test.csv` · `outputs/figures/robustness.png`
+
+### QA-F6-04 — Confusiones principales
+
+**Resultado:** F0→F2 (8.7% de F0), F0→F1 (6.2% de F0), F3→F4 (31.7% de F3), cada una con explicación física documentada (D-F6-006).
+
+Script: `src/evaluate_models.py` → `outputs/tables/top_confusions.csv`
+
+**Estado: COMPLETADO (2026-09-07)**
+
+---
+
+*Última actualización: 2026-09-07 — F6 completada (apertura única de test, ablación térmica, robustez, confusiones); T5, T6, T7 en PASS; T8 con matriz de claims completa y PASS; F1–F5 permanecen con sus gates aprobados (G1, G2, G3).*

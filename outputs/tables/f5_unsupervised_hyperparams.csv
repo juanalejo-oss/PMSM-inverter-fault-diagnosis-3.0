@@ -1,0 +1,13 @@
+modelo,hiperparametro,valor
+IsolationForest,n_estimators,200
+IsolationForest,max_samples,auto
+IsolationForest,contamination,auto
+IsolationForest,umbral_score (validation),-0.0461
+OneClassSVM,kernel,rbf
+OneClassSVM,gamma,scale
+OneClassSVM,"nu (elegido en validation, grid [0.01,0.05,0.1])",0.1
+OneClassSVM,umbral_score (validation),3.1017
+PCA_monitoring,n_components,7
+PCA_monitoring,varianza_explicada_objetivo,0.9
+PCA_monitoring,varianza_explicada_real,0.9735
+PCA_monitoring,"percentil_limite (elegido en validation, grid [95,97.5,99])",95
