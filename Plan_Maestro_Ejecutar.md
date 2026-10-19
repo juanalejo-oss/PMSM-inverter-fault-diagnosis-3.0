@@ -950,3 +950,76 @@ Test abierto exactamente una vez; ningún resultado se usó para modificar el mo
 
 ---
 **No se agregan más modelos a F5 tras esta ampliación.**
+
+---
+
+# 17. Resultados de F7 — Cierre, Documentación e Informe
+
+*(Sección poblada al completar F7 — 2026-10-16)*
+
+## 17.1 Resultado final seleccionado y pipeline consolidado
+
+Se ratifica como resultado final el modelo congelado en F6 (D-F6-001): **HistGradientBoosting**, evaluado una única vez en test (D-F6-002). F7 no reabre F5 ni F6 para reentrenar o reseleccionar candidato (D-F7-001). El pipeline final consolidado:
+
+```
+raw_data/ (solo lectura)
+  -> build_dataset.py (F3)          -> data/processed/dataset_canonical.csv
+  -> train_models.py (F4+F5)        -> split 60/20/20 + antifuga; baseline físico/LR;
+                                        candidatos RandomForest/HGB; one-class (Rama B)
+  -> Modelo congelado: HistGradientBoosting (D-F6-001)
+  -> evaluate_models.py (F6)        -> test, apertura única (D-F6-002)
+  -> make_figures.py (F6)           -> figuras finales desde outputs/tables/
+  -> close_f7.py (F7)               -> cierre: limitaciones, mapa objetivo-evidencia, Gate G4
+```
+
+Diagrama: `outputs/figures/f7_pipeline_architecture.png`.
+
+## 17.2 Tabla de limitaciones y efecto sobre las conclusiones
+
+Consolidación de las diez limitaciones declaradas en F1–F6 (`outputs/tables/f7_limitations.csv`, D-F7-002):
+
+| ID | Limitación (resumen) | Efecto sobre las conclusiones |
+|---|---|---|
+| L1 | Unidad experimental única (1 corrida por clase) | Validación temporal intra-corrida, no generalización a nuevas corridas |
+| L2 | Autocorrelación alta; N efectivo AR(1) entre 2 y 24 | El N bruto sobreestima la precisión estadística; IC por clase con cautela |
+| L3 | Confound térmico F6–F8 (modelo depende de temperatura absoluta) | F6–F8 se interpretan como clasificación por nivel térmico, no firma dinámica |
+| L4 | Calibración ADC→°C no verificada | Sin claims cuantitativos en grados Celsius |
+| L5 | Solo 2 de 3 fases de corriente medidas | Resolución limitada para distinguir rama exacta en fallas OC/SC |
+| L6 | F4 con N efectivo de test bajo (68<80) | Métrica de F4 con IC95% Wilson; ninguna conclusión depende solo de ella |
+| L7 | Degradación ante ruido de medición (macro-F1 0.902→0.512 a 10%) | Sin claim de robustez ante sensores ruidosos sin reentrenamiento |
+| L8 | Sin corridas independientes; VEX no activado | Sin claim de generalización a otros bancos o sistemas PMSM |
+| L9 | Dataset captura régimen permanente, no transición | Sin claim de detección temprana ni de inicio de falla |
+| L10 | Sin búsqueda de hiperparámetros | Desempeño reportado es de configuraciones fijas, no el óptimo alcanzable |
+
+## 17.3 Mapa objetivo–evidencia–resultado final
+
+(`outputs/tables/f7_objective_evidence_map.csv`, D-F7-003)
+
+| Objetivo | Fases | Resultado final |
+|---|---|---|
+| OE1 — Especificar variables, condiciones y criterios | F1–F3 | Dataset canónico reproducible (10 875 filas), 8 predictores Nivel 1 + `Temp_Diff_Max`, taxonomía F0–F8 trazable |
+| OE2 — Implementar algoritmo de ML | F4–F5 | HistGradientBoosting congelado; ML mejora macro-F1 de 0.222 (baseline físico) a 0.984 (validation) |
+| OE3 — Evaluar desempeño binario y multiclase | F6–F7 | macro-F1 test = 0.902, recall de falla = 0.9985; ablación, robustez y confusiones cuantificadas; limitaciones explícitas |
+
+## 17.4 Reproducibilidad (T1–T8)
+
+Las ocho pruebas obligatorias quedan en **PASS** (D-F7-004; corrección de T6 de "PARCIAL" a "PASS" en `ops/test_results.md`, dado que la verificación de F3–F6 ya estaba completa). Secuencia de reproducción completa:
+
+```
+python src/build_dataset.py
+python src/analyze_data.py
+python src/train_models.py
+python src/evaluate_models.py
+python src/make_figures.py
+python src/close_f7.py
+```
+
+## 17.5 Decisión de cierre
+
+**Gate G4 — Cierre científico: APROBADO (2026-10-16, D-F7-005).**
+
+> Aprobado con salvedades para un estudio de clasificación diagnóstica *offline* con validación interna temporal (validación temporal intra-corrida). Las conclusiones se limitan al banco, sensores, clases y condiciones observadas en el dataset Bacha et al. (2025). No se afirma generalización a otros sistemas PMSM, mantenimiento predictivo industrial validado, ni detección temprana de fallas. La clasificación de F6–F8 refleja nivel térmico absoluto de régimen permanente, no una firma dinámica diferencial de la falla.
+
+**F1–F7 quedan formalmente cerradas. Gates G1–G4 aprobados. Módulo G5-VEX permanece opcional y no activado.**
+
+El capítulo de resultados en inglés (estilo IEEE/Elsevier) para la tesis/artículo queda como tarea posterior; no condiciona la aprobación de G4 (D-F7-006).

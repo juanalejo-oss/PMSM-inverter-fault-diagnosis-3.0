@@ -14,8 +14,7 @@
 | G1 — Datos confiables | Los datos pueden entrar al pipeline | **APROBADO** | 2026-07-08 |
 | G2 — Protocolo válido | Puede comenzar el entrenamiento | **APROBADO** | 2026-09-06 |
 | G3 — Modelo candidato | Puede abrirse el test final | **APROBADO** | 2026-09-06 |
-| G3 — Modelo candidato | Puede abrirse el test final | PENDIENTE | — |
-| G4 — Cierre científico | El trabajo está listo para informe | PENDIENTE | — |
+| G4 — Cierre científico | El trabajo está listo para informe | **APROBADO** | 2026-10-16 |
 | G5-VEX — Validación externa | Opcional: generalización experimental | NO ACTIVADO | — |
 
 > **Nota operativa G1:** Los datos están habilitados para entrar a F3. Antes de iniciar F4, los resultados de F2 deben ser completamente reproducibles desde `src/analyze_data.py` y el dataset canónico debe pasar las pruebas T1–T3.
@@ -161,6 +160,7 @@ Los directorios `ops/`, `src/`, `outputs/` y `manuscript/` se crean según la re
 | G1 — Datos confiables | 2026-07-08 | APROBADO | D-F2-007; QA-F2-01/02 en test_results.md |
 | G2 — Protocolo válido | 2026-09-06 | APROBADO | D-F4-008; T4 PASS, T3/T5 PARCIAL documentado en test_results.md |
 | G3 — Modelo candidato | 2026-09-06 | APROBADO | D-F5-007; validation_comparison.csv, test aún sin abrir |
+| G4 — Cierre científico | 2026-10-16 | APROBADO | D-F7-005; f7_limitations.csv, f7_objective_evidence_map.csv, T1-T8 PASS |
 
 ---
 
@@ -915,3 +915,75 @@ Se congela formalmente, antes de ejecutar `src/evaluate_models.py` por primera v
 ---
 
 *Última actualización: 2026-09-07 — F6 completada: test abierto una única vez, ablación térmica y robustez cuantificadas, confusiones explicadas físicamente. G1–G3 permanecen aprobados; F6 no tiene gate propio en el esquema de 4 gates (su criterio de aceptación de fase queda satisfecho).*
+
+---
+
+## F7 — Cierre, Documentación e Informe
+
+### D-F7-001 — Selección final del resultado y consolidación del pipeline
+
+**Fecha:** 2026-10-16
+**Decisión:** Se ratifica como resultado final del trabajo el modelo congelado en F6 (D-F6-001): `HistGradientBoosting`, evaluado una única vez en test (D-F6-002). No se reabre F5 ni F6 para reentrenar, reseleccionar hiperparámetros o buscar un candidato distinto. Los criterios de selección (desempeño multiclase, recall de falla, falsas alarmas, robustez, complejidad, interpretabilidad — Plan Maestro F7.1) ya fueron aplicados en F5/F6 (D-F5-004, D-F6-002/004/005) y no se repiten. El pipeline final consolidado es: `build_dataset.py` → `train_models.py` (split + antifuga + baselines + candidatos) → modelo congelado → `evaluate_models.py` (test, apertura única) → `make_figures.py` → `close_f7.py` (cierre). Documentado en `outputs/figures/f7_pipeline_architecture.png`.
+**Autorizado por:** Integrador
+
+---
+
+### D-F7-002 — Consolidación de limitaciones y su efecto sobre las conclusiones
+
+**Fecha:** 2026-10-16
+**Decisión:** Se consolidan en una sola tabla trazable (`outputs/tables/f7_limitations.csv`, generada por `src/close_f7.py` a partir de decisiones ya aprobadas, sin recalcular ninguna métrica) las diez limitaciones declaradas a lo largo de F1–F6: unidad experimental única (L1, D-F4-REV-002), dependencia temporal/autocorrelación (L2, D-F4-REV-003), confound térmico F6–F8 (L3, D-F5-005/D-F6-004), calibración ADC→°C no verificada (L4, D-F2-002/D-F2-007b), instrumentación con solo 2 sensores de corriente (L5, D-F6-006), N efectivo de test bajo en F4 (L6, D-F4-007/D-F6-003), degradación ante ruido (L7, D-F6-005), módulo VEX no activado (L8, D-F1-003), régimen permanente sin transición (L9, D-F1-007), y ausencia de búsqueda de hiperparámetros (L10, D-F5-002). Cada limitación queda mapeada a su efecto concreto sobre los claims permitidos.
+**Justificación:** El Plan Maestro F7.3 exige documentar limitaciones (número de corridas, dependencia temporal, rango operacional, calibración disponible, generalización no demostrada) antes del cierre; consolidarlas evita que queden dispersas únicamente en `ops/decision_log.md` y facilita su traslado directo a la sección de limitaciones del manuscrito.
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F7-003 — Mapa objetivo–evidencia–resultado final
+
+**Fecha:** 2026-10-16
+**Decisión:** Se genera `outputs/tables/f7_objective_evidence_map.csv` (`src/close_f7.py`), que vincula cada objetivo específico (OE1, OE2, OE3) con su evidencia clave, su resultado final y las limitaciones que lo condicionan (L1–L10 de D-F7-002). Esta tabla es la evidencia directa exigida por Plan Maestro F7 ("Tabla | Mapa objetivo–evidencia–resultado final") y por el criterio de Gate G4 ("los tres objetivos específicos tienen evidencia verificable").
+**Autorizado por:** Integrador
+
+---
+
+### D-F7-004 — Cierre de T8 (coherencia de claims) y de las ocho pruebas obligatorias
+
+**Fecha:** 2026-10-16
+**Decisión:** Se revisa la matriz de coherencia de claims de T8 (`ops/test_results.md`, completada el 2026-09-07) a la luz de las tablas de cierre de F7 (D-F7-002/003) y no se encuentran contradicciones ni claims adicionales que excedan la evidencia. Se corrige el estado de **T6 (reproducibilidad)** en el resumen de `ops/test_results.md`, que había quedado como "PARCIAL" en el encabezado pese a que el cuerpo de la prueba ya documentaba la verificación completa de F3–F6 (dos corridas independientes con resultados numéricamente idénticos); se actualiza a **PASS**. Las ocho pruebas T1–T8 quedan en estado **PASS**.
+**Autorizado por:** Revisor metodológico
+
+---
+
+### D-F7-005 — Gate G4 — Cierre científico
+
+**Fecha:** 2026-10-16
+**Decisión: APROBADO**
+
+Evidencia verificada:
+
+| Criterio G4 | Estado |
+|---|---|
+| Los tres objetivos específicos (OE1–OE3) tienen evidencia verificable | ✓ `outputs/tables/f7_objective_evidence_map.csv` (D-F7-003) |
+| Dataset, scripts, tablas y figuras se pueden regenerar | ✓ T6 PASS (D-F7-004); secuencia documentada en `ops/test_results.md`: `build_dataset.py` → `analyze_data.py` → `train_models.py` → `evaluate_models.py` → `make_figures.py` → `close_f7.py` |
+| El texto no excede el alcance | ✓ T8 PASS; sin claims prohibidos encontrados (búsqueda de texto en `ops/test_results.md`); claims permitidos limitados a clasificación F0–F8 bajo validación interna (D-F1-004) |
+| Se distinguen resultados internos y externos | ✓ Terminología estandarizada "validación temporal intra-corrida" (D-F4-REV-001); módulo VEX declarado NO ACTIVADO (D-F1-003); ninguna métrica se presenta como generalización a corridas nuevas |
+| Las limitaciones están explícitas | ✓ `outputs/tables/f7_limitations.csv`, 10 limitaciones con efecto sobre conclusiones (D-F7-002) |
+| El Integrador registra una decisión final | ✓ Esta decisión (D-F7-005) |
+
+**Decisión de cierre (Plan Maestro §11, sin módulo VEX):**
+
+> Aprobado con salvedades para un estudio de clasificación diagnóstica *offline* con validación interna temporal (validación temporal intra-corrida). Las conclusiones se limitan al banco, sensores, clases y condiciones observadas en el dataset Bacha et al. (2025). No se afirma generalización a otros sistemas PMSM, mantenimiento predictivo industrial validado, ni detección temprana de fallas. La clasificación de las condiciones de sobretemperatura (F6–F8) refleja nivel térmico absoluto de régimen permanente, no una firma dinámica diferencial de la falla.
+
+**F1–F7 quedan formalmente cerradas. Gates G1, G2, G3 y G4 aprobados. Módulo G5-VEX permanece opcional y no activado.**
+**Autorizado por:** Integrador
+
+---
+
+### D-F7-006 — Cierre formal del repositorio y de la matriz de trazabilidad
+
+**Fecha:** 2026-10-16
+**Decisión:** Se actualiza `ops/traceability.csv`, fila OE3/F7, de `PENDIENTE` a `COMPLETADO`. No se crean carpetas ni artefactos adicionales a los ya generados (`outputs/tables/f7_limitations.csv`, `outputs/tables/f7_objective_evidence_map.csv`, `outputs/figures/f7_pipeline_architecture.png`, `manuscript/informe_F6_F7.md`, sección 17 de `Plan_Maestro_Ejecutar.md`), conforme a la regla de creación mínima (§1.4 del Plan Maestro): cada artefacto nuevo corresponde a un requisito explícito de F7 o del Gate G4. La redacción del capítulo de resultados en inglés para la tesis/artículo (estilo IEEE/Elsevier) queda como tarea posterior, fuera del alcance de este cierre, y no condiciona la aprobación de G4.
+**Autorizado por:** Integrador
+
+---
+
+*Última actualización: 2026-10-16 — F7 completada: limitaciones consolidadas, mapa objetivo–evidencia–resultado generado, T1–T8 en PASS, Gate G4 APROBADO. El proyecto queda cerrado bajo el alcance de validación interna temporal (sin módulo VEX activado).*

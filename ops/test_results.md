@@ -16,9 +16,9 @@
 | T4 | Split | PASS (limitación N efectivo F4 declarada) | F4 | 2026-09-06 |
 | T-DEP | Dependencia temporal y unidad experimental | PASS | F4-REV | 2026-09-07 |
 | T5 | Pipeline | PASS | F4–F5 | 2026-09-06 |
-| T6 | Reproducibilidad | PARCIAL (F3–F5 confirmado, F6 pendiente) | F5–F6 | 2026-09-06 |
+| T6 | Reproducibilidad | PASS (F3–F6 confirmado, dos corridas independientes) | F5–F6 | 2026-09-07 |
 | T7 | Equidad de comparación | PASS (validation, incl. Rama B one-class; test en F6) | F5–F6 | 2026-09-07 |
-| T8 | Coherencia de claims | PENDIENTE | F7 | — |
+| T8 | Coherencia de claims | PASS | F6–F7 | 2026-10-16 |
 
 ---
 
@@ -155,6 +155,8 @@ python src/train_models.py      # -> data/processed/dataset_split.csv, modelos F
 python src/evaluate_models.py   # -> métricas finales de test (apertura unica, D-F6-001)
 python src/make_figures.py      # -> confusion_matrix.png, f1_per_class.png, thermal_ablation.png, robustness.png
 ```
+
+**Corrección de estado (F7, D-F7-004, 2026-10-16):** el resumen de cabecera de este documento marcaba T6 como "PARCIAL (F6 pendiente)" pese a que esta sección ya documentaba la verificación completa de F3–F6 con dos corridas independientes y resultados numéricamente idénticos. Se corrige el resumen a **PASS**; no se encontró ninguna discrepancia en el contenido de esta sección.
 
 **Estado:** PASS
 
@@ -450,3 +452,35 @@ Script: `src/evaluate_models.py` → `outputs/tables/top_confusions.csv`
 ---
 
 *Última actualización: 2026-09-07 — F6 completada (apertura única de test, ablación térmica, robustez, confusiones); T5, T6, T7 en PASS; T8 con matriz de claims completa y PASS; F1–F5 permanecen con sus gates aprobados (G1, G2, G3).*
+
+---
+
+## Cierre de F7 — Documentación e Informe (2026-10-16)
+
+### QA-F7-01 — Consolidación de limitaciones y mapa objetivo–evidencia
+
+**Criterio:** Toda limitación declarada en F1–F6 debe quedar consolidada con su efecto sobre las conclusiones; cada objetivo específico (OE1–OE3) debe tener evidencia y resultado final trazables.
+
+**Resultado (2026-10-16, `src/close_f7.py`, sin recalcular ninguna métrica):**
+
+- `outputs/tables/f7_limitations.csv`: 10 limitaciones (L1–L10), cada una con `evidencia` (archivo/decisión fuente) y `efecto_sobre_conclusiones`.
+- `outputs/tables/f7_objective_evidence_map.csv`: OE1 (F1–F3), OE2 (F4–F5), OE3 (F6–F7), cada uno con evidencia clave, resultado final y limitaciones asociadas.
+- `outputs/figures/f7_pipeline_architecture.png`: diagrama del pipeline completo F1–F7 (raw → dataset canónico → split/antifuga → baselines/candidatos/one-class → modelo congelado → test → tablas/figuras → cierre).
+
+**Estado: COMPLETADO (2026-10-16)**
+
+### QA-F7-02 — Revisión final de T1–T8
+
+**Resultado (2026-10-16):** las ocho pruebas obligatorias quedan en **PASS**. Única corrección: el resumen de T6 se actualizó de "PARCIAL" a "PASS" para reflejar el contenido ya documentado en la sección T6 (verificación F3–F6 con dos corridas independientes, D-F7-004). Ninguna prueba requirió reabrir el test ni recalcular métricas.
+
+**Estado: COMPLETADO (2026-10-16)**
+
+### Cierre de Gate G4
+
+**Gate G4 — Cierre científico: APROBADO (2026-10-16, D-F7-005 en `ops/decision_log.md`).** Los tres objetivos específicos tienen evidencia verificable; dataset, scripts, tablas y figuras se regeneran desde `src/` (T6 PASS); el texto no excede el alcance (T8 PASS, sin claims prohibidos); se distingue explícitamente validación temporal intra-corrida de generalización externa; las limitaciones quedan explícitas en `outputs/tables/f7_limitations.csv`.
+
+**F1–F7 quedan formalmente cerradas bajo el alcance de validación interna temporal, sin módulo VEX activado.**
+
+---
+
+*Última actualización: 2026-10-16 — F7 completada: limitaciones consolidadas (QA-F7-01), T1–T8 revisadas con T6 corregido a PASS (QA-F7-02), Gate G4 APROBADO. Proyecto cerrado bajo alcance de validación interna temporal.*
