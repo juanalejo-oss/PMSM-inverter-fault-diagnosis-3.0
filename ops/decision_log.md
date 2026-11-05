@@ -987,3 +987,19 @@ Evidencia verificada:
 ---
 
 *Última actualización: 2026-10-16 — F7 completada: limitaciones consolidadas, mapa objetivo–evidencia–resultado generado, T1–T8 en PASS, Gate G4 APROBADO. El proyecto queda cerrado bajo el alcance de validación interna temporal (sin módulo VEX activado).*
+
+---
+
+### D-F7-007 — Redacción de `manuscript/documento_tesis.md` (Introducción, Planteamiento, Marco teórico/Estado del arte, Justificación, Objetivos)
+
+**Fecha:** 2026-11-04
+**Decisión:** Con los gates G1–G4 ya aprobados (D-F7-005), se autoriza al rol Redactor/auditor final a convertir la evidencia aprobada en texto de manuscrito (`AGENTS.md`, rol Redactor/auditor final). Se crea `manuscript/documento_tesis.md`, un nuevo documento que parte de `Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md` (2025) sin modificarlo, y ajusta Introducción, Planteamiento del problema, Justificación y Objetivos a la evidencia reunida en F1–F7, y completa el Marco teórico y Estado del arte (ausente/esbozado en la propuesta original) con fundamentos de: topología y fallas del inversor, taxonomía F0–F8, validación temporal y fuga de información, métodos de ensamble (Random Forest / Gradient Boosting), desbalance de clases, métricas multiclase, confound térmico, explicabilidad por permutación y reproducibilidad computacional — cada subsección trazada a una decisión o resultado ya registrado en `ops/decision_log.md`, `ops/test_results.md` o `outputs/`.
+
+Dos decisiones de alcance fueron tomadas explícitamente por el autor, no por el agente:
+1. **Ubicación:** nuevo documento en `manuscript/`, no edición in situ del anteproyecto aprobado (preserva el registro histórico de la propuesta).
+2. **Lenguaje de la pregunta de investigación y los objetivos:** se conserva el texto original aprobado ("mejora de la confiabilidad operativa", "mantenimiento predictivo"), entendido como motivación/problema, no como resultado demostrado. Se dejó una nota explícita en el documento (sección 2.3) señalando que el Capítulo de Resultados no mide confiabilidad de planta (MTBF/MTTR/disponibilidad) y que esa discrepancia entre lenguaje motivacional y evidencia disponible debe resolverse con el director antes de la versión final de grado. Ningún texto de Resultados/Conclusiones fue alterado; las secciones añadidas no afirman mejora de confiabilidad ni mantenimiento predictivo validado como hallazgo propio.
+
+**Referencias bibliográficas nuevas [14]–[22]** (métodos de ensamble, validación temporal, desbalance de clases, reproducibilidad computacional) no provienen de la propuesta original ni fueron verificadas contra la fuente primaria (DOI) en esta sesión; se citan por ser ampliamente reconocidas en la literatura de aprendizaje automático, pero quedan marcadas explícitamente como `PENDING_EVIDENCE` en el propio documento y en `ops/traceability.csv`, conforme a la regla de evidencia de `AGENTS.md` ("no inventar referencias... si falta evidencia crítica, registrar PENDING_EVIDENCE"). Deben verificarse antes de incluirse en la versión final de grado.
+
+Ningún archivo de `src/`, `outputs/`, `ops/test_results.md` ni los informes de cierre (`manuscript/informe_*.md`) fue modificado; esta es una actividad de redacción, no de reentrenamiento ni reevaluación.
+**Autorizado por:** Redactor/auditor final; pendiente de revisión del director (Dr. Gabriel Eduardo Mejía Ruiz) y de verificación bibliográfica de [14]–[22] antes de cierre de esta actividad.
