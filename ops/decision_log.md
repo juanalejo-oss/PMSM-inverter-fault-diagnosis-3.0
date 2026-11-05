@@ -1037,3 +1037,15 @@ D-F7-008 **no se elimina** de este registro: queda como historial de lo que se i
 
 Ningún otro archivo se modifica. `Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md` permanece sin tocar desde el commit inicial del repositorio (confirmado con `git log`), como en D-F7-007/008.
 **Autorizado por:** Autor (decisión explícita); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-010 — `documento_tesis.md`: se añaden las referencias 2023+ de D-F7-008 junto a las originales (unión, no reemplazo)
+
+**Fecha:** 2026-11-04
+**Decisión:** El autor aclara su pedido tras D-F7-009: no quería elegir entre las referencias originales y las 2023+, sino **mantener ambas** ("añadir todas las que sea necesaria incluyendo las del 2001 que eran conceptos y poner las nuevas de 2023 en adelante"). Se añaden como referencias [23]–[33] las 11 fuentes 2023–2025 localizadas y verificadas por búsqueda web en D-F7-008 (Chu et al. 2024; Mohammed et al. 2024; Sun et al. 2025; Soomro et al. 2024; Li et al. 2025; Hsu et al. 2024; Apicella et al. 2024; Hespeler et al. 2025; Chen et al. 2024; Brusa et al. 2023; Semmelrock et al. 2024), conservando íntegras las 13 referencias originales del anteproyecto [1]–[13] y los 9 papers metodológicos de 2001-2013 citados de memoria en D-F7-007 [14]–[22] (Breiman, Friedman, Chen&Guestrin, Ke et al., Pedregosa, Kaufman et al., Bergmeir&Benítez, He&Garcia, Sandve et al.).
+
+Las referencias nuevas se insertaron como citas **adicionales** junto a las existentes (no sustituyendo ningún texto previo) en: 3.1.1 y 3.1.3 (control PMSM, [24] junto a Krishnan [3]); 3.1.7 (ensamble de árboles, [28] junto al texto de Breiman/Friedman ya presente); 3.1.8 (fuga de información y validación temporal, [29]/[30] junto a [19]/[20]); 3.1.9 (desbalance de clases, [31] junto a [21]); 3.1.12 (explicabilidad, [32], sección que antes no tenía cita numerada); 3.1.13 (reproducibilidad, [33] junto a [22]); y 3.2 (Estado del arte, nuevo párrafo con [23], [25], [26], [27] como antecedentes recientes adicionales a los ya presentes, más 5 filas nuevas en la tabla comparativa y referencias cruzadas ampliadas en la síntesis de 3.3). El documento queda con **33 referencias** [1]–[33], ninguna eliminada.
+
+D-F7-008 y D-F7-009 se conservan íntegros como historial (reemplazo intentado y luego revertido); D-F7-010 es la decisión vigente sobre el contenido final de `documento_tesis.md`.
+**Autorizado por:** Autor (aclaración explícita); ejecutado por Redactor/auditor final.
