@@ -3,6 +3,9 @@
 .claude/
 .codex/
 
+# Repositorio Git independiente anidado — historial propio, no parte de este repo
+Modelo_predictivo_juan_alejo/
+
 # Python
 __pycache__/
 *.py[cod]
