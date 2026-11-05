@@ -1025,3 +1025,15 @@ Como consecuencia directa de este cambio, se reescribieron los párrafos de la s
 
 **Advertencia de verificación pendiente, sin cambios respecto a D-F7-007:** la búsqueda web confirma la existencia, autoría y metadatos básicos de cada fuente contra al menos un agregador, pero ningún integrante del equipo del proyecto ha verificado el texto completo ni el DOI resuelto de forma independiente. [15] (Hespeler et al.) y [18] (Semmelrock et al.) son *preprints* de arXiv; [18] está aceptado en *AI Magazine* pero no publicado en versión final al momento de esta revisión. Todas permanecen `PENDING_EVIDENCE` en `ops/traceability.csv` hasta verificación formal antes de la versión de grado.
 **Autorizado por:** Redactor/auditor final, a solicitud explícita del autor; pendiente de verificación bibliográfica formal y de revisión del director.
+
+---
+
+### D-F7-009 — Reversión de D-F7-008: `documento_tesis.md` vuelve a las referencias originales del anteproyecto
+
+**Fecha:** 2026-11-04
+**Decisión:** El autor reconsidera la actualización de referencias de D-F7-008 y pide explícitamente mantener las referencias que ya tenía ("no las referencias que tenía seguir manteniendo"). Se revierte `manuscript/documento_tesis.md` al estado inmediatamente posterior a D-F7-007 (commit `314ac1c`), restaurando las 13 referencias originales del anteproyecto —incluyendo las anteriores a 2023 ([1] Deng et al. 2021, [3] Krishnan 2017, [7] UTC 2021, [9] Osorio-Cucalón y Ramírez-Perdomo 2016, [10] Mejía-Hernández et al. 2021, [12] Pietrzak y Wolkiewicz 2022)— y descartando las 18 referencias 2023-2025 localizadas por búsqueda web en D-F7-008, junto con los párrafos de la sección 3.2 (Estado del arte) y las citas en 3.1.1/3.1.3/3.1.7 reescritas para esas fuentes.
+
+D-F7-008 **no se elimina** de este registro: queda como historial de lo que se intentó y por qué se descartó (`ops/decision_log.md` es append-only por jerarquía de verdad del repositorio; `AGENTS.md`, "Eliminar artefactos sin registrar la razón"). El archivo en disco, sin embargo, ya no refleja ese contenido: `manuscript/documento_tesis.md` vuelve a tener las referencias del anteproyecto original, verificado por diff contra el commit `314ac1c`.
+
+Ningún otro archivo se modifica. `Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md` permanece sin tocar desde el commit inicial del repositorio (confirmado con `git log`), como en D-F7-007/008.
+**Autorizado por:** Autor (decisión explícita); ejecutado por Redactor/auditor final.
