@@ -1002,4 +1002,26 @@ Dos decisiones de alcance fueron tomadas explícitamente por el autor, no por el
 **Referencias bibliográficas nuevas [14]–[22]** (métodos de ensamble, validación temporal, desbalance de clases, reproducibilidad computacional) no provienen de la propuesta original ni fueron verificadas contra la fuente primaria (DOI) en esta sesión; se citan por ser ampliamente reconocidas en la literatura de aprendizaje automático, pero quedan marcadas explícitamente como `PENDING_EVIDENCE` en el propio documento y en `ops/traceability.csv`, conforme a la regla de evidencia de `AGENTS.md` ("no inventar referencias... si falta evidencia crítica, registrar PENDING_EVIDENCE"). Deben verificarse antes de incluirse en la versión final de grado.
 
 Ningún archivo de `src/`, `outputs/`, `ops/test_results.md` ni los informes de cierre (`manuscript/informe_*.md`) fue modificado; esta es una actividad de redacción, no de reentrenamiento ni reevaluación.
-**Autorizado por:** Redactor/auditor final; pendiente de revisión del director (Dr. Gabriel Eduardo Mejía Ruiz) y de verificación bibliográfica de [14]–[22] antes de cierre de esta actividad.
+**Autorizado por:** Redactor/auditor final; pendiente de revisión del director (Dr. Gabriel Eduardo Mejía Ruiz) y de verificación bibliográfica antes de cierre de esta actividad.
+
+---
+
+### D-F7-008 — Actualización de referencias de `documento_tesis.md` a fuentes 2023+ verificadas por búsqueda web
+
+**Fecha:** 2026-11-04
+**Decisión:** A solicitud explícita del autor ("los artículos... los necesito de unos años más recientes mínimo 2023"), se reemplazan las referencias del anteproyecto anteriores a 2023 ([1] Deng et al. 2021, [3] Krishnan 2017 —libro—, [7] UTC 2021, [9] Osorio-Cucalón y Ramírez-Perdomo 2016, [10] Mejía-Hernández et al. 2021, [12] Pietrzak y Wolkiewicz 2022) y la totalidad de los papers metodológicos agregados en D-F7-007 (antes [14]–[22], citados de memoria) por fuentes 2023–2025 localizadas y verificadas mediante búsqueda web en esta sesión (título, autores, venue, año y DOI/arXiv ID confirmados contra al menos una fuente: DOAJ, MDPI, Springer, IEEE o arXiv):
+
+| Ref. | Reemplaza a | Fuente nueva |
+|---|---|---|
+| [1] | Deng et al. 2021 | Chu et al., *World Electric Vehicle Journal* 15(2):71, 2024 (OC en PMSM, redes neuronales) |
+| [3] | Krishnan 2017 (libro) | Mohammed et al., *E3S Web of Conferences* 542:01011, 2024 (revisión FOC/DTC en PMSM) |
+| [7] | UTC 2021 | Sun et al., *Applied Sciences* 15(2):1001, 2025 (revisión de diagnóstico de rodamientos) |
+| [9] | Osorio-Cucalón y Ramírez-Perdomo 2016 | Li et al., *IEEE Trans. Industry Applications*, 2025 (OC en PMSM, 1D-CNN) |
+| [10] | Mejía-Hernández et al. 2021 | Soomro et al., *Results in Engineering* 23:102700, 2024 (revisión ML en rodamientos) |
+| [12] | Pietrzak y Wolkiewicz 2022 | Hsu et al., *IEEE Trans. Energy Conversion* 39(4):2412-2424, 2024 (RF/XGBoost en motores de inducción) |
+| [14]–[18] | Breiman 2001, Friedman 2001, Chen&Guestrin 2016, Ke et al. 2017, Pedregosa 2011, Kaufman et al. 2012, Bergmeir&Benítez 2012, He&Garcia 2009, Sandve et al. 2013 (9 refs) | Apicella et al. 2024 (fuga de información); Hespeler et al. 2025 (validación temporal, *preprint*); Chen et al. 2024 (desbalance de clases); Brusa et al. 2023 (explicabilidad, **nueva**, antes sin cita en 3.1.12); Semmelrock et al. 2024 (reproducibilidad) (5 refs) |
+
+Como consecuencia directa de este cambio, se reescribieron los párrafos de la sección 3.2 (Estado del arte) correspondientes a [1], [7], [9], [10] y [12] para describir el contenido real de las fuentes nuevas (no se limitó a sustituir el nombre del autor bajo el texto antiguo, que habría tergiversado el aporte de cada fuente); se actualizó la tabla comparativa y el párrafo de síntesis de 3.3; se corrigieron dos citas de [3] en 3.1.1/3.1.3 para reflejar el contenido real de Mohammed et al. (FOC vs. DTC) en vez de Krishnan; y se eliminó un señalamiento en 3.1.3 que apuntaba a [12] como antecedente de fallas de devanado de estator, dato que ya no aplica al nuevo contenido de esa referencia. La sección 3.1.7 se reescribió para no atribuir la invención de Random Forest/Gradient Boosting a papers de 2023-2025 (serían faltas de precisión histórica); en su lugar cita Hsu et al. [12] como evidencia de aplicación reciente de ambos métodos a diagnóstico de motores eléctricos. `scikit-learn`/`HistGradientBoostingClassifier` queda sin cita numerada (herramienta de software, no literatura a actualizar por recencia), tratada igual que el DOI de Bacha et al. [2] (fuente de datos, exenta del criterio de recencia porque es la base empírica del trabajo, no literatura de respaldo).
+
+**Advertencia de verificación pendiente, sin cambios respecto a D-F7-007:** la búsqueda web confirma la existencia, autoría y metadatos básicos de cada fuente contra al menos un agregador, pero ningún integrante del equipo del proyecto ha verificado el texto completo ni el DOI resuelto de forma independiente. [15] (Hespeler et al.) y [18] (Semmelrock et al.) son *preprints* de arXiv; [18] está aceptado en *AI Magazine* pero no publicado en versión final al momento de esta revisión. Todas permanecen `PENDING_EVIDENCE` en `ops/traceability.csv` hasta verificación formal antes de la versión de grado.
+**Autorizado por:** Redactor/auditor final, a solicitud explícita del autor; pendiente de verificación bibliográfica formal y de revisión del director.
