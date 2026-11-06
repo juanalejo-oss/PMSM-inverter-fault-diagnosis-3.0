@@ -22,7 +22,7 @@ Universidad del Valle, Santiago de Cali
 
 ## Nota sobre esta versión del documento
 
-Este documento parte de la propuesta de trabajo de grado aprobada (`Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md`, 2025) y ajusta la Introducción, el Planteamiento del problema, la Justificación y los Objetivos para que su narrativa sea coherente con el trabajo efectivamente ejecutado entre las fases F1 y F7 del `Plan_Maestro_Ejecutar.md`. Adicionalmente, se completa el Marco teórico y Estado del arte con los fundamentos conceptuales que sustentan las decisiones metodológicas tomadas durante la ejecución (partición temporal, control de fuga de información, métodos de ensamble basados en árboles, desbalance de clases, métricas multiclase y análisis de robustez), ausentes o solo esbozados en la propuesta original.
+Este documento parte de la propuesta de trabajo de grado aprobada (`Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md`, 2025) y ajusta la Introducción, el Planteamiento del problema, la Justificación y los Objetivos para que su narrativa sea coherente con el trabajo efectivamente ejecutado entre las fases F1 y F7 del `Plan_Maestro_Ejecutar.md`. Adicionalmente, se completan los Antecedentes y el Marco teórico con los fundamentos conceptuales que sustentan las decisiones metodológicas tomadas durante la ejecución (partición temporal, control de fuga de información, métodos de ensamble basados en árboles, desbalance de clases, métricas multiclase y análisis de robustez), ausentes o solo esbozados en la propuesta original.
 
 Por decisión explícita del autor, la formulación de la pregunta de investigación y la redacción de los objetivos conservan el lenguaje original aprobado en el anteproyecto (incluidas las referencias a "mejora de la confiabilidad operativa" y "mantenimiento predictivo"), entendido como el problema y la motivación que dieron origen al proyecto. La discrepancia entre ese lenguaje motivacional y el alcance que el Capítulo de Resultados puede sustentar con evidencia —clasificación diagnóstica bajo validación interna temporal, sin mejora de confiabilidad de planta demostrada ni mantenimiento predictivo validado industrialmente— queda señalada aquí para resolución conjunta con el director de tesis antes de la versión final de grado, y está documentada en detalle en `ops/decision_log.md` y en `manuscript/informe_F6_F7.md`.
 
@@ -57,7 +57,7 @@ Este trabajo desarrolla y evalúa, de forma reproducible y bajo un protocolo exp
 
 Como resultado de ese proceso, el modelo seleccionado (`HistGradientBoosting`, un método de ensamble basado en árboles de decisión con boosting por histogramas) alcanzó un macro-F1 de 0,984 en el conjunto de validación —frente a 0,222 de un baseline de umbrales físicos fijos— y, al evaluarse una única vez sobre el conjunto de prueba nunca antes observado, obtuvo un macro-F1 de 0,902 y un recall de falla de 0,9985. El trabajo documenta igualmente, con el mismo nivel de rigor, los límites de esa evidencia: la dependencia del dataset de corridas experimentales únicas por clase, la confusión entre dos tipos de cortocircuito atribuible a la instrumentación disponible, la dependencia del modelo en la temperatura absoluta para las clases térmicas, y la degradación de desempeño ante ruido de medición. Estas limitaciones, y no solo el desempeño cuantitativo, forman parte integral de la contribución del trabajo.
 
-El presente documento integra la Introducción, el Planteamiento del problema, el Marco teórico y Estado del arte, la Justificación y los Objetivos del trabajo de grado, ajustados para reflejar fielmente el alcance demostrado por la evidencia reunida durante la ejecución del proyecto.
+El presente documento integra la Introducción, el Planteamiento del problema, los Antecedentes y marco teórico, la Justificación y los Objetivos del trabajo de grado, ajustados para reflejar fielmente el alcance demostrado por la evidencia reunida durante la ejecución del proyecto.
 
 # 2. Planteamiento del problema
 
@@ -93,7 +93,7 @@ Por lo anterior, se mantiene la siguiente pregunta de investigación formulada e
 
 **Nota metodológica:** esta pregunta articula la motivación industrial del problema. La evidencia reunida en el Capítulo de Resultados (`manuscript/informe_F6_F7.md`) responde directamente a la capacidad de clasificación del algoritmo desarrollado bajo validación interna temporal (macro-F1 = 0,902 en prueba; recall de falla = 0,9985), pero no incluye una medición de confiabilidad operativa de planta (indicadores como MTBF/MTTR, disponibilidad o reducción de paradas no programadas), por no haberse contado con un sistema en operación industrial dentro del alcance del proyecto. Esta precisión se deja explícita para la discusión con el director de tesis.
 
-# 3. Marco teórico y estado del arte
+# 3. Antecedentes y marco teórico
 
 ## 3.1. Marco teórico
 
@@ -257,7 +257,7 @@ Un resultado de aprendizaje automático solo tiene valor científico si puede ve
 
 Este trabajo adoptó esas prácticas de forma explícita y verificable, no solo como declaración de intención: el dataset canónico se genera exclusivamente mediante el script versionado `src/build_dataset.py`, nunca de forma manual (`Plan_Maestro_Ejecutar.md` §15, acción prohibida); la semilla de aleatorización se fijó en 42 para todos los procedimientos estocásticos de entrenamiento (`ops/decision_log.md`, D-F5-007); y la prueba de reproducibilidad T3 (`ops/test_results.md`) ejecutó de forma independiente, en momentos distintos, tanto la construcción del dataset como el entrenamiento y la evaluación, confirmando que ambas corridas produjeron exactamente el mismo dataset (10 875 filas) y las mismas métricas de validación y de prueba hasta las cifras decimales reportadas por el sistema (macro-F1 de validación = 0,9842327829405831 en ambas corridas; macro-F1 de prueba = 0,9020032… en ambas corridas). Esta verificación empírica de reproducibilidad —y no solo el uso de una semilla fija— es la que permite afirmar que cualquier cifra reportada en este documento puede regenerarse íntegramente desde los datos crudos ejecutando, en orden, `src/build_dataset.py`, `src/train_models.py` y `src/evaluate_models.py`.
 
-## 3.2. Estado del arte
+## 3.2. Antecedentes
 
 En los últimos años, la transformación digital impulsada por la Industria 4.0 ha promovido la integración de tecnologías como Internet de las Cosas (IoT), inteligencia artificial, *Big Data* y sistemas ciberfísicos dentro de los procesos industriales, favoreciendo el desarrollo de estrategias avanzadas de automatización y mantenimiento predictivo orientadas a mejorar la disponibilidad, confiabilidad y eficiencia de los sistemas industriales.
 

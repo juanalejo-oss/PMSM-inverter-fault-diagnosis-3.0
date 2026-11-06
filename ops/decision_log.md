@@ -1049,3 +1049,11 @@ Las referencias nuevas se insertaron como citas **adicionales** junto a las exis
 
 D-F7-008 y D-F7-009 se conservan íntegros como historial (reemplazo intentado y luego revertido); D-F7-010 es la decisión vigente sobre el contenido final de `documento_tesis.md`.
 **Autorizado por:** Autor (aclaración explícita); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-011 — Renombrar sección 3 a "Antecedentes y marco teórico" (nomenclatura del anteproyecto)
+
+**Fecha:** 2026-11-05
+**Decisión:** A pedido del autor, se renombra la sección 3 de `documento_tesis.md` de "Marco teórico y estado del arte" a **"Antecedentes y marco teórico"**, y la subsección 3.2 de "Estado del arte" a **"Antecedentes"**, igualando la nomenclatura usada en `Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md` (sección "3. Antecedentes y marco teórico", con 3.1 Marco teórico y 3.2 Antecedentes). Solo cambian los títulos de sección y dos menciones del nombre en prosa (nota introductoria y cierre de la Introducción); el orden de las subsecciones (3.1 Marco teórico primero, 3.2 Antecedentes después), el contenido técnico, las 33 referencias [1]–[33] y la subsección 3.3 (Síntesis, adición de esta revisión sin equivalente en el anteproyecto) no se modifican.
+**Autorizado por:** Autor (solicitud explícita); ejecutado por Redactor/auditor final.
