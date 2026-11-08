@@ -1071,3 +1071,15 @@ La subsección 3.1.4 "Taxonomía de condiciones F0–F8 del dataset experimental
 
 La sección 3.2 "Antecedentes" y 3.3 "Síntesis" no se reescriben en esta decisión (quedan para una próxima revisión, a solicitud del autor, quien pidió abordar primero el Marco teórico); solo se corrigieron en ellas las referencias cruzadas rotas por la renumeración.
 **Autorizado por:** Autor, transmitiendo observación del director de tesis; ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-013 — Retirar narración de estudios específicos del Marco teórico (seguía pareciendo Antecedentes)
+
+**Fecha:** 2026-11-07
+**Decisión:** Tras D-F7-012, el autor observa que, aunque ya no había resultados propios del trabajo, el Marco teórico seguía incluyendo oraciones con forma de Antecedentes: "Autor et al. [N] compararon/reportaron/mostraron/confirman X", es decir, narración de lo que hizo y encontró un estudio específico, en vez de la definición de un concepto. Esa distinción de género (concepto con cita de respaldo vs. reseña de un estudio) es la que corresponde exactamente a la separación Marco teórico / Antecedentes.
+
+Se retiran de la sección 3.1 siete oraciones con esa forma (sobre Mohammed et al. [24], Hsu et al. [28], Apicella et al. [29], Hespeler et al. [30], Chen et al. [31], Brusa et al. [32] y Semmelrock et al. [33]), dejando en su lugar la cita como respaldo bibliográfico adjunto a la definición del concepto (p. ej. "...no es representativo de lo que el modelo lograría frente a datos genuinamente nuevos [19], [29]." en vez de narrar qué propusieron Apicella et al.). Esas siete referencias no se eliminan: su contenido narrativo se trasladó a `## 3.2. Antecedentes`, en un nuevo párrafo "antecedentes metodológicos" (distinto de los antecedentes de aplicación sobre PMSM ya presentes), que sí es el lugar correcto para reseñar qué hizo cada estudio.
+
+Las 33 referencias [1]–[33] siguen presentes y sin cambios en su numeración. Esta decisión completa, por ahora, el ajuste del Marco teórico pedido por el autor; Antecedentes (3.2) y Síntesis (3.3) quedan con una adición (el párrafo metodológico) pero sin una revisión completa, que se abordará en una siguiente iteración si el autor lo solicita.
+**Autorizado por:** Autor (observación directa sobre el documento); ejecutado por Redactor/auditor final.
