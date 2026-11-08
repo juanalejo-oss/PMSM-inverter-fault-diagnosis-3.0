@@ -1083,3 +1083,15 @@ Se retiran de la sección 3.1 siete oraciones con esa forma (sobre Mohammed et a
 
 Las 33 referencias [1]–[33] siguen presentes y sin cambios en su numeración. Esta decisión completa, por ahora, el ajuste del Marco teórico pedido por el autor; Antecedentes (3.2) y Síntesis (3.3) quedan con una adición (el párrafo metodológico) pero sin una revisión completa, que se abordará en una siguiente iteración si el autor lo solicita.
 **Autorizado por:** Autor (observación directa sobre el documento); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-014 — Citas en formato LaTeX/BibTeX para compilar en Overleaf
+
+**Fecha:** 2026-11-07
+**Decisión:** El autor solicita que las referencias queden en un formato que compile en Overleaf, porque los marcadores de texto plano `[N]` no se integran con un flujo de trabajo LaTeX real. Se crea `manuscript/referencias.bib` con las 33 referencias como entradas BibTeX (una clave por fuente, p. ej. `breiman2001`, `chu2024`), y se reemplazan los 86 marcadores `[N]` en el cuerpo de `manuscript/documento_tesis.md` por comandos `\cite{clave}` (76 comandos tras fusionar citas adyacentes consecutivas, p. ej. `\cite{krishnan2017,mohammed2024}`), mediante un script de sustitución verificado (conteo exacto de marcadores reemplazados, y verificación cruzada de que las 33 claves citadas en el texto existen en el `.bib` y viceversa, sin huérfanas en ningún sentido).
+
+La lista manual de 33 referencias en `# Referencias` se reemplaza por una nota breve con las instrucciones de compilación (`\bibliographystyle{ieeetr}`, `\bibliography{referencias}`) y se conserva la nota de verificación pendiente (`PENDING_EVIDENCE`), ahora referida a las claves del `.bib` en vez de a los números `[14]–[33]`. No se perdió ni se modificó el contenido bibliográfico de ninguna de las 33 fuentes, solo su formato de cita.
+
+El documento sigue siendo Markdown (no `.tex` completo): encabezados, negrita, listas y tablas en formato Markdown, y fórmulas en `$...$`/`$$...$$`, no compilarán tal cual en Overleaf. Esta decisión resuelve específicamente el formato de citas, que era la solicitud explícita del autor; la conversión completa a `.tex` queda pendiente si se solicita.
+**Autorizado por:** Autor (solicitud explícita); ejecutado por Redactor/auditor final.
