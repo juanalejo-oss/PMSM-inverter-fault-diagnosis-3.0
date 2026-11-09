@@ -1103,3 +1103,13 @@ El documento sigue siendo Markdown (no `.tex` completo): encabezados, negrita, l
 **Fecha:** 2026-11-08
 **Decisión:** A solicitud explícita del autor, se elimina `manuscript/referencias.bib`. Se le consultó si también debían revertirse los comandos `\cite{clave}` del cuerpo de `manuscript/documento_tesis.md` a corchetes `[N]`, dado que sin el `.bib` quedan sin bibliografía asociada para compilar en Overleaf; el autor pidió explícitamente dejar los `\cite{clave}` tal como están, sin revertirlos. El texto de la sección "# Referencias" sigue apuntando a `manuscript/referencias.bib` como si existiera; queda pendiente de ajuste si el autor no reconstruye ese archivo por otra vía (por ejemplo, gestionándolo directamente en Overleaf).
 **Autorizado por:** Autor (solicitud explícita, sin motivo registrado); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-016 — Alinear claves de cita con el `.bib` que el autor ya tiene en Overleaf
+
+**Fecha:** 2026-11-08
+**Decisión:** El autor comparte el contenido exacto de `referencias.bib` que ya usa en su proyecto de Overleaf (33 entradas, claves con mayúscula inicial y abreviadas, p. ej. `Deng2021`, `Sierra`, `UTC`, `Mafla`, `ChenW2024`, en vez de las claves `autor+año` en minúscula usadas en D-F7-014). Se recrea `manuscript/referencias.bib` con ese contenido exacto (sin modificarlo), y se actualizan los 75 comandos `\cite{...}` del cuerpo de `manuscript/documento_tesis.md` para usar esas mismas claves, de modo que el texto cite exactamente igual que el `.bib` que el autor ya tiene en Overleaf. Verificado por script: las 33 claves usadas en el texto coinciden una a una con las 33 entradas del `.bib`, sin huérfanas en ningún sentido. También se corrigieron las menciones textuales de claves en la nota explicativa de la sección "# Referencias" (ejemplos y rango `Deng2021`–`Semmelrock2024`), que habían quedado con el formato anterior.
+
+Esto no cambia el contenido bibliográfico de ninguna de las 33 fuentes (autores, títulos, venues, años, DOI); solo el nombre de la clave con la que se referencian, ahora bajo control del autor vía su propio archivo `.bib` de Overleaf.
+**Autorizado por:** Autor (compartió su `.bib` de Overleaf); ejecutado por Redactor/auditor final.
