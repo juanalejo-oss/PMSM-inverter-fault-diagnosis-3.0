@@ -1095,3 +1095,11 @@ La lista manual de 33 referencias en `# Referencias` se reemplaza por una nota b
 
 El documento sigue siendo Markdown (no `.tex` completo): encabezados, negrita, listas y tablas en formato Markdown, y fórmulas en `$...$`/`$$...$$`, no compilarán tal cual en Overleaf. Esta decisión resuelve específicamente el formato de citas, que era la solicitud explícita del autor; la conversión completa a `.tex` queda pendiente si se solicita.
 **Autorizado por:** Autor (solicitud explícita); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-015 — Eliminación de `manuscript/referencias.bib`
+
+**Fecha:** 2026-11-08
+**Decisión:** A solicitud explícita del autor, se elimina `manuscript/referencias.bib`. Se le consultó si también debían revertirse los comandos `\cite{clave}` del cuerpo de `manuscript/documento_tesis.md` a corchetes `[N]`, dado que sin el `.bib` quedan sin bibliografía asociada para compilar en Overleaf; el autor pidió explícitamente dejar los `\cite{clave}` tal como están, sin revertirlos. El texto de la sección "# Referencias" sigue apuntando a `manuscript/referencias.bib` como si existiera; queda pendiente de ajuste si el autor no reconstruye ese archivo por otra vía (por ejemplo, gestionándolo directamente en Overleaf).
+**Autorizado por:** Autor (solicitud explícita, sin motivo registrado); ejecutado por Redactor/auditor final.
