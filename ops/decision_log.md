@@ -1113,3 +1113,15 @@ El documento sigue siendo Markdown (no `.tex` completo): encabezados, negrita, l
 
 Esto no cambia el contenido bibliográfico de ninguna de las 33 fuentes (autores, títulos, venues, años, DOI); solo el nombre de la clave con la que se referencian, ahora bajo control del autor vía su propio archivo `.bib` de Overleaf.
 **Autorizado por:** Autor (compartió su `.bib` de Overleaf); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-017 — Separar Justificación de resultados/metodología (mismo error de género que D-F7-012)
+
+**Fecha:** 2026-11-08
+**Decisión:** Por iniciativa propia, se revisa la sección 4 "Justificación" ante la misma observación que motivó D-F7-012 en Marco teórico: mezclaba argumentación de necesidad/relevancia con resultados ya obtenidos (macro-F1 = 0,222 vs. 0,984) y con la descripción de la secuencia metodológica ejecutada (F2 a F7). El autor confirma reescribirla solo como argumentación de necesidad/relevancia.
+
+Se reescriben los párrafos 3 y 4: se retiran las cifras de macro-F1 y la enumeración de fases F2-F7; en su lugar, el texto argumenta (a) que las variables eléctricas/térmicas contienen, en principio, información diagnóstica relevante por la física de cada mecanismo de falla (premisa, no resultado confirmado), (b) que aplicar ML sin protocolo riguroso conlleva riesgo de sobreestimar su utilidad (citando el concepto de fuga de información ya definido en 3.1.7 y la brecha de antecedentes de 3.2), y (c) que por eso un trabajo así se justifica solo si incorpora un protocolo explícito contra ese riesgo desde el diseño. El párrafo de utilidad práctica/académica se reformula en términos prospectivos ("podría apoyar", "independientemente del desempeño cuantitativo que finalmente se obtenga") en vez de reportar entregables ya producidos.
+
+Consistente con D-F7-007, la Justificación conserva el mismo tono motivacional/prospectivo que la pregunta de investigación y los objetivos (sección 2.3), por lo que esta corrección es además coherente con esa decisión previa.
+**Autorizado por:** Autor (confirmó el enfoque vía pregunta de aclaración); ejecutado por Redactor/auditor final.
