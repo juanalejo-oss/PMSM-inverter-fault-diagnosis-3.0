@@ -299,6 +299,107 @@ Desarrollar un algoritmo basado en técnicas de aprendizaje automático para la 
 
 ---
 
+# 6. Metodología
+
+## 6.1. Enfoque general
+
+El desarrollo experimental se organizó en cinco etapas secuenciales, cada una condicionada a la aceptación de la anterior: análisis del conjunto de datos, preprocesamiento, selección de modelos, configuración de los modelos utilizados y protocolo de validación. Ninguna etapa reabre decisiones de la etapa anterior sin registrarlo explícitamente, y el conjunto de prueba permanece cerrado durante todo este capítulo: los resultados de su evaluación se presentan por separado, en el capítulo de Resultados.
+
+Esta organización secuencial responde a un objetivo metodológico concreto: evitar que una decisión tomada en una etapa posterior (por ejemplo, el ajuste de un hiperparámetro) se contamine con información de una etapa anterior que debería permanecer ciega (por ejemplo, el conjunto de prueba). Cada etapa se cierra con un criterio de aceptación explícito antes de avanzar a la siguiente, y cada script que la implementa es versionado y ejecutable de forma independiente, de modo que el proceso completo —desde los archivos crudos del banco experimental hasta la configuración final de cada modelo— pueda regenerarse íntegramente por una persona distinta al autor.
+
+## 6.2. Análisis del conjunto de datos
+
+El conjunto de datos utilizado proviene del banco experimental inversor–PMSM publicado por Bacha et al. \cite{Bacha2025}: 10 892 muestras distribuidas en nueve condiciones operativas (F0, normal, y F1–F8, ocho modos de falla), generadas mediante inducción controlada de fallas sobre un inversor trifásico de seis interruptores (S1–S6, agrupados en tres medios puentes HB1–HB3) que alimenta un motor síncrono de imanes permanentes. Cada condición corresponde a un archivo de corrida independiente:
+
+| Condición | Interruptor | Componente | Tipo de falla | Muestras |
+|---|---|---|---|---:|
+| F0 | — | Todos normales | Operación normal | 4 295 |
+| F1 | S3 (HB2, lado alto) | IGBT | Circuito abierto | 692 |
+| F2 | S6 (HB3, lado bajo) | IGBT | Circuito abierto | 1 122 |
+| F3 | S2 (HB1, lado bajo) | IGBT | Cortocircuito | 407 |
+| F4 | S3 (HB2, lado alto) | IGBT | Cortocircuito | 341 |
+| F5 | S5 (HB3, lado alto) | IGBT | Cortocircuito | 412 |
+| F6 | — | Medio puente 1 | Sobretemperatura | 854 |
+| F7 | — | Medios puentes 1 y 2 | Sobretemperatura | 1 735 |
+| F8 | — | Medio puente 3 | Sobretemperatura | 1 034 |
+| **Total** | | | | **10 892** |
+
+Las ocho variables disponibles, todas en cuentas del conversor análogo-digital (ADC, 0–1023) sin calibración a unidades físicas, son: corrientes de fase `Ia` e `Ib` (sensores ACS712 de 20 A), tensión y corriente del bus de continua `VDC` e `IDC`, tres temperaturas `T1`, `T2`, `T3` (termistores NTC, inversamente proporcionales a la temperatura real) y una tensión diferencial `VD`. La etiqueta de clase (`FDD`) nunca se incluye como predictor.
+
+| Variable | Sensor | Rango observado (ADC) | Uso |
+|---|---|---:|---|
+| `Ia` | ACS712 20 A, fase A | 350–651 | Predictor |
+| `Ib` | ACS712 20 A, fase B | 355–647 | Predictor |
+| `VDC` | ACS712 + resistencia de 100 Ω | 494–518 | Predictor (baja varianza) |
+| `IDC` | ACS712 20 A, rama de continua | 488–517 | Predictor (baja varianza) |
+| `T1` | NTC, medio puente 1 (inversa) | 281–554 | Predictor |
+| `T2` | NTC, medio puente 2 (inversa) | 357–542 | Predictor |
+| `T3` | NTC, medio puente 3 (inversa) | 317–533 | Predictor |
+| `VD` | ACS712, tensión diferencial | 494–523 | Predictor (baja varianza) |
+| `FDD` | Etiqueta manual del banco | Categórica (F0–F8) | Objetivo — nunca predictor |
+
+Tres de las ocho variables (`VDC`, `IDC`, `VD`) presentan una varianza considerablemente menor que las demás dentro del rango ADC observado, lo cual se documenta aquí como característica del dataset y se retoma, de ser relevante, en la discusión de resultados por variable.
+
+Antes de construir el dataset canónico se auditó su calidad: no se encontraron valores nulos, infinitos ni columnas constantes; se identificaron 17 registros duplicados exactos (0,16 % del total), eliminados en la construcción del dataset canónico. Se verificó también si la temperatura absoluta o el índice temporal dentro de la corrida bastaban, por sí solos, para distinguir entre las tres clases térmicas (F6–F8) — una señal de que esas clases podrían resolverse por una variable de confusión en vez de por una firma dinámica de la falla—, lo que motivó diseñar una variable diferencial (`Temp_Diff_Max`) como mitigación parcial durante el preprocesamiento.
+
+## 6.3. Preprocesamiento
+
+El dataset canónico se construye mediante un script versionado que parte de los archivos crudos por condición, aplica las reglas de limpieza documentadas (eliminación de duplicados exactos, verificación de rangos ADC) y produce un único archivo consolidado con predictores, etiqueta binaria (F0 frente al resto), etiqueta multiclase (F0–F8) y metadatos de procedencia no predictivos (`source_file`, `run_id`). Las variables se mantienen en cuentas ADC: la calibración a unidades físicas (amperios, voltios, grados Celsius) existe para los termistores pero no se aplica, porque no se verificó formalmente su exactitud fuera del banco experimental original.
+
+La selección de predictores sigue un esquema de niveles creciente, evaluando primero las variables medidas originales (Nivel 1: `Ia`, `Ib`, `VDC`, `IDC`, `T1`, `T2`, `T3`, `VD`) antes de considerar ventanas estadísticas o subconjuntos reducidos, que solo se justificarían si el Nivel 1 resultara insuficiente. Dentro de Nivel 1 se incorpora además `Temp_Diff_Max` (diferencia entre la temperatura máxima y una referencia de la misma corrida), por ser la variable diseñada específicamente para contrastar el posible confound de temperatura absoluta identificado en el análisis de datos.
+
+Dos categorías de variables quedan excluidas como predictores por representar un riesgo directo de fuga de información: (i) los metadatos de procedencia (`source_file`, `run_id`, marca de tiempo, índice de fila o nombre de archivo), porque permitirían inferir la clase a partir de la identidad de la observación en vez de su física; y (ii) las variables de ventana estadística (medias móviles y tasas de cambio de `VDC`/`IDC`) cuando se calculan sobre la serie completa antes de particionar los datos, porque incorporarían información del futuro dentro de cada segmento. Estas últimas se recalculan estrictamente dentro de cada partición (entrenamiento, validación, prueba) cuando se necesitan, o se excluyen del conjunto de predictores de Nivel 1 si no aportan una justificación clara.
+
+Toda transformación cuyo ajuste dependa de la distribución de los datos (estandarización, cálculo de la mediana de referencia para `Temp_Diff_Max`, cálculo de pesos de clase) se ajusta exclusivamente con el conjunto de entrenamiento, dentro de un mismo flujo de procesamiento (*pipeline*) que encadena el escalado y el clasificador, de modo que ninguna transformación "ve" datos de validación o prueba antes de aplicarse sobre ellos.
+
+## 6.4. Selección de modelos
+
+La selección de modelos siguió una secuencia obligatoria de tres niveles, comparando cada nivel contra el anterior antes de avanzar:
+
+- **Nivel A — Baseline físico:** dos reglas de umbral, calibradas únicamente con el conjunto de entrenamiento, sin aprendizaje automático. Una regla térmica (umbral en el percentil 1 de T1/T2/T3 sobre la clase normal) para las clases de sobretemperatura, y una regla de desequilibrio de corriente (umbral en el percentil 10 de `|Ia-Ib|` sobre la clase normal) para las familias de circuito abierto y cortocircuito, con la limitación declarada de que dos sensores de corriente no bastan para resolver la rama exacta dentro de cada familia eléctrica.
+- **Nivel B — Baseline supervisado simple:** Regresión Logística, como punto de comparación mínimo antes de introducir modelos más complejos.
+- **Nivel C — Modelos candidatos:** se consideraron Random Forest, HistGradientBoosting, XGBoost y *Support Vector Machine* (SVM) como candidatos. Se implementaron finalmente **Random Forest** e **HistGradientBoosting**; XGBoost se descartó porque HistGradientBoosting cumple la misma función (ensamble de árboles con *boosting*) sin añadir una dependencia externa al proyecto; SVM se descartó por no ofrecer, para un conjunto de datos tabular de tamaño moderado, un contraste adicional claramente relevante frente a los dos modelos de árbol ya incluidos.
+
+La regla de decisión para seleccionar el candidato final entre los modelos de Nivel C se fijó **antes de comparar ningún resultado**, con el siguiente orden de criterios: (1) macro-F1 en el conjunto de validación como criterio primario; (2) recall de falla como primer desempate; (3) tasa de falsas alarmas como segundo desempate; (4) complejidad computacional como último desempate. Se estableció además una regla de parsimonia: una diferencia menor a 0,01 en macro-F1 entre dos modelos no se considera suficiente, por sí sola, para preferir el más complejo. No se realizó búsqueda de hiperparámetros (*grid search* o *random search*) para ningún modelo; se compararon configuraciones fijas y documentadas por tipo de modelo, lo que se declara explícitamente como una limitación de alcance (el desempeño reportado corresponde a configuraciones razonables, no necesariamente óptimas).
+
+**Rama complementaria — detección sin supervisión.** De forma independiente a la selección de modelo candidato descrita arriba, se investigó una pregunta metodológica distinta: si un detector ajustado únicamente con observaciones de la clase normal —sin ver en ningún momento una etiqueta de falla durante el ajuste— logra distinguir condiciones normales de condiciones de falla. Para esta pregunta se evaluaron tres métodos de detección de anomalías (Isolation Forest, *One-Class* SVM y un monitor basado en componentes principales, mediante los estadísticos de Hotelling T² y SPE-Q), todos ajustados exclusivamente con la porción de la clase normal dentro del conjunto de entrenamiento, con su propio escalador y, cuando aplica, su propia transformación de componentes principales, ajustados también solo con esa misma porción. Esta rama no participa de la selección del modelo candidato del párrafo anterior; su propósito es responder una pregunta complementaria sobre cuánta información discriminante existe en las variables disponibles, independientemente de si se usan o no las etiquetas de falla durante el entrenamiento.
+
+## 6.5. Modelos utilizados
+
+Los tres modelos supervisados se ajustaron dentro de un mismo flujo de procesamiento (estandarización seguida del clasificador), aplicando los pesos de clase de la sección 6.6 mediante el parámetro de ponderación de muestras del ajuste, y usando la misma semilla de aleatorización (`random_state = 42`) en todos los casos para garantizar reproducibilidad exacta. Las configuraciones, fijas y sin búsqueda de hiperparámetros, fueron:
+
+| Modelo | Hiperparámetros principales |
+|---|---|
+| Regresión Logística | `max_iter = 2000`; resto de parámetros por defecto de scikit-learn |
+| Random Forest | `n_estimators = 300`; `max_depth` sin límite; resto de parámetros por defecto |
+| HistGradientBoosting | `learning_rate = 0,1`; `max_iter = 100`; `max_leaf_nodes = 31`; `min_samples_leaf = 20`; `l2_regularization = 0,0`; criterio de parada temprana automático (`early_stopping = auto`) |
+
+## 6.6. Protocolo de validación
+
+La unidad experimental real de este dataset es la corrida: cada una de las nueve condiciones (F0–F8) proviene de una única corrida del banco experimental, no de múltiples repeticiones independientes. En consecuencia, se definió un esquema de **partición temporal bloqueada por clase**: dentro de cada corrida, el segmento inicial se asigna a entrenamiento (60 %), el segmento intermedio a validación (20 %) y el segmento final a prueba (20 %), sin solapamiento ni mezcla entre segmentos y preservando el orden cronológico. Este diseño evita la forma más común de fuga de información en datos con dependencia temporal: que dos observaciones casi idénticas de una misma corrida terminen una en entrenamiento y otra en el conjunto usado para medir el desempeño final (concepto desarrollado en la sección 3.1.7).
+
+| Clase | Entrenamiento | Validación | Prueba |
+|---|---:|---:|---:|
+| F0 | 2 573 | 857 | 859 |
+| F1 | 415 | 138 | 139 |
+| F2 | 672 | 224 | 225 |
+| F3 | 244 | 81 | 82 |
+| F4 | 200 | 66 | 68 |
+| F5 | 246 | 82 | 82 |
+| F6 | 512 | 170 | 172 |
+| F7 | 1 040 | 346 | 348 |
+| F8 | 620 | 206 | 208 |
+
+Dado que cada clase proviene de una única corrida, esta partición no constituye una validación frente a corridas nuevas: se denomina explícitamente **validación interna temporal (intra-corrida)**, distinta de una medición de generalización a nuevas realizaciones experimentales. Un análisis de dependencia temporal confirmó además una autocorrelación alta entre observaciones consecutivas dentro de las clases de falla, por lo que el número de filas disponibles sobreestima el número de observaciones estadísticamente independientes — una limitación que se declara explícitamente y que excluye, por diseño, cualquier partición aleatoria (`train_test_split` aleatorio o *k-fold* aleatorio) en este trabajo.
+
+Como verificación adicional del diseño del protocolo —no de su desempeño—, se evaluó la sensibilidad del punto de corte temporal, reentrenando únicamente el modelo ya congelado bajo dos cortes alternativos (50/25/25 y 70/15/15) sin reabrir el conjunto de prueba original ni reseleccionar el modelo candidato en ningún caso. Esta verificación responde a una pregunta de robustez metodológica (¿las conclusiones dependen críticamente de haber elegido 60/20/20 en vez de otro corte razonable?) y sus resultados numéricos se reportan, junto con el resto de la evaluación, en el capítulo de Resultados.
+
+Adicionalmente, el protocolo verificó que el conjunto de prueba de las clases térmicas (F6–F8) no correspondiera sistemáticamente a temperaturas más altas que el conjunto de entrenamiento, dado que una corrida con calentamiento monótono introduciría un sesgo estructural entre segmentos temporales de la misma clase. Este chequeo, junto con el análisis de qué tanto del desempeño del modelo depende de la temperatura absoluta frente a la variable diferencial `Temp_Diff_Max`, se documenta como parte del análisis de interpretación del modelo (sección 3.1.10) y se cuantifica en el capítulo de Resultados.
+
+Las métricas de evaluación —macro-F1, *balanced accuracy*, recall y F1 por clase, matriz de confusión normalizada para la tarea multiclase; recall de falla, especificidad, precisión, F1, tasa de falsas alarmas y tasa de fallas no detectadas para la tarea binaria auxiliar— se definieron antes de entrenar ningún modelo y se presentan formalmente en la sección 3.1.9; no se repiten aquí para evitar duplicación. El conjunto de prueba permanece sin observar hasta la evaluación final, que se reporta en el capítulo de Resultados.
+
+---
+
 # Referencias
 
 Las 33 fuentes citadas en el texto ([1]–[33]; en el cuerpo del documento aparecen como comandos `\cite{clave}`) están en `manuscript/referencias.bib`, lista para Overleaf. Para compilar, en el preámbulo o al final del documento principal:

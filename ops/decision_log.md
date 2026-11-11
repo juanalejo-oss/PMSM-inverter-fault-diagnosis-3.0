@@ -1125,3 +1125,17 @@ Se reescriben los párrafos 3 y 4: se retiran las cifras de macro-F1 y la enumer
 
 Consistente con D-F7-007, la Justificación conserva el mismo tono motivacional/prospectivo que la pregunta de investigación y los objetivos (sección 2.3), por lo que esta corrección es además coherente con esa decisión previa.
 **Autorizado por:** Autor (confirmó el enfoque vía pregunta de aclaración); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-018 — Nueva sección "6. Metodología" (etapa 2 del cronograma, por observación del director)
+
+**Fecha:** 2026-11-10
+**Decisión:** El autor comparte la observación de su director en reunión del 2026-11-10: la siguiente parte del documento ("desarrollo"/metodología) debe dejar claro la configuración de experimentos y los datos utilizados, en el orden: análisis de datos → preprocesamiento → selección de modelos → modelos utilizados → validación; los resultados se redactan después, por separado. Se agrega `# 6. Metodología` a `manuscript/documento_tesis.md` (entre Objetivos y Referencias) con subsecciones 6.1–6.6 en ese orden exacto.
+
+El contenido se redacta exclusivamente como descripción de diseño/procedimiento, trazable a `Plan_Maestro_Ejecutar.md` §13–15 y a `ops/decision_log.md` (D-F5-001 a D-F5-004, D-F4-001 a D-F4-007), **sin incluir ninguna cifra de desempeño de los modelos** (macro-F1, recall, FAR, etc. de los modelos ya entrenados): esas cifras se reportan en el capítulo de Resultados, que corresponde a la etapa 3 del cronograma del autor, aún no abordada. Se verificó por `grep` que no quedó ninguna cifra de desempeño filtrada en el capítulo.
+
+Contenido cubierto: 6.1 enfoque general (diseño por etapas con gate); 6.2 análisis del conjunto de datos (fuente, tabla de procedencia archivo→clase→falla, diccionario de variables con rangos ADC, auditoría de calidad, diagnóstico de confound térmico como hallazgo de auditoría, no de modelo); 6.3 preprocesamiento (construcción del dataset canónico, niveles de representación, variables excluidas por fuga, regla de recálculo de variables de ventana dentro de cada partición, ajuste de transformaciones solo con train); 6.4 selección de modelos (niveles A/B/C, modelos descartados y por qué, regla de decisión de 4 criterios fijada antes de ver resultados, rama complementaria no supervisada); 6.5 modelos utilizados (tabla de hiperparámetros fijos de Regresión Logística, Random Forest e HistGradientBoosting, semilla 42); 6.6 protocolo de validación (partición temporal bloqueada, tabla de tamaños train/val/test por clase, validación interna temporal intra-corrida, verificación de sensibilidad al punto de corte y de sesgo térmico en el split, mencionadas como chequeos de diseño cuyos resultados numéricos se reportan después).
+
+Ningún otro archivo se modifica. Las tablas de tamaños de split y de procedencia de datos (que incluyen conteos de muestras) se consideran descripción del dataset/diseño experimental, no resultados de desempeño de modelos, consistente con el criterio de separación ya aplicado en D-F7-012/D-F7-017.
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Redactor/auditor final.
