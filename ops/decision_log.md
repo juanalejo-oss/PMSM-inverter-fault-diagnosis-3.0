@@ -1139,3 +1139,17 @@ Contenido cubierto: 6.1 enfoque general (diseño por etapas con gate); 6.2 anál
 
 Ningún otro archivo se modifica. Las tablas de tamaños de split y de procedencia de datos (que incluyen conteos de muestras) se consideran descripción del dataset/diseño experimental, no resultados de desempeño de modelos, consistente con el criterio de separación ya aplicado en D-F7-012/D-F7-017.
 **Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-019 — Traslapar "6. Metodología" con la estructura aprobada en el anteproyecto
+
+**Fecha:** 2026-11-10
+**Decisión:** El autor pide traslapar (superponer) el capítulo de Metodología recién escrito (D-F7-018, subsecciones propias 6.1–6.6) con la metodología ya aprobada en `Propuesta/Anteproyecto_Juan_Alejo_variadores_Maestria.md` (sección 6: Etapa 1/A1.1–A1.4, Etapa 2/A2.1–A2.4, Etapa 3/A3.1–A3.4). Se reescribe el capítulo bajo esa estructura original exacta, reorganizando el contenido ya redactado en D-F7-018 (sin perder ninguno) dentro de los encabezados A1.1–A2.4.
+
+Se declaran explícitamente dos diferencias entre lo propuesto y lo ejecutado, en vez de ocultarlas bajo los encabezados originales:
+1. **A2.1:** la propuesta consideraba Random Forest, XGBoost y SVM; la ejecución reemplazó XGBoost por HistGradientBoosting (nativo de scikit-learn, sin dependencia externa) y descartó SVM (sin contraste adicional relevante para datos tabulares de este tamaño) — documentado en D-F5-002.
+2. **A2.4 ("Ajuste y optimización de desempeño"):** la propuesta planteaba optimizar hiperparámetros; la ejecución NO realizó búsqueda de hiperparámetros (grid/random search), usando configuraciones fijas — limitación L10 ya declarada en F7.
+
+Etapa 3 (A3.1–A3.4) se deja con A3.1 resuelto por referencia a la sección 3.1.9 (ya redactada) y A3.2–A3.4 marcados explícitamente como "pendiente, capítulo de Resultados", consistente con la instrucción del director de escribir primero la metodología y después los resultados (D-F7-018). Verificado que ninguna cifra de desempeño de los modelos quedó filtrada en el capítulo tras la reorganización.
+**Autorizado por:** Autor (solicitud explícita); ejecutado por Redactor/auditor final.
