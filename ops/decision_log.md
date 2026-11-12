@@ -1163,3 +1163,18 @@ Etapa 3 (A3.1–A3.4) se deja con A3.1 resuelto por referencia a la sección 3.1
 
 El capítulo solo reporta resultados ya producidos y aprobados en fases anteriores (F5/F6, Gate G3/criterios de G4); no se ejecutó ni reentrenó nada nuevo para esta redacción. Se referencian las figuras ya existentes (`confusion_matrix.png`, `f1_per_class.png`, `robustness.png`) sin regenerarlas.
 **Autorizado por:** Autor (solicitud explícita de continuar con "los resultados"); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-021 — Resumen/Abstract, Conclusiones, Trabajo futuro y Anexos (etapa 4 del cronograma)
+
+**Fecha:** 2026-11-11
+**Decisión:** Se completa la etapa 4 del cronograma del autor (acordado con el director): se agregan `# Resumen` y `# Abstract` (insertados antes de la Introducción, tras la Ficha resumen), `# 8. Conclusiones`, `# 9. Trabajo futuro` y `# 10. Anexos` a `manuscript/documento_tesis.md`, inmediatamente después de `# 7. Resultados` y antes de `# Referencias`.
+
+- **Resumen/Abstract:** síntesis de objetivo, método, resultado cuantitativo principal (macro-F1 0,984 validación / 0,902 prueba) y limitaciones clave, en español e inglés, sin exceder los claims permitidos de `AGENTS.md`.
+- **Conclusiones:** retoma explícitamente la nota metodológica de la sección 2.3 (la pregunta de investigación original pide "mejora de confiabilidad operativa", no medida en este trabajo) y cierra distinguiendo qué se demuestra (clasificación bajo validación interna temporal) de qué no (generalización, confiabilidad de planta, mantenimiento predictivo industrial, detección temprana), resumiendo las 10 limitaciones de `outputs/tables/f7_limitations.csv` sin inventar ninguna nueva.
+- **Trabajo futuro:** 8 líneas de continuación, cada una derivada directamente de una limitación ya documentada (activar VEX, más corridas, tercer sensor de corriente, desacoplar confound térmico, calibración de termistores, robustez a ruido, búsqueda de hiperparámetros, datos de transición normal→falla). Ninguna idea nueva sin anclaje en el repositorio.
+- **Anexos:** enlace al repositorio de GitHub (`https://github.com/juanalejo-oss/PMSM-inverter-fault-diagnosis-3.0`, verificado contra `git remote -v`), referencia a las tablas extra en `outputs/tables/` y a los informes internos de fase (`manuscript/informe_F1.md`, `informe_F3_F4_F5.md`, `informe_F6_F7.md`).
+
+Con esto quedan cubiertas las cuatro etapas del cronograma compartido por el autor (Introducción/Planteamiento/Objetivos/Justificación/Marco teórico — Metodología — Resultados — Conclusiones/trabajo futuro/resumen/anexos). Pendiente: revisión de formato y corrección final que el propio cronograma reserva para el cierre de la etapa 4.
+**Autorizado por:** Autor (continuación acordada del cronograma); ejecutado por Redactor/auditor final.
