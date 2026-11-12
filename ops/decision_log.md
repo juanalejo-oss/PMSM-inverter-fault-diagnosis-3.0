@@ -1153,3 +1153,13 @@ Se declaran explícitamente dos diferencias entre lo propuesto y lo ejecutado, e
 
 Etapa 3 (A3.1–A3.4) se deja con A3.1 resuelto por referencia a la sección 3.1.9 (ya redactada) y A3.2–A3.4 marcados explícitamente como "pendiente, capítulo de Resultados", consistente con la instrucción del director de escribir primero la metodología y después los resultados (D-F7-018). Verificado que ninguna cifra de desempeño de los modelos quedó filtrada en el capítulo tras la reorganización.
 **Autorizado por:** Autor (solicitud explícita); ejecutado por Redactor/auditor final.
+
+---
+
+### D-F7-020 — Nueva sección "7. Resultados" (etapa 3 del cronograma)
+
+**Fecha:** 2026-11-11
+**Decisión:** Se redacta `# 7. Resultados` en `manuscript/documento_tesis.md`, desarrollando A3.2–A3.4 (dejadas pendientes en D-F7-019), con las cifras reales de F5/F6 ya aprobadas en `Plan_Maestro_Ejecutar.md` §15–16 y `outputs/tables/` (sin recalcular nada): comparación de los 4 modelos en validación y selección del candidato (7.1.1); rama no supervisada (7.1.2); métricas finales de test frente a validación y por clase, con N efectivo bajo de F4 señalado (7.1.3–7.1.4); ablación térmica cuantificando el confound F6–F8 (7.2.1); robustez a ruido (7.2.2); confusiones principales con explicación física (7.2.3); sensibilidad al punto de corte temporal (7.2.4); y cierre frente a los tres objetivos específicos (OE1–OE3) respetando los claims permitidos de `AGENTS.md` (7.3).
+
+El capítulo solo reporta resultados ya producidos y aprobados en fases anteriores (F5/F6, Gate G3/criterios de G4); no se ejecutó ni reentrenó nada nuevo para esta redacción. Se referencian las figuras ya existentes (`confusion_matrix.png`, `f1_per_class.png`, `robustness.png`) sin regenerarlas.
+**Autorizado por:** Autor (solicitud explícita de continuar con "los resultados"); ejecutado por Redactor/auditor final.

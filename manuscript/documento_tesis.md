@@ -406,11 +406,136 @@ Esta etapa corresponde al capítulo de Resultados, que se redacta por separado u
 
 Las métricas con las que se evaluará el desempeño ya quedaron fijadas en A1.4 y formalizadas en la sección 3.1.9; no se redefinen aquí.
 
-### A3.2. Ejecución de pruebas y obtención de resultados — *pendiente, capítulo de Resultados*
+### A3.2. Ejecución de pruebas y obtención de resultados
 
-### A3.3. Análisis comparativo y validación del algoritmo — *pendiente, capítulo de Resultados*
+Desarrollada en la sección 7.1.
 
-### A3.4. Documentación técnica y conclusiones del modelo desarrollado — *pendiente, capítulo de Resultados / Conclusiones*
+### A3.3. Análisis comparativo y validación del algoritmo
+
+Desarrollada en la sección 7.2.
+
+### A3.4. Documentación técnica y conclusiones del modelo desarrollado
+
+Desarrollada en la sección 7.3.
+
+---
+
+# 7. Resultados
+
+Este capítulo desarrolla la Etapa 3 de la Metodología (sección 6): ejecución de pruebas y obtención de resultados (A3.2), análisis comparativo y validación del algoritmo (A3.3), y documentación técnica y conclusiones del modelo desarrollado (A3.4). El conjunto de prueba, cerrado durante toda la fase de diseño y entrenamiento, se abrió **exactamente una vez** para producir los resultados de la sección 7.1; ningún resultado de prueba se usó para modificar el modelo, sus hiperparámetros o las variables seleccionadas.
+
+## 7.1. Ejecución de pruebas y obtención de resultados (A3.2)
+
+### 7.1.1. Comparación de modelos en validación y selección del candidato
+
+Antes de abrir el conjunto de prueba, los cuatro clasificadores definidos en la Metodología (sección 6, A2.1) se compararon exclusivamente sobre el conjunto de validación:
+
+| Modelo | Tipo | Macro-F1 | *Balanced accuracy* | Recall de falla | Tasa de falsas alarmas |
+|---|---|---:|---:|---:|---:|
+| Baseline físico | Nivel A | 0,2223 | 0,3098 | 0,9992 | 0,1727 |
+| Regresión Logística | Nivel B | 0,8990 | 0,9397 | 0,9970 | 0,2019 |
+| Random Forest | Nivel C | 0,9803 | 0,9843 | 0,9977 | 0,0222 |
+| **HistGradientBoosting** | Nivel C | **0,9842** | 0,9854 | 0,9977 | **0,0175** |
+
+El baseline físico alcanza un recall de falla muy alto (0,9992) pero una resolución multiclase pobre (macro-F1 = 0,2223) y una tasa de falsas alarmas considerable (17,3 %): distingue razonablemente bien "falla" de "normal", pero no discrimina entre los ocho modos de falla. Los tres modelos supervisados mejoran sustancialmente la resolución multiclase, y entre ellos HistGradientBoosting superó a Random Forest en macro-F1 y en tasa de falsas alarmas, con recall de falla idéntico. Siguiendo la regla de decisión fijada antes de observar estos resultados (sección 6, A2.1: macro-F1 → recall de falla → tasa de falsas alarmas → complejidad computacional), **HistGradientBoosting fue seleccionado y congelado como modelo candidato**, sin haber observado en ningún momento el conjunto de prueba.
+
+### 7.1.2. Rama complementaria: detección sin supervisión
+
+Los tres detectores de anomalías descritos en la Metodología (A2.1), ajustados únicamente con la porción normal del conjunto de entrenamiento y sin usar ninguna etiqueta de falla, se evaluaron también sobre validación en la tarea binaria (normal frente a falla):
+
+| Modelo | Recall de falla | Especificidad | F1 | FAR | ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| Isolation Forest | 0,9855 | 0,8051 | 0,9329 | 0,1949 | 0,9693 |
+| *One-Class* SVM | 0,9931 | 0,9312 | 0,9746 | 0,0688 | 0,9871 |
+| PCA de monitoreo | 0,9901 | 0,7981 | 0,9332 | 0,2019 | 0,9672 |
+
+El mejor detector de esta rama (*One-Class* SVM, F1 = 0,9746) queda por debajo del clasificador supervisado HistGradientBoosting en la misma tarea binaria (F1 = 0,9932 en validación), lo cual es esperable: ningún detector de esta rama usó etiquetas de falla durante el ajuste. El resultado es, sin embargo, evidencia adicional de que las variables disponibles contienen información discriminante entre condición normal y condición de falla incluso sin supervisión — un hallazgo complementario a la selección de modelo candidato, no una alternativa a ella.
+
+### 7.1.3. Resultado del examen final (test, abierto una única vez)
+
+| Métrica | Validación | **Prueba (test)** |
+|---|---:|---:|
+| Macro-F1 | 0,9842 | **0,9020** |
+| *Balanced accuracy* | 0,9854 | **0,9292** |
+| Recall de falla | 0,9977 | **0,9985** |
+| Tasa de falsas alarmas | 0,0175 | **0,1548** |
+
+El desempeño multiclase cae de 0,9842 (validación) a 0,9020 (prueba), y la tasa de falsas alarmas sube de 1,75 % a 15,48 %. Esta caída es consistente con el diseño de validación temporal intra-corrida (sección 6, A2.3): el segmento de prueba es el tramo final de cada corrida, el más alejado en el tiempo del segmento de entrenamiento, por lo que una caída de desempeño frente a validación es el resultado esperado de ese diseño, no una anomalía. El recall de falla se mantiene alto (0,9985): de cada 1 000 observaciones de falla real en el conjunto de prueba, aproximadamente 998,5 se detectan correctamente como falla (aunque no necesariamente se clasifican en el modo de falla específico correcto).
+
+### 7.1.4. Desempeño por clase (test)
+
+| Clase | N test | Precisión | Recall | F1 |
+|---|---:|---:|---:|---:|
+| F0 (normal) | 859 | 0,997 | 0,845 | 0,915 |
+| F1 (OC) | 139 | 0,695 | 0,885 | 0,779 |
+| F2 (OC) | 225 | 0,713 | 0,991 | 0,829 |
+| F3 (SC) | 82 | 0,932 | 0,671 | 0,780 |
+| F4 (SC) | 68 | 0,717 | 0,971 | 0,825 |
+| F5 (SC) | 82 | 1,000 | 1,000 | 1,000 |
+| F6 (térmica) | 172 | 1,000 | 1,000 | 1,000 |
+| F7 (térmica) | 348 | 1,000 | 1,000 | 1,000 |
+| F8 (térmica) | 208 | 0,981 | 1,000 | 0,991 |
+
+Las tres clases térmicas (F6–F8) y F5 alcanzan F1 perfecto o casi perfecto; las clases de circuito abierto (F1, F2) y cortocircuito (F3, F4) muestran el desempeño más bajo del conjunto, con F1 y F3 particularmente afectadas en precisión y recall respectivamente. La clase F4 tiene un tamaño de prueba de solo 68 observaciones (por debajo del umbral de 80 fijado en la Metodología, sección 6, A1.3): sus métricas se interpretan con mayor cautela, mediante intervalo de confianza, y ninguna conclusión de este trabajo depende exclusivamente de su desempeño individual. La matriz de confusión completa se presenta en la Figura 7.1 (`outputs/figures/confusion_matrix.png`) y el F1 por clase en la Figura 7.2 (`outputs/figures/f1_per_class.png`).
+
+## 7.2. Análisis comparativo y validación del algoritmo (A3.3)
+
+### 7.2.1. Confound térmico: ablación de temperatura absoluta
+
+Para cuantificar cuánto del desempeño en las clases térmicas (F6–F8) depende de la temperatura absoluta frente a la variable diferencial `Temp_Diff_Max` (sección 3.1.10), se reentrenó el modelo bajo tres configuraciones de variables, evaluando el mismo conjunto de prueba:
+
+| Configuración | N variables | Macro-F1 | Recall F6 | Recall F7 | Recall F8 |
+|---|---:|---:|---:|---:|---:|
+| Completa (todas las variables) | 9 | 0,9020 | 1,000 | 1,000 | 1,000 |
+| Solo temperaturas absolutas | 4 | 0,8217 | 1,000 | 1,000 | 1,000 |
+| Sin temperaturas absolutas | 5 | 0,4621 | 0,198 | 0,276 | 0,231 |
+
+El resultado es contundente: al remover las tres temperaturas absolutas, el recall sobre F6, F7 y F8 colapsa de 1,000 a 0,198–0,276, mientras que con solo las temperaturas absolutas (sin ninguna otra variable eléctrica) el modelo mantiene recall perfecto en esas tres clases. Esto confirma cuantitativamente, y no solo por importancia de variables en validación (sección 3.1.10), que el modelo clasifica F6–F8 por el **nivel térmico absoluto alcanzado en régimen permanente**, no por una firma dinámica diferencial de la falla térmica — la reformulación de claim ya anticipada en el marco teórico queda así verificada sobre el conjunto de prueba.
+
+### 7.2.2. Robustez ante ruido de medición
+
+Sin reentrenar el modelo congelado, se evaluó su degradación de desempeño al introducir ruido gaussiano simulado sobre las variables de entrada, en una única pasada por nivel de ruido:
+
+| Ruido añadido | Macro-F1 | Recall de falla | Tasa de falsas alarmas |
+|---:|---:|---:|---:|
+| 0 % | 0,902 | 0,999 | 0,155 |
+| 1 % | 0,854 | 0,993 | 0,284 |
+| 5 % | 0,646 | 0,870 | 0,368 |
+| 10 % | 0,512 | 0,842 | 0,463 |
+
+El macro-F1 cae de forma gradual pero sustancial, de 0,902 sin ruido adicional a 0,512 con un 10 % de ruido, mientras que la tasa de falsas alarmas casi se triplica (15,5 % → 46,3 %). El modelo congelado, tal como fue entrenado, **no es robusto sin reentrenamiento** a sensores significativamente ruidosos o mal calibrados — información que debe acompañar cualquier lectura del desempeño nominal reportado en 7.1.3, y que se declara explícitamente como limitación (Figura 7.3, `outputs/figures/robustness.png`).
+
+### 7.2.3. Pares de clases más confundidos
+
+| Confusión (real → predicha) | Casos | % de la clase real | Explicación física |
+|---|---:|---:|---|
+| F0 → F2 | 75 | 8,7 % | F2 es circuito abierto en una fase no medida directamente; la firma se infiere vía balance de corrientes (KCL) y es más sutil hacia el final de la corrida normal |
+| F0 → F1 | 53 | 6,2 % | F1 es circuito abierto de una fase cuya firma en `Ia`–`Ib` es más estrecha que la de otras fallas |
+| F3 → F4 | 26 | 31,7 % | Ambas son cortocircuitos en ramas distintas del inversor; con solo dos sensores de corriente, la firma eléctrica no permite resolver con certeza la rama exacta |
+
+La confusión F3→F4 es, en proporción, la más severa (casi un tercio de las observaciones reales de F3 se clasifican como F4), y se explica por una limitación de instrumentación —dos sensores de corriente no bastan para distinguir entre cortocircuitos en ramas distintas— más que por una deficiencia corregible del algoritmo.
+
+### 7.2.4. Sensibilidad del protocolo al punto de corte temporal
+
+Como verificación de que las conclusiones no dependen críticamente de haber elegido una partición 60/20/20 en vez de otra razonable, se reentrenó el mismo tipo de modelo bajo dos cortes alternativos, sin reabrir el conjunto de prueba original en ningún caso:
+
+| Partición (train/val/test) | Macro-F1 (validación) |
+|---|---:|
+| 50/25/25 | 0,961 |
+| **60/20/20 (elegida)** | **0,984** |
+| 70/15/15 | 0,988 |
+
+El rango de variación (0,027) es pequeño frente a la caída observada entre validación y prueba (sección 7.1.3), lo que indica que la conclusión principal —ML supera ampliamente al baseline físico— es estable ante el punto de corte, y no un artefacto de haber elegido 60/20/20 específicamente.
+
+## 7.3. Documentación técnica y conclusiones del modelo desarrollado (A3.4)
+
+Frente a los tres objetivos específicos del trabajo (sección 5):
+
+- **OE1** (especificar variables, condiciones y criterios): el dataset canónico de 10 875 filas, la taxonomía F0–F8 trazable a interruptor y tipo de falla, y el diagnóstico temprano del confound térmico (sección 6, A1.3) quedan verificados y, en el caso del confound, confirmados cuantitativamente en 7.2.1.
+- **OE2** (implementar un algoritmo de aprendizaje automático): HistGradientBoosting fue seleccionado y congelado sin haber observado el conjunto de prueba (7.1.1), y mejora sustancialmente sobre el baseline físico tanto en validación (0,222 → 0,984) como en prueba, donde el baseline físico no se reevalúa por no ser necesario para sostener esta conclusión.
+- **OE3** (evaluar el desempeño binario y multiclase): queda cuantificado en 7.1.3–7.1.4, con limitaciones explícitas en 7.2 (confound térmico reformulado, fragilidad ante ruido sin reentrenamiento, confusión F3↔F4 por instrumentación, N de prueba bajo en F4) y con la jerarquía de claims permitidos (sección 2.3 y `AGENTS.md`) respetada en toda esta redacción: no se afirma generalización a corridas nuevas, mantenimiento predictivo industrial validado ni detección temprana de fallas.
+
+En conjunto, el modelo desarrollado demuestra que, bajo un protocolo explícito contra fuga de información, las variables eléctricas y térmicas ya disponibles en un accionamiento convencional permiten distinguir las nueve condiciones del dataset con un desempeño sustancialmente superior al de una regla física simple, y la evidencia reunida en este capítulo documenta, con el mismo nivel de rigor que ese desempeño cuantitativo, las condiciones bajo las cuales es válido y aquellas bajo las cuales no debe extrapolarse.
 
 ---
 
