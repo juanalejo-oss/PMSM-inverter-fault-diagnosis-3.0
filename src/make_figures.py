@@ -107,12 +107,15 @@ def make_thermal_ablation_figure():
 
 
 def make_robustness_figure():
+    # D-REVGM-005b: la columna de nivel de ruido cambio de "% del rango de
+    # test" a "nivel x desviacion estandar de TRAIN" (ver evaluate_models.py).
     df = pd.read_csv(os.path.join(OUT_TABLES, "robustness_test.csv"))
+    nivel_col = "nivel_ruido_x_desviacion_train"
     fig, ax = plt.subplots(figsize=(8, 5))
-    ax.plot(df["nivel_ruido_pct_rango"] * 100, df["macro_f1"], marker="o", label="Macro-F1 (multiclase)")
-    ax.plot(df["nivel_ruido_pct_rango"] * 100, df["recall_falla"], marker="s", label="Recall de falla (binaria)")
-    ax.plot(df["nivel_ruido_pct_rango"] * 100, df["false_alarm_rate"], marker="^", label="Tasa de falsas alarmas")
-    ax.set_xlabel("Ruido gaussiano anadido (% del rango de cada variable)")
+    ax.plot(df[nivel_col], df["macro_f1"], marker="o", label="Macro-F1 (multiclase)")
+    ax.plot(df[nivel_col], df["recall_falla"], marker="s", label="Recall de falla (binaria)")
+    ax.plot(df[nivel_col], df["false_alarm_rate"], marker="^", label="Tasa de falsas alarmas")
+    ax.set_xlabel("Nivel de ruido gaussiano (x desviacion estandar de cada variable en train)")
     ax.set_ylabel("Metrica")
     ax.set_ylim(0, 1.05)
     ax.set_title("Sensibilidad del modelo congelado a ruido de medicion (test, sin reentrenar)", fontsize=11)
