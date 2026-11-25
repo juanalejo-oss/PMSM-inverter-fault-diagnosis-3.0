@@ -322,6 +322,25 @@ def get_candidate_models():
     }
 
 
+def predict_with_threshold(pipe, X, threshold):
+    """D-REVGM-004: decision binaria 'falla' si 1-P(F0) > threshold (elegido
+    SOLO en validation, ver select_threshold_far_target); si es falla, la
+    clase predicha es la de mayor probabilidad entre F1-F8; si no, F0."""
+    proba = pipe.predict_proba(X)
+    classes = np.array(pipe.named_steps["clf"].classes_)
+    f0_idx = int(np.where(classes == "F0")[0][0])
+    fault_col_idx = np.where(classes != "F0")[0]
+    fault_classes = classes[fault_col_idx]
+    score_fault = 1 - proba[:, f0_idx]
+    is_fault = score_fault > threshold
+    pred = np.full(len(score_fault), "F0", dtype=object)
+    if is_fault.any():
+        rows = np.where(is_fault)[0]
+        best = np.argmax(proba[np.ix_(rows, fault_col_idx)], axis=1)
+        pred[rows] = fault_classes[best]
+    return pred
+
+
 def fit_and_evaluate(name, estimator, X_train, y_train, sample_weight, X_val, y_val):
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
@@ -341,7 +360,17 @@ def fit_and_evaluate(name, estimator, X_train, y_train, sample_weight, X_val, y_
     f0_idx = list(pipe.named_steps["clf"].classes_).index("F0")
     score_fault = 1 - proba[:, f0_idx]
     sm = score_metrics(y_val_bin.to_numpy(), score_fault)
-    return pipe, mc, bm, fit_time, sm
+
+    # D-REVGM-004: umbral de decision ajustado — menor t con FAR en
+    # validation <= 5%, elegido SOLO con las muestras F0 de validation
+    # (mismo criterio que D-REVGM-002 para los detectores one-class).
+    threshold_t = select_threshold_far_target(score_fault[y_val_bin.to_numpy() == 0])
+    y_pred_adj = predict_with_threshold(pipe, X_val, threshold_t)
+    mc_adj = multiclass_metrics(y_val, y_pred_adj)
+    y_pred_adj_bin = (pd.Series(y_pred_adj, index=y_val.index) != "F0").astype(int)
+    bm_adj = binary_metrics(y_val_bin.to_numpy(), y_pred_adj_bin.to_numpy())
+
+    return pipe, mc, bm, fit_time, sm, threshold_t, mc_adj, bm_adj
 
 
 def select_candidate(results, margin=MACRO_F1_TIE_MARGIN):
@@ -827,9 +856,11 @@ def main():
     # -- Nivel B y C: modelos supervisados (D-F5-002/003) ------------------
     results = []
     fitted_pipes = {}
+    threshold_rows = []  # D-REVGM-004: comparacion umbral por defecto vs ajustado
+    decision_thresholds = {}  # D-REVGM-004: t por modelo, a guardar junto al modelo congelado
     for name, estimator in get_candidate_models().items():
         print(f"Entrenando {name}...")
-        pipe, mc, bm, fit_time, sm = fit_and_evaluate(
+        pipe, mc, bm, fit_time, sm, threshold_t, mc_adj, bm_adj = fit_and_evaluate(
             name, estimator, X_train, y_train, sample_weight_train, X_val, y_val
         )
         fitted_pipes[name] = pipe
@@ -842,8 +873,29 @@ def main():
             "false_alarm_rate": bm["false_alarm_rate"], "fit_time_s": round(fit_time, 3),
             "roc_auc": sm["roc_auc"], "pr_auc": sm["pr_auc"],
         })
+        decision_thresholds[name] = threshold_t
+        for etiqueta, mc_x, bm_x in [("por_defecto (argmax)", mc, bm),
+                                      ("ajustado (FAR<=5% en validation, D-REVGM-004)", mc_adj, bm_adj)]:
+            threshold_rows.append({
+                "modelo": name, "umbral_t": round(threshold_t, 4) if etiqueta.startswith("ajustado") else np.nan,
+                "criterio": etiqueta, "macro_f1": mc_x["macro_f1"],
+                "balanced_accuracy": mc_x["balanced_accuracy"], "recall_falla": bm_x["recall_falla"],
+                "specificity": bm_x["specificity"], "false_alarm_rate": bm_x["false_alarm_rate"],
+                "f1_binario": bm_x["f1"],
+            })
         import joblib
         joblib.dump(pipe, os.path.join(OUT_MODELS, f"{name}.joblib"))
+        with open(os.path.join(OUT_MODELS, f"{name}_decision_config.json"), "w") as f:
+            json.dump({
+                "umbral_t": threshold_t, "far_objetivo": 1 - (FAR_TARGET_PERCENTILE / 100),
+                "regla": "falla si 1-P(F0) > umbral_t; clase = argmax P(F1..F8) si falla, sino F0",
+                "elegido_con": "percentil 95 del score 1-P(F0) SOLO sobre muestras F0 de validation (D-REVGM-004)",
+            }, f, indent=2)
+
+    threshold_comparison_df = pd.DataFrame(threshold_rows)
+    threshold_comparison_df.to_csv(os.path.join(OUT_TABLES, "f5_threshold_adjusted_comparison.csv"), index=False)
+    print("  Tabla guardada: f5_threshold_adjusted_comparison.csv")
+    print(threshold_comparison_df.to_string(index=False))
 
     comparison_rows = [
         {"modelo": "baseline_fisico", "tipo": "baseline_fisico",

@@ -1250,3 +1250,23 @@ Se reescribe la función: el corte alternativo se aplica **únicamente dentro de
 **Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para continuar con CAMBIO 4.
 
 ---
+
+### D-REVGM-004 — CAMBIO 4: umbral de decisión fijado en validation (FAR≤5%)
+
+**Fecha:** 2026-11-25
+**Decisión:** Para cada modelo supervisado (baseline_LR, RandomForest, HistGradientBoosting) se agrega una regla de decisión binaria alternativa a la de `argmax` por defecto: "falla" si `1 − P(F0) > t`; si es falla, la clase predicha es la de mayor probabilidad entre F1–F8, si no, F0. `t` se elige **solo con validation**, como el menor valor cuya tasa de falsas alarmas en validation sea ≤5% — equivalente al percentil 95 del score `1-P(F0)` sobre las muestras **F0 de validation** (mismo criterio que D-REVGM-002, implementado reutilizando `select_threshold_far_target()`).
+
+Se agrega `predict_with_threshold()` en `src/train_models.py` y se extiende `fit_and_evaluate()` para calcular, además de las métricas con el umbral por defecto, las métricas con `t` ajustado. `t` se guarda junto al modelo congelado en `outputs/models/{modelo}_decision_config.json` (umbral, FAR objetivo, regla, criterio de elección). Nueva tabla `outputs/tables/f5_threshold_adjusted_comparison.csv` compara ambos criterios para los 3 modelos. **La regla de selección del candidato (D-F5-004) sigue usando las métricas por defecto (argmax), sin cambios**; este cambio solo agrega una forma adicional de reportar desempeño, no reabre la selección.
+
+**Resultado (validation):**
+
+| Modelo | t | FAR por defecto → ajustado | macro-F1 por defecto → ajustado |
+|---|---:|---|---|
+| baseline_LR | 0,8364 | 23,06% → **5,02%** | 0,8708 → **0,9158** (mejora clara) |
+| RandomForest (candidato actual) | 0,2687 | 2,39% → 5,02% (sube) | 0,9762 → 0,9680 (baja ligeramente) |
+| HistGradientBoosting | 0,0009 | 2,03% → 5,02% (sube) | 0,9581 → 0,9486 (baja ligeramente) |
+
+Para baseline_LR (cuyo FAR por defecto ya excedía el 5%), el ajuste es una mejora clara. Para RandomForest y HistGradientBoosting, cuyo FAR por defecto ya estaba por debajo del objetivo, forzar el umbral a dar exactamente ~5% de FAR empeora levemente el macro-F1 (aunque en RandomForest el recall de falla sube a 1,0): el umbral ajustado es un techo de FAR, no una mejora garantizada cuando el modelo ya cumplía el objetivo por defecto. Esto se reporta tal cual, sin elegir a mano el resultado que "se ve mejor".
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para continuar con CAMBIO 5.
+
+---
