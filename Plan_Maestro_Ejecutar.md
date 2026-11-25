@@ -1023,3 +1023,42 @@ python src/close_f7.py
 **F1–F7 quedan formalmente cerradas. Gates G1–G4 aprobados. Módulo G5-VEX permanece opcional y no activado.**
 
 El capítulo de resultados en inglés (estilo IEEE/Elsevier) para la tesis/artículo queda como tarea posterior; no condiciona la aprobación de G4 (D-F7-006).
+
+---
+
+# 18. Resultados de REV-GM — Revisión del director (2026-11)
+
+*(Sección poblada 2026-11-25, rama `correcciones-gabriel`. No reabre los Gates G1–G4 aprobados en la sección 17.5: corrige el protocolo bajo el cual ya fueron aprobados, por 5 observaciones metodológicas del director. Detalle decisión por decisión: `ops/decision_log.md` sección "REV-GM"; resumen antes/después: `outputs/RESUMEN_CAMBIOS_GM.md`; resultados previos íntegros: `outputs/legacy_v1/`.)*
+
+## 18.1 Qué se corrigió
+
+1. **GAP=50 antifuga entre particiones** (D-REVGM-001): `temporal_split()` descarta 50 muestras por clase entre train-validation y entre validation-test (autocorrelación lag-1 >0,92 en clases de falla, sección 14.7).
+2. **Umbrales one-class sin etiquetas de falla** (D-REVGM-002): Isolation Forest/One-Class SVM calibran su umbral con el percentil 95 de F0-validation (FAR objetivo 5%); PCA con percentil 95 de F0-train; `nu` de OC-SVM fijo = 0,05. Ninguno usa ya F1–F8 para fijar hiperparámetros.
+3. **Sensibilidad al corte sin tocar el test** (D-REVGM-003): el corte alternativo (50/50, 70/30, 80/20) se mueve solo dentro del bloque train+validation oficial.
+4. **Umbral de decisión explícito** (D-REVGM-004): para cada supervisado, `t` = menor umbral con FAR≤5% en validation; guardado en `outputs/models/{modelo}_decision_config.json`.
+5. **Evaluación completa en test y robustez corregida** (D-REVGM-005): los 7 modelos se evalúan en una sola tabla (`final_test_comparison.csv`); el ruido de la prueba de robustez usa la desviación de train (no del propio test) y recalcula `Temp_Diff_Max`; se retiran los intervalos de Wilson (asumían independencia que no existe) y se agrega N efectivo de train; la ablación térmica incluye recall de F1–F5.
+
+## 18.2 Consecuencia sobre el modelo congelado
+
+**El candidato cambia de HistGradientBoosting a RandomForest**, por la MISMA regla de selección de D-F5-004 (macro-F1 → recall de falla → FAR → tiempo de ajuste), aplicada al split corregido — no por preferencia manual. Persistido en `outputs/models/champion.json`.
+
+## 18.3 Resultado final (test) — antes vs. después
+
+| Métrica (test) | Antes (HistGradientBoosting, protocolo original) | Después (RandomForest, protocolo corregido) |
+|---|---:|---:|
+| Macro-F1 | 0,9020 | **0,9319** |
+| Balanced accuracy | 0,9292 | 0,9437 |
+| Recall de falla | 0,9985 | 0,9983 |
+| Tasa de falsas alarmas | 0,1548 | **0,0965** |
+
+El resultado final de test **mejora** (mayor macro-F1, menor FAR); el número que baja es validation (0,9842→0,9762), porque ya no se beneficia de la fuga de muestras casi idénticas entre particiones que motivó el CAMBIO 1.
+
+**Hallazgo adicional declarado como limitación:** el umbral ajustado de D-REVGM-004 (FAR≤5% en validation) no generaliza a test para RandomForest/HistGradientBoosting (FAR sube a ~46–47% en test, peor que el umbral por defecto); sí funciona para baseline_LR en ambas particiones. Ver `outputs/tables/final_test_comparison.csv`.
+
+## 18.4 Estado de gates y claims
+
+Gates G1–G4 **no se reabren**; siguen aprobados (sección 17.5), bajo el protocolo ya corregido. Los claims de la sección 1.2/AGENTS.md permanecen dentro de alcance: la mejora de test y el cambio de candidato no alteran ninguna de las limitaciones estructurales ya declaradas (unidad experimental única, confound térmico F6–F8, N bajo en F3/F4/F5 — ahora tres clases en vez de una, ver `outputs/tables/split_sizes.csv`). Detalle de pruebas: `ops/test_results.md`, sección "REV-GM".
+
+## 18.5 Pendiente
+
+Actualizar el capítulo Resultados de `manuscript/documento_tesis.md` con las cifras de §18.3 (hoy todavía refleja el protocolo anterior a esta revisión).

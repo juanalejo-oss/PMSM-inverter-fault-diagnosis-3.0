@@ -19,6 +19,7 @@
 | T6 | Reproducibilidad | PASS (F3–F6 confirmado, dos corridas independientes) | F5–F6 | 2026-09-07 |
 | T7 | Equidad de comparación | PASS (validation, incl. Rama B one-class; test en F6) | F5–F6 | 2026-09-07 |
 | T8 | Coherencia de claims | PASS | F6–F7 | 2026-10-16 |
+| REV-GM | Correcciones del director (GAP, umbrales one-class, split-sensitivity, umbral de decisión, robustez/Wilson CI) | PASS (ver sección REV-GM) | post-G4 | 2026-11-25 |
 
 ---
 
@@ -204,6 +205,38 @@ python src/make_figures.py      # -> confusion_matrix.png, f1_per_class.png, the
 | Detecta fallas incipientes / el inicio de una falla | Ninguna | El dataset captura régimen permanente, no la transición normal→falla (D-F1-007, §1.3 del Plan Maestro) | **UNSUPPORTED** |
 | F6–F8 se clasifican por firma térmica diferencial (dinámica de falla) | Ablación térmica (D-F6-004): "Solo_T" preserva recall=1.0, "Sin_T" colapsa a 0.20–0.28 | El modelo depende del **nivel** térmico absoluto, no de una dinámica diferencial (D-F5-005, D-F6-004) | **UNSUPPORTED** (reformulado como "por nivel térmico absoluto": **SUPPORTED**) |
 | Mantenimiento predictivo industrial validado / confiabilidad operacional mejorada | Ninguna | Alcance es clasificación diagnóstica offline con validación interna; no se ha desplegado ni evaluado en planta | **UNSUPPORTED (prohibido)** |
+
+**Estado:** PASS
+
+---
+
+## REV-GM — Verificaciones añadidas por la revisión del director (2026-11-25)
+
+Tras el cierre de G4, el director de tesis pidió 5 correcciones metodológicas (ver `ops/decision_log.md`, sección "REV-GM", D-REVGM-001 a D-REVGM-005, y `outputs/RESUMEN_CAMBIOS_GM.md`). Estas verificaciones no reabren G1–G4; corrigen el protocolo bajo el cual ya fueron aprobados.
+
+### T-GAP — Brecha antifuga entre particiones (D-REVGM-001)
+
+**Criterio de aceptación:** entre train y validation, y entre validation y test, debe haber al menos GAP=50 muestras de separación por clase, para evitar que muestras casi idénticas por autocorrelación queden en particiones distintas.
+
+**Resultado (2026-11-25, `src/train_models.py::main`):** verificación automática (estilo T4) para las 9 clases: **PASS**. `outputs/tables/split_sizes.csv` incluye la columna `n_gap`.
+
+**Estado:** PASS
+
+### T7 (actualización) — Equidad de comparación de la Rama B sin fuga de etiquetas
+
+**Resultado (2026-11-25):** antes de esta revisión, el umbral (y el `nu` de One-Class SVM) de los detectores one-class se elegía maximizando F1 con las etiquetas de falla — una fuga de supervisión que T7 no detectaba porque evaluaba "mismo protocolo para todos", no "protocolo verdaderamente no supervisado para los one-class". Corregido en D-REVGM-002: umbral = percentil 95 sobre F0-validation (IF, OCSVM) o F0-train (PCA); `nu` fijo. Ningún hiperparámetro de la Rama B se elige ya usando F1–F8.
+
+**Estado:** PASS (con la corrección incorporada; el Estado del T7 original no cambia, se fortalece su evidencia)
+
+### T6 (actualización) — Reproducibilidad con campeón dinámico
+
+**Resultado (2026-11-25):** `src/evaluate_models.py` ya no asume `CHAMPION_NAME` fijo; lee `outputs/models/champion.json` (escrito por `train_models.py` tras D-F5-004). Se ejecutó el flujo completo desde cero (`build_dataset.py` → `analyze_data.py` → `train_models.py` → `evaluate_models.py` → `make_figures.py`) sin errores; el único cambio frente al estado ya comprometido en `outputs/` fueron las figuras regeneradas (deterministas) — confirma reproducibilidad end-to-end bajo el protocolo corregido.
+
+**Estado:** PASS
+
+### T8 (corrección de cifra, no de estado) — Claim 1 con el protocolo corregido
+
+La fila "Clasifica F0–F8..." de la matriz de T8 citaba macro-F1=0.902 (HistGradientBoosting, protocolo anterior a D-REVGM-001). Con el protocolo corregido, el modelo congelado es **RandomForest** y macro-F1 (test) = **0.9319** (mejor que antes, ver `outputs/RESUMEN_CAMBIOS_GM.md` §2). El estado del claim **no cambia** (sigue **SUPPORTED**); solo se actualiza la cifra y el nombre del modelo. Las demás filas de la matriz de T8 (generalización, detección temprana, firma térmica, mantenimiento predictivo) no dependen del valor exacto de macro-F1 y permanecen sin cambios.
 
 **Estado:** PASS
 
