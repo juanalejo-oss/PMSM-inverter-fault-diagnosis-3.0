@@ -1210,6 +1210,31 @@ Se agrega una verificación automática (estilo T4) que confirma, para las 9 cla
 3. `outputs/models/RandomForest.joblib` y `outputs/models/HistGradientBoosting.joblib` quedan ambos actualizados con el nuevo split; `f5_candidate_hyperparams.csv` ahora describe los hiperparámetros de RandomForest, no de HistGradientBoosting.
 
 **Pendiente, NO resuelto en este paso (fuera del alcance declarado de CAMBIO 1):** `src/evaluate_models.py` sigue con `CHAMPION_NAME = "HistGradientBoosting"` hardcodeado; si se ejecutara tal cual, evaluaría en test el modelo que ya NO es el campeón de validation bajo el split corregido. Esto se señala al autor antes de tocar `evaluate_models.py` (CAMBIO 4/5), para que decida cómo proceder (los próximos cambios del plan ya tocan ese archivo).
-**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Resultado (cambio de candidato) reportado al autor; pendiente de su aprobación para continuar con CAMBIO 2.
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Resultado (cambio de candidato) reportado al autor; autor confirmó continuar ("si seguir por favor") asumiendo RandomForest como candidato vigente.
+
+---
+
+### D-REVGM-002 — CAMBIO 2: umbrales one-class sin etiquetas de falla
+
+**Fecha:** 2026-11-25
+**Decisión:** Hasta esta revisión, `select_best_threshold()` elegía el umbral de Isolation Forest, One-Class SVM y PCA maximizando F1 binario en `validation` usando `y_val_bin` (etiquetas de falla F1–F8), y `fit_one_class_svm()` elegía `nu` con una rejilla `[0.01, 0.05, 0.1]` por el mismo criterio. Eso contradice la premisa de Rama B (un detector que nunca ve ninguna etiqueta de falla). Se corrige así, en `src/train_models.py`:
+
+1. Se elimina `select_best_threshold()` (dependía de `y_val_bin`) y se agrega `select_threshold_far_target()`: el umbral de Isolation Forest y One-Class SVM es el percentil 95 (`FAR_TARGET_PERCENTILE`) del score calculado **solo sobre las muestras F0 de validation** (tasa de falsas alarmas objetivo = 5 %); nunca se evalúa el score de una muestra F1–F8 para fijar el umbral.
+2. `fit_one_class_svm()` ya no recibe `X_val_scaled`/`y_val_bin` ni hace rejilla: `nu` queda fijo en `OCSVM_NU = 0.05`.
+3. El bucle de PCA que probaba percentiles `[95, 97.5, 99]` eligiendo por F1 en validation se reemplaza por un percentil fijo = 95, aplicado sobre `t2_train`/`spe_train` (ya exclusivamente F0-train, sin cambios ahí) — a diferencia de Isolation Forest/OCSVM, para PCA el director pidió explícitamente calibrar el límite con F0-**train**, no F0-validation.
+
+Se ejecutó `python src/train_models.py` completo. `f5_unsupervised_hyperparams.csv`, `f5_pca_limits.csv` y `f5_unsupervised_validation_comparison.csv` quedan regenerados con los hiperparámetros fijos y una columna que documenta el nuevo criterio (en vez de "elegido en validation por F1").
+
+**Resultado observado (tarea binaria, validation, con GAP de D-REVGM-001 ya aplicado):**
+
+| Modelo | Recall falla (antes→ahora) | FAR (antes→ahora) |
+|---|---|---|
+| Isolation Forest | 0.9532 → 0.7814 | 0.1804 → **0.0502** |
+| One-Class SVM | 0.9965 → 0.9055 | 0.0729 → **0.0502** |
+| PCA_monitoring | 0.9931 → 0.9931 (sin cambio) | 0.1971 → 0.1971 (sin cambio) |
+
+Isolation Forest y One-Class SVM alcanzan el objetivo de FAR≈5 % (por construcción, al fijar el umbral en el percentil 95 de F0-validation), a costa de perder recall de falla frente a la versión anterior (que lo inflaba usando las etiquetas F1–F8 para maximizar F1). PCA no cambia: su percentil óptimo por F1 ya coincidía con 95 antes de esta corrección, así que fijarlo en 95 no altera su resultado; su FAR (19,7 %) sigue siendo alto porque su límite se calibra con F0-**train**, por instrucción explícita del director, y no con F0-validation como los otros dos.
+
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para continuar con CAMBIO 3.
 
 ---

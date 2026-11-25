@@ -488,20 +488,26 @@ def split_sensitivity_check(df_full, champion_pipe, alt_splits):
 # detector ajustado SOLO con F0-train, ¿distingue Normal de Falla sin haber
 # visto ninguna etiqueta de falla durante el ajuste? Prohibido usar F1-F8,
 # validation, test o estadisticas globales para ajustar estos 3 modelos.
+#
+# D-REVGM-002 (revision del director, 2026-11): hasta esta revision, el
+# umbral de los 3 detectores (y el nu de One-Class SVM) se elegian
+# maximizando F1 binario en validation, lo cual usa las etiquetas F1-F8
+# (fuga de supervision en un metodo que se presenta como no supervisado).
+# Desde aqui: el umbral es el percentil 95 del score SOLO sobre las muestras
+# F0 de validation (tasa de falsas alarmas objetivo = 5%); nunca se mira el
+# score de una muestra F1-F8 para fijar ningun hiperparametro.
 # ══════════════════════════════════════════════════════════════════════════
-def select_best_threshold(scores_val, y_val_bin):
-    """Umbral sobre un score continuo (mayor = mas anomalo) que maximiza F1
-    binario en validation. Unico paso de 'tuning' permitido para los modelos
-    one-class; test nunca se usa aqui."""
-    from sklearn.metrics import f1_score
-    candidates = np.unique(np.percentile(scores_val, np.linspace(1, 99.5, 197)))
-    best_thr, best_f1 = candidates[0], -1.0
-    for thr in candidates:
-        pred = (scores_val > thr).astype(int)
-        f1 = f1_score(y_val_bin, pred, pos_label=1, zero_division=0)
-        if f1 > best_f1:
-            best_f1, best_thr = f1, thr
-    return float(best_thr), float(best_f1)
+FAR_TARGET_PERCENTILE = 95  # D-REVGM-002
+OCSVM_NU = 0.05  # D-REVGM-002: nu fijo, sin rejilla
+
+
+def select_threshold_far_target(scores_val_f0, percentile=FAR_TARGET_PERCENTILE):
+    """Umbral = percentil `percentile` del score sobre las muestras F0 de
+    validation UNICAMENTE. No recibe ni usa ninguna etiqueta de falla
+    (D-REVGM-002): el umbral queda fijado por la tasa de falsas alarmas
+    objetivo (100-percentile)% sobre operacion normal, no por el recall de
+    falla que se obtendria con el."""
+    return float(np.percentile(scores_val_f0, percentile))
 
 
 def score_metrics(y_true_bin, scores):
@@ -523,19 +529,14 @@ def fit_isolation_forest(X_f0_train_scaled):
     return model
 
 
-def fit_one_class_svm(X_f0_train_scaled, X_val_scaled, y_val_bin):
-    """Pequena rejilla de nu (D-F5-RB-002), seleccionada solo con validation."""
+def fit_one_class_svm(X_f0_train_scaled, nu=OCSVM_NU):
+    """D-REVGM-002: nu fijo (sin rejilla ni seleccion por validation), para
+    no introducir ninguna dependencia de las etiquetas de falla en el
+    ajuste de este detector."""
     from sklearn.svm import OneClassSVM
-    best = None
-    for nu in [0.01, 0.05, 0.1]:
-        model = OneClassSVM(kernel="rbf", gamma="scale", nu=nu)
-        model.fit(X_f0_train_scaled)
-        scores = -model.decision_function(X_val_scaled)
-        _, f1 = select_best_threshold(scores, y_val_bin)
-        if best is None or f1 > best[0]:
-            best = (f1, nu, model)
-    _, best_nu, best_model = best
-    return best_model, best_nu
+    model = OneClassSVM(kernel="rbf", gamma="scale", nu=nu)
+    model.fit(X_f0_train_scaled)
+    return model
 
 
 def fit_pca_monitoring(X_f0_train_scaled, variance_target=0.90):
@@ -950,7 +951,10 @@ def main():
     print("Entrenando Isolation Forest (solo F0-train)...")
     if_model = fit_isolation_forest(X_f0_train_scaled)
     if_scores_val = -if_model.decision_function(X_val_scaled)
-    if_thr, _ = select_best_threshold(if_scores_val, y_val_bin)
+    # D-REVGM-002: umbral = percentil 95 del score SOLO sobre F0 de validation
+    # (FAR objetivo 5%); no se mira el score de ninguna muestra F1-F8.
+    f0_mask_val = (y_val_bin == 0)
+    if_thr = select_threshold_far_target(if_scores_val[f0_mask_val])
     if_pred_val = (if_scores_val > if_thr).astype(int)
     if_bm = binary_metrics(y_val_bin, if_pred_val)
     if_sm = score_metrics(y_val_bin, if_scores_val)
@@ -960,14 +964,16 @@ def main():
         {"modelo": "IsolationForest", "hiperparametro": "n_estimators", "valor": 200},
         {"modelo": "IsolationForest", "hiperparametro": "max_samples", "valor": "auto"},
         {"modelo": "IsolationForest", "hiperparametro": "contamination", "valor": "auto"},
-        {"modelo": "IsolationForest", "hiperparametro": "umbral_score (validation)", "valor": round(if_thr, 4)},
+        {"modelo": "IsolationForest",
+         "hiperparametro": f"umbral_score (percentil {FAR_TARGET_PERCENTILE} de F0-validation, FAR objetivo 5%, D-REVGM-002)",
+         "valor": round(if_thr, 4)},
     ]
 
     # -- One-Class SVM -------------------------------------------------------
     print("Entrenando One-Class SVM (solo F0-train)...")
-    ocsvm_model, ocsvm_nu = fit_one_class_svm(X_f0_train_scaled, X_val_scaled, y_val_bin)
+    ocsvm_model = fit_one_class_svm(X_f0_train_scaled, nu=OCSVM_NU)
     ocsvm_scores_val = -ocsvm_model.decision_function(X_val_scaled)
-    ocsvm_thr, _ = select_best_threshold(ocsvm_scores_val, y_val_bin)
+    ocsvm_thr = select_threshold_far_target(ocsvm_scores_val[f0_mask_val])
     ocsvm_pred_val = (ocsvm_scores_val > ocsvm_thr).astype(int)
     ocsvm_bm = binary_metrics(y_val_bin, ocsvm_pred_val)
     ocsvm_sm = score_metrics(y_val_bin, ocsvm_scores_val)
@@ -976,8 +982,10 @@ def main():
     unsup_hp_rows += [
         {"modelo": "OneClassSVM", "hiperparametro": "kernel", "valor": "rbf"},
         {"modelo": "OneClassSVM", "hiperparametro": "gamma", "valor": "scale"},
-        {"modelo": "OneClassSVM", "hiperparametro": "nu (elegido en validation, grid [0.01,0.05,0.1])", "valor": ocsvm_nu},
-        {"modelo": "OneClassSVM", "hiperparametro": "umbral_score (validation)", "valor": round(ocsvm_thr, 4)},
+        {"modelo": "OneClassSVM", "hiperparametro": "nu (fijo, sin rejilla, D-REVGM-002)", "valor": OCSVM_NU},
+        {"modelo": "OneClassSVM",
+         "hiperparametro": f"umbral_score (percentil {FAR_TARGET_PERCENTILE} de F0-validation, FAR objetivo 5%, D-REVGM-002)",
+         "valor": round(ocsvm_thr, 4)},
     ]
 
     # -- PCA + Hotelling T^2 + SPE/Q -----------------------------------------
@@ -985,15 +993,11 @@ def main():
     pca_model, n_components, var_explained = fit_pca_monitoring(X_f0_train_scaled, variance_target=0.90)
     t2_train, spe_train = pca_hotelling_spe(pca_model, X_f0_train_scaled)
     t2_val, spe_val = pca_hotelling_spe(pca_model, X_val_scaled)
-    from sklearn.metrics import f1_score as _f1_score
-    best_pct, best_f1_pca, t2_limit, spe_limit = None, -1.0, None, None
-    for pct in [95, 97.5, 99]:
-        t2_lim_c = np.percentile(t2_train, pct)
-        spe_lim_c = np.percentile(spe_train, pct)
-        pred_c = ((t2_val > t2_lim_c) | (spe_val > spe_lim_c)).astype(int)
-        f1_c = _f1_score(y_val_bin, pred_c, pos_label=1, zero_division=0)
-        if f1_c > best_f1_pca:
-            best_f1_pca, best_pct, t2_limit, spe_limit = f1_c, pct, t2_lim_c, spe_lim_c
+    # D-REVGM-002: percentil fijo = 95 (sin rejilla), calculado SOLO con
+    # F0-train (t2_train/spe_train ya son exclusivamente F0-train); no se usa
+    # ninguna etiqueta de falla para fijar este limite.
+    t2_limit = float(np.percentile(t2_train, FAR_TARGET_PERCENTILE))
+    spe_limit = float(np.percentile(spe_train, FAR_TARGET_PERCENTILE))
     pca_pred_val = ((t2_val > t2_limit) | (spe_val > spe_limit)).astype(int)
     pca_score_val = np.maximum(t2_val / t2_limit, spe_val / spe_limit)  # >1 = anomalo
     pca_bm = binary_metrics(y_val_bin, pca_pred_val)
@@ -1004,7 +1008,8 @@ def main():
         {"modelo": "PCA_monitoring", "hiperparametro": "n_components", "valor": n_components},
         {"modelo": "PCA_monitoring", "hiperparametro": "varianza_explicada_objetivo", "valor": 0.90},
         {"modelo": "PCA_monitoring", "hiperparametro": "varianza_explicada_real", "valor": round(float(var_explained), 4)},
-        {"modelo": "PCA_monitoring", "hiperparametro": "percentil_limite (elegido en validation, grid [95,97.5,99])", "valor": best_pct},
+        {"modelo": "PCA_monitoring", "hiperparametro": "percentil_limite (fijo, sin rejilla, D-REVGM-002)",
+         "valor": FAR_TARGET_PERCENTILE},
     ]
     pd.DataFrame(unsup_hp_rows).to_csv(os.path.join(OUT_TABLES, "f5_unsupervised_hyperparams.csv"), index=False)
     print("  Tabla guardada: f5_unsupervised_hyperparams.csv")
@@ -1013,7 +1018,7 @@ def main():
         "modelo": "PCA_monitoring", "n_components": n_components,
         "criterio_n_components": "minimo de componentes con varianza acumulada >= 90% (F0-train)",
         "varianza_explicada": round(float(var_explained), 4),
-        "criterio_limite": f"percentil {best_pct} de T2/SPE en F0-train, seleccionado por F1 en validation",
+        "criterio_limite": f"percentil {FAR_TARGET_PERCENTILE} fijo de T2/SPE en F0-train (D-REVGM-002, sin usar etiquetas de falla)",
         "T2_limit": round(float(t2_limit), 4), "SPE_limit": round(float(spe_limit), 4),
         "regla_anomalia": "T2 > T2_limit OR SPE > SPE_limit",
     }])

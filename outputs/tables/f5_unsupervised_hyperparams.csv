@@ -2,12 +2,12 @@ modelo,hiperparametro,valor
 IsolationForest,n_estimators,200
 IsolationForest,max_samples,auto
 IsolationForest,contamination,auto
-IsolationForest,umbral_score (validation),-0.0362
+IsolationForest,"umbral_score (percentil 95 de F0-validation, FAR objetivo 5%, D-REVGM-002)",0.0068
 OneClassSVM,kernel,rbf
 OneClassSVM,gamma,scale
-OneClassSVM,"nu (elegido en validation, grid [0.01,0.05,0.1])",0.1
-OneClassSVM,umbral_score (validation),2.7843
+OneClassSVM,"nu (fijo, sin rejilla, D-REVGM-002)",0.05
+OneClassSVM,"umbral_score (percentil 95 de F0-validation, FAR objetivo 5%, D-REVGM-002)",0.5505
 PCA_monitoring,n_components,7
 PCA_monitoring,varianza_explicada_objetivo,0.9
 PCA_monitoring,varianza_explicada_real,0.9741
-PCA_monitoring,"percentil_limite (elegido en validation, grid [95,97.5,99])",95
+PCA_monitoring,"percentil_limite (fijo, sin rejilla, D-REVGM-002)",95
