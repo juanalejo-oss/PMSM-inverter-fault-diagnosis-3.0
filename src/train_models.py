@@ -17,6 +17,11 @@ Decisiones F4 aplicadas (ver ops/decision_log.md, seccion F4):
     train (cumple la advertencia de fuga registrada en D-F3-002).
   - D-F4-006: confirmacion de confound termico F6-F8 en el split.
   - D-F4-007: N efectivo de test por clase, limitacion si N < 80.
+  - D-REVGM-001 (revision del director, 2026-11): GAP=50 muestras descartadas
+    entre train/validation y entre validation/test, por clase, para evitar
+    que muestras casi-identicas por autocorrelacion (rho_lag1 > 0.92 en
+    clases de falla, ver f4_temporal_dependence.csv) queden repartidas entre
+    particiones distintas.
 
 Decisiones F5 aplicadas (ver ops/decision_log.md, seccion F5):
   - D-F5-001: baseline fisico de dos reglas (termica obligatoria F6-F8 +
@@ -107,28 +112,45 @@ TRAIN_FRAC = 0.60
 VAL_FRAC = 0.20
 # test = resto (~0.20)
 
+# D-REVGM-001: brecha antifuga entre particiones (muestras descartadas, no
+# usadas), igual al desfase de decorrelacion termica observado en
+# f4_temporal_dependence.csv (T1/T2/T3: lag_decorrelacion entre 47 y 50).
+GAP = 50
+
 # D-F4-007: umbral minimo de N efectivo en test para confiabilidad de la metrica por clase.
 N_EFFECTIVE_MIN = 80
 
-PALETTE_SPLIT = {"train": "#4C72B0", "validation": "#DD8452", "test": "#C44E52"}
+PALETTE_SPLIT = {"train": "#4C72B0", "validation": "#DD8452", "test": "#C44E52", "gap": "#BFBFBF"}
 
 
 # ══════════════════════════════════════════════════════════════════════════
 # 1. SPLIT TEMPORAL BLOQUEADO POR CLASE (D-F4-001, D-F4-002)
 # ══════════════════════════════════════════════════════════════════════════
-def temporal_split(df, train_frac=TRAIN_FRAC, val_frac=VAL_FRAC):
+def temporal_split(df, train_frac=TRAIN_FRAC, val_frac=VAL_FRAC, gap=0):
     """Asigna train/validation/test por clase respetando el orden cronologico
     original de cada corrida: primer segmento -> train, segmento intermedio
     -> validation, segmento final -> test. No se mezclan clases ni se
-    solapan ventanas entre grupos."""
+    solapan ventanas entre grupos.
+
+    D-REVGM-001: si gap > 0, se descartan `gap` muestras contiguas entre
+    train y validation, y otras `gap` entre validation y test (marcadas como
+    split='gap', excluidas de entrenamiento y evaluacion en todo el resto
+    del pipeline). train_frac/val_frac se aplican sobre el resto
+    (n - 2*gap), no sobre n, para mantener las proporciones 60/20/20 del
+    protocolo original sobre las muestras efectivamente usadas."""
     assignments = []
     for cls in df["FDD"].unique():
         idx = df.index[df["FDD"] == cls]  # orden original preservado (sin mezcla)
         n = len(idx)
-        n_train = int(np.floor(n * train_frac))
-        n_val = int(np.floor(n * val_frac))
+        remaining = n - 2 * gap
+        assert remaining > 0, f"Clase {cls}: GAP={gap} no deja muestras utilizables (n={n})"
+        n_train = int(np.floor(remaining * train_frac))
+        n_val = int(np.floor(remaining * val_frac))
+        n_test = remaining - n_train - n_val
         labels = np.array(
-            ["train"] * n_train + ["validation"] * n_val + ["test"] * (n - n_train - n_val)
+            ["train"] * n_train + ["gap"] * gap +
+            ["validation"] * n_val + ["gap"] * gap +
+            ["test"] * n_test
         )
         assignments.append(pd.Series(labels, index=idx))
     split_col = pd.concat(assignments).reindex(df.index)
@@ -545,8 +567,8 @@ def main():
     df = pd.read_csv(CANONICAL_CSV)
     print(f"  Filas: {len(df)}")
 
-    # -- Split temporal bloqueado ---------------------------------------
-    df["split"] = temporal_split(df)
+    # -- Split temporal bloqueado (D-REVGM-001: gap antifuga = GAP muestras) --
+    df["split"] = temporal_split(df, gap=GAP)
     assert df["split"].isnull().sum() == 0
 
     # -- T4: verificar ausencia de solapamiento --------------------------
@@ -566,6 +588,20 @@ def main():
     assert overlap_ok, "Se detecto solapamiento entre particiones (T4 FAIL)"
     print(f"  T4 (sin solapamiento, orden cronologico por clase): {'PASS' if overlap_ok else 'FAIL'}")
 
+    # -- Verificacion del GAP antifuga entre particiones (D-REVGM-001) ----
+    gap_ok = True
+    for cls in CLASS_ORDER:
+        sub = df[df["FDD"] == cls]
+        idx_by_split = {s: sub[sub["split"] == s].index for s in SPLIT_ORDER}
+        if len(idx_by_split["train"]) and len(idx_by_split["validation"]):
+            if min(idx_by_split["validation"]) - max(idx_by_split["train"]) - 1 < GAP:
+                gap_ok = False
+        if len(idx_by_split["validation"]) and len(idx_by_split["test"]):
+            if min(idx_by_split["test"]) - max(idx_by_split["validation"]) - 1 < GAP:
+                gap_ok = False
+    assert gap_ok, f"GAP={GAP} no respetado entre particiones (D-REVGM-001 FAIL)"
+    print(f"  Verificacion GAP={GAP} muestras entre particiones (D-REVGM-001): {'PASS' if gap_ok else 'FAIL'}")
+
     # -- Recalculo antifuga de Temp_Diff_Max (D-F4-005) ------------------
     df["Temp_Diff_Max"], f0_median_train, t_ref_max = recompute_temp_diff_max(df)
     print(f"  Mediana F0 (train) por sensor: {f0_median_train}")
@@ -577,11 +613,12 @@ def main():
     rows = []
     for cls in CLASS_ORDER:
         sub = df[df["FDD"] == cls]
-        counts = sub["split"].value_counts().reindex(SPLIT_ORDER).fillna(0).astype(int)
+        counts = sub["split"].value_counts().reindex(SPLIT_ORDER + ["gap"]).fillna(0).astype(int)
         n_test = counts["test"]
         rows.append({
             "clase": cls,
             "n_train": counts["train"],
+            "n_gap": counts["gap"],  # D-REVGM-001: 2*GAP muestras descartadas, no usadas
             "n_validation": counts["validation"],
             "n_test": n_test,
             "n_total": len(sub),
@@ -650,17 +687,34 @@ def main():
 
     # -- Figura: diagrama temporal de split + nota de pipeline antifuga ---
     fig, ax = plt.subplots(figsize=(11, 5))
+    gap_labeled = False
     for i, cls in enumerate(CLASS_ORDER):
         sub = df[df["FDD"] == cls]
         n = len(sub)
-        counts = sub["split"].value_counts().reindex(SPLIT_ORDER).fillna(0).astype(int)
+        counts = sub["split"].value_counts()
+        gap_total = int(counts.get("gap", 0))
+        gap_lo, gap_hi = gap_total // 2, gap_total - gap_total // 2  # D-REVGM-001
+        # Orden real de los segmentos dentro de la corrida, incluyendo el GAP
+        # descartado entre train/validation y entre validation/test.
+        segments = [
+            ("train", int(counts.get("train", 0))),
+            ("gap", gap_lo),
+            ("validation", int(counts.get("validation", 0))),
+            ("gap", gap_hi),
+            ("test", int(counts.get("test", 0))),
+        ]
         left = 0
-        for s in SPLIT_ORDER:
-            width = counts[s] / n if n else 0
-            ax.barh(i, width, left=left, color=PALETTE_SPLIT[s], edgecolor="white",
-                    label=s if i == 0 else None)
-            if width > 0:
-                ax.text(left + width / 2, i, str(counts[s]), ha="center", va="center",
+        for s, count in segments:
+            width = count / n if n else 0
+            label = None
+            if i == 0 and s != "gap":
+                label = s
+            elif s == "gap" and not gap_labeled:
+                label = "gap (descartado, D-REVGM-001)"
+                gap_labeled = True
+            ax.barh(i, width, left=left, color=PALETTE_SPLIT[s], edgecolor="white", label=label)
+            if width > 0 and s != "gap":
+                ax.text(left + width / 2, i, str(count), ha="center", va="center",
                         fontsize=7.5, color="white")
             left += width
     ax.set_yticks(range(len(CLASS_ORDER)))
@@ -669,7 +723,8 @@ def main():
     ax.set_xlim(0, 1)
     ax.set_title(
         "Split temporal bloqueado por clase/corrida (train/validation/test)\n"
-        "Antifuga: escalamiento, pesos de clase y Temp_Diff_Max se ajustan SOLO con train",
+        f"Antifuga: escalamiento, pesos de clase y Temp_Diff_Max se ajustan SOLO con train; "
+        f"GAP={GAP} muestras descartadas entre particiones (D-REVGM-001)",
         fontsize=11,
     )
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3, fontsize=9, frameon=False)

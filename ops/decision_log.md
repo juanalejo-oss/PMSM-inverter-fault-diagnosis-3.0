@@ -1185,7 +1185,7 @@ Con esto quedan cubiertas las cuatro etapas del cronograma compartido por el aut
 
 **Contexto:** el director de tesis (profesor Gabriel) revisó los resultados cerrados en F5/F6/F7 (Gates G3 y G4 ya aprobados, ver sección "Estado de Gates") y pidió 5 correcciones metodológicas puntuales sobre `src/train_models.py` y `src/evaluate_models.py`, con cambios mínimos y sin reestructurar el proyecto. Se trabaja en la rama `correcciones-gabriel` (creada desde `master` en el commit `a0d16d4`), un cambio a la vez, con aprobación del autor entre cada uno.
 
-**Por qué se reabre el test ya evaluado en F6/D-F6-001:** el test se reevalúa exclusivamente porque el *protocolo* de partición y de evaluación cambia por instrucción del director (gap antifuga entre particiones, umbral de decisión fijado solo en validation, robustez corregida, Wilson CI retirado por autocorrelación). **No se reevalúa el test para ajustar, reentrenar ni reseleccionar el modelo candidato** — el candidato sigue siendo HistGradientBoosting, con los mismos hiperparámetros fijos de D-F5-004/D-F6-001; esto no reabre G3 ni contradice la prohibición de AGENTS.md de evaluar en test antes de G3 (G3 ya está aprobado) ni la de reabrir F5/F6 para reentrenar (no se reentrena para elegir modelo, solo para aplicar la corrección de protocolo pedida).
+**Por qué se reabre el test ya evaluado en F6/D-F6-001:** el test se reevalúa exclusivamente porque el *protocolo* de partición y de evaluación cambia por instrucción del director (gap antifuga entre particiones, umbral de decisión fijado solo en validation, robustez corregida, Wilson CI retirado por autocorrelación). **No se reevalúa el test para ajustar, reentrenar ni reseleccionar el modelo candidato a mano** — la regla de decisión de D-F5-004 (macro-F1 → recall de falla → FAR → tiempo de ajuste) no se modifica ni se vuelve a abrir el test para "elegir" nada; simplemente se re-ejecuta la MISMA regla, ya fijada antes de ver resultados, sobre el split corregido. Si esa regla, aplicada de nuevo, selecciona un candidato distinto al de F5/F6 (D-F6-001), eso se declara explícitamente como consecuencia de la corrección de protocolo, no como una nueva búsqueda de modelo; esto no reabre G3 (ya aprobado) ni contradice la prohibición de AGENTS.md de evaluar en test antes de G3, ni la de reentrenar para "elegir" (aquí se reentrena para corregir el protocolo, con la regla de selección ya fijada, no para probar más modelos).
 
 **Preservación de resultados previos:** antes de ejecutar ningún cambio, se copió `outputs/` completo a `outputs/legacy_v1/` (51/51 archivos verificados) para poder comparar "antes vs. después" en `outputs/RESUMEN_CAMBIOS_GM.md` al cierre de esta revisión.
 
@@ -1194,5 +1194,22 @@ Con esto quedan cubiertas las cuatro etapas del cronograma compartido por el aut
 **Fecha:** 2026-11-25
 **Decisión:** Se crea la rama `correcciones-gabriel`; se copia `outputs/` a `outputs/legacy_v1/` (tablas, figuras y modelos previos a esta revisión, intactos); se abre esta sección del log. Ningún archivo de `src/`, `data/` ni `outputs/` (fuera de la copia) se modifica en este paso.
 **Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico.
+
+---
+
+### D-REVGM-001 — CAMBIO 1: brecha (GAP) antifuga entre particiones
+
+**Fecha:** 2026-11-25
+**Decisión:** Se agrega `GAP = 50` (constante, `src/train_models.py`) y se modifica `temporal_split()` para aceptar un parámetro `gap`: dentro de cada clase, se descartan 50 muestras contiguas entre train y validation, y otras 50 entre validation y test (marcadas `split='gap'`, excluidas de todo entrenamiento/evaluación posterior por construcción, ya que ningún filtro del pipeline selecciona esa etiqueta). Las proporciones 60/20/20 se aplican sobre el resto (`n - 2*GAP`), no sobre `n`. El valor 50 es el `lag_decorrelacion` observado para las variables térmicas en `f4_temporal_dependence.csv` (T1/T2/T3: 50, 50, 47), el más conservador de los disponibles, consistente con la instrucción del director.
+
+Se agrega una verificación automática (estilo T4) que confirma, para las 9 clases, que hay al menos GAP muestras de separación en ambas fronteras (train/validation y validation/test): **PASS**. `split_sizes.csv` ahora incluye la columna `n_gap`. `f4_split_diagram.png` dibuja el segmento de gap (gris) en su posición real dentro de cada barra. Se ejecutó `python src/train_models.py` completo.
+
+**Resultado observado (consecuencia de la corrección, no buscado):**
+1. Con el gap aplicado, `n_test` cae por debajo de 80 en **tres** clases en vez de una: F3 (82→62), F4 (68→48, ya declarada en D-F4-007) y **F5 (82→62, nueva)**. Esto deberá reflejarse al actualizar `f7_limitations.csv`/L6 al cierre de esta revisión.
+2. **El candidato seleccionado por la regla de D-F5-004 cambia de HistGradientBoosting a RandomForest** (macro-F1 validation: RandomForest=0.9762 vs. HistGradientBoosting=0.9581; diferencia=0.0181, mayor al margen de empate de 0.01, por lo que no es un desempate — RandomForest gana directamente en macro-F1). La regla de selección no se modificó; el cambio de split sí. Esto es exactamente el tipo de resultado que esta revisión busca exponer, no ocultar.
+3. `outputs/models/RandomForest.joblib` y `outputs/models/HistGradientBoosting.joblib` quedan ambos actualizados con el nuevo split; `f5_candidate_hyperparams.csv` ahora describe los hiperparámetros de RandomForest, no de HistGradientBoosting.
+
+**Pendiente, NO resuelto en este paso (fuera del alcance declarado de CAMBIO 1):** `src/evaluate_models.py` sigue con `CHAMPION_NAME = "HistGradientBoosting"` hardcodeado; si se ejecutara tal cual, evaluaría en test el modelo que ya NO es el campeón de validation bajo el split corregido. Esto se señala al autor antes de tocar `evaluate_models.py` (CAMBIO 4/5), para que decida cómo proceder (los próximos cambios del plan ya tocan ese archivo).
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Resultado (cambio de candidato) reportado al autor; pendiente de su aprobación para continuar con CAMBIO 2.
 
 ---

@@ -1,2 +1,2 @@
 modelo,n_components,criterio_n_components,varianza_explicada,criterio_limite,T2_limit,SPE_limit,regla_anomalia
-PCA_monitoring,7,minimo de componentes con varianza acumulada >= 90% (F0-train),0.9735,"percentil 95 de T2/SPE en F0-train, seleccionado por F1 en validation",21.493,1.0966,T2 > T2_limit OR SPE > SPE_limit
+PCA_monitoring,7,minimo de componentes con varianza acumulada >= 90% (F0-train),0.9741,"percentil 95 de T2/SPE en F0-train, seleccionado por F1 en validation",21.3915,1.0898,T2 > T2_limit OR SPE > SPE_limit
