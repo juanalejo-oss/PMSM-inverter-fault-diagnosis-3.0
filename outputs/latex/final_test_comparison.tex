@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+\centering
+\caption{final test comparison}
+\label{tab:final_test_comparison}
+\begin{tabular}{lllllllll}
+\toprule
+modelo & tipo & umbral & macro\_f1 & balanced\_accuracy & recall\_falla & specificity & f1\_binario & false\_alarm\_rate \\
+\midrule
+baseline\_fisico & fisico &  & 0,2147 & 0,3014 & 0,9983 & 0,7402 & 0,9135 & 0,2598 \\
+baseline\_LR & supervisado & por\_defecto (argmax) & 0,7174 & 0,8178 & 0,9974 & 0,3623 & 0,8119 & 0,6377 \\
+baseline\_LR & supervisado & ajustado (t=0.8364, D-REVGM-004) & 0,8046 & 0,8679 & 0,9863 & 0,8725 & 0,9492 & 0,1275 \\
+RandomForest & supervisado & por\_defecto (argmax) & 0,9319 & 0,9437 & 0,9983 & 0,9035 & 0,9655 & 0,0965 \\
+RandomForest & supervisado & ajustado (t=0.2687, D-REVGM-004) & 0,8636 & 0,9043 & 0,9991 & 0,5435 & 0,8583 & 0,4565 \\
+HistGradientBoosting & supervisado & por\_defecto (argmax) & 0,8789 & 0,9040 & 0,9983 & 0,8355 & 0,9432 & 0,1645 \\
+HistGradientBoosting & supervisado & ajustado (t=0.0009, D-REVGM-004) & 0,8144 & 0,8706 & 1,0000 & 0,5256 & 0,8540 & 0,4744 \\
+IsolationForest & one-class & congelado en validation (D-REVGM-002) &  &  & 0,7869 & 0,9154 & 0,8517 & 0,0846 \\
+OneClassSVM & one-class & congelado en validation (D-REVGM-002) &  &  & 0,8935 & 0,9166 & 0,9147 & 0,0834 \\
+PCA\_monitoring & one-class & congelado en validation (D-REVGM-002) &  &  & 0,9768 & 0,8570 & 0,9393 & 0,1430 \\
+\bottomrule
+\end{tabular}
+\end{table}

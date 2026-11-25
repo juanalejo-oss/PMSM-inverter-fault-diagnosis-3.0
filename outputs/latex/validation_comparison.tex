@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+\centering
+\caption{validation comparison}
+\label{tab:validation_comparison}
+\begin{tabular}{llllllllll}
+\toprule
+modelo & tipo & macro\_f1 & balanced\_accuracy & recall\_falla & specificity & precision & f1\_binario & false\_alarm\_rate & fit\_time\_s \\
+\midrule
+baseline\_fisico & baseline\_fisico & 0,2243 & 0,3085 & 0,9991 & 0,8208 & 0,8848 & 0,9385 & 0,1792 & 0,0000 \\
+baseline\_LR & baseline\_supervisado & 0,8708 & 0,9316 & 0,9965 & 0,7694 & 0,8562 & 0,9210 & 0,2306 & 0,2900 \\
+RandomForest & candidato & 0,9762 & 0,9810 & 0,9974 & 0,9761 & 0,9829 & 0,9901 & 0,0239 & 1,1890 \\
+HistGradientBoosting & candidato & 0,9581 & 0,9596 & 0,9983 & 0,9797 & 0,9854 & 0,9918 & 0,0203 & 5,9060 \\
+\bottomrule
+\end{tabular}
+\end{table}

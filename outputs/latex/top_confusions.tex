@@ -1,0 +1,14 @@
+\begin{table}[htbp]
+\centering
+\caption{top confusions}
+\label{tab:top_confusions}
+\begin{tabular}{lllll}
+\toprule
+clase\_real & clase\_predicha & casos & pct\_de\_la\_clase & posible\_explicacion\_fisica \\
+\midrule
+F0 & F2 & 64 & 7,6300 & F2 es OC en HB3 lado bajo (fase C); la fase C no se mide directamente (solo Ia, Ib), por lo que su firma se infiere via balance de corrientes (KCL) y es mas sutil. El segmento final de F0 (test) puede solaparse con esa firma debil. Se declara como limitacion de resolucion del sensor (solo 2 de 3 fases medidas), no como mecanismo fisico confirmado. \\
+F1 & F2 & 35 & 29,4100 & Ambas son fallas de circuito abierto (OC) en ramas distintas del inversor; con solo 2 sensores de corriente (Ia, Ib) la firma electrica de un OC en HB2 y en HB3 puede solaparse. \\
+F0 & F1 & 8 & 0,9500 & F1 es OC en HB2 lado alto (fase B); F0 es el segmento final (test) de la corrida normal. Ib no se ve afectado de forma tan directa por un OC de fase B como Ia por Ia misma, por lo que el margen de separacion F0/F1 en Ia-Ib es mas estrecho que frente a otras fallas; una deriva de operacion hacia el final de la corrida de F0 puede acercarse a esa firma sutil. Se declara como limitacion de resolucion del sensor, no como mecanismo fisico confirmado. \\
+\bottomrule
+\end{tabular}
+\end{table}
