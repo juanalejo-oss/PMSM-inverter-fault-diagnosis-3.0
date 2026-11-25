@@ -445,18 +445,42 @@ def build_temporal_dependence_table(df):
     return pd.DataFrame(rows)
 
 
-def split_sensitivity_check(df_full, champion_pipe, alt_splits):
+def split_sensitivity_check(df_full, champion_pipe, alt_splits, gap=GAP):
     """Reentrana UNICAMENTE el modelo ya seleccionado (mismos hiperparametros
-    fijos, sin nueva busqueda) bajo cortes de split alternativos, para
-    verificar si las conclusiones (macro-F1, recall, FAR) cambian de forma
-    importante al mover el punto de corte. Nunca toca test. No se usa para
-    reseleccionar el candidato."""
+    fijos, sin nueva busqueda) bajo cortes alternativos de train/validation,
+    para verificar si las conclusiones (macro-F1, recall, FAR) cambian de
+    forma importante al mover el punto de corte. No se usa para reseleccionar
+    el candidato.
+
+    D-REVGM-003 (revision del director, 2026-11): la version anterior
+    recalculaba el split sobre TODO el dataset con fracciones distintas
+    (p.ej. 70/15/15), lo que podia meter en la 'validation' alternativa
+    muestras que pertenecian al TEST oficial (fuga del test hacia esta
+    prueba de sensibilidad). Ahora el corte se mueve SOLO dentro del bloque
+    train+validation del split OFICIAL ya congelado (`df_full['split']`
+    igual a 'train' o 'validation'; el test oficial y los 'gap' oficiales
+    quedan completamente intocados). `alt_splits` da fracciones del BLOQUE,
+    no del dataset completo (deben sumar 1.0), y se respeta un GAP interno
+    entre el nuevo train y la nueva validation."""
     ModelClass = type(champion_pipe.named_steps["clf"])
     hyperparams = champion_pipe.named_steps["clf"].get_params()
+    block = df_full[df_full["split"].isin(["train", "validation"])].copy()
     rows = []
     for label, (tf, vf) in alt_splits.items():
-        d = df_full.copy()
-        d["split"] = temporal_split(d, train_frac=tf, val_frac=vf)
+        assignments = []
+        for cls in block["FDD"].unique():
+            idx = block.index[block["FDD"] == cls]  # orden cronologico preservado dentro del bloque
+            n = len(idx)
+            remaining = n - gap
+            assert remaining > 0, f"Clase {cls}: bloque train+validation insuficiente para gap={gap}"
+            n_tr = int(np.floor(remaining * tf))
+            n_va = remaining - n_tr
+            labels = np.array(["train"] * n_tr + ["gap"] * gap + ["validation"] * n_va)
+            assignments.append(pd.Series(labels, index=idx))
+        new_split = pd.concat(assignments).reindex(block.index)
+
+        d = block.copy()
+        d["split"] = new_split
         d["Temp_Diff_Max"], _, _ = recompute_temp_diff_max(d)
         tr = d[d["split"] == "train"]
         va = d[d["split"] == "validation"]
@@ -474,7 +498,9 @@ def split_sensitivity_check(df_full, champion_pipe, alt_splits):
         pred_bin = (pd.Series(pred, index=y_va.index) != "F0").astype(int).to_numpy()
         bm = binary_metrics(y_va_bin, pred_bin)
         rows.append({
-            "split_label": label, "train_frac": tf, "val_frac": vf, "test_frac": round(1 - tf - vf, 2),
+            "split_label": label,
+            "train_frac_del_bloque": tf, "val_frac_del_bloque": vf, "gap": gap,
+            "n_train": len(tr), "n_validation": len(va),
             "macro_f1": mc["macro_f1"], "balanced_accuracy": mc["balanced_accuracy"],
             "recall_falla": bm["recall_falla"], "false_alarm_rate": bm["false_alarm_rate"],
         })
@@ -848,12 +874,21 @@ def main():
     pd.DataFrame(hp_rows).to_csv(os.path.join(OUT_TABLES, "f5_candidate_hyperparams.csv"), index=False)
     print("  Tabla guardada: f5_candidate_hyperparams.csv")
 
-    # -- Sensibilidad al punto de corte del split (revision del tutor, D-F4-REV-003) --
-    # Repite SOLO el modelo ya seleccionado (mismos hiperparametros) bajo dos
-    # cortes alternativos. No reabre test, no reselecciona candidato.
+    # -- Sensibilidad al punto de corte del split (revision del tutor, D-F4-REV-003;
+    # corregido en D-REVGM-003: el corte se mueve SOLO dentro del bloque
+    # train+validation oficial, nunca toca el test) --------------------------
+    # Repite SOLO el modelo ya seleccionado (mismos hiperparametros) bajo
+    # cortes alternativos DEL BLOQUE train+validation. No reabre test, no
+    # reselecciona candidato.
     print("Ejecutando prueba de sensibilidad al punto de corte temporal...")
-    alt_splits = {"50_25_25": (0.50, 0.25), "70_15_15": (0.70, 0.15),
-                  "60_20_20_original": (TRAIN_FRAC, VAL_FRAC)}
+    block_train_frac_original = TRAIN_FRAC / (TRAIN_FRAC + VAL_FRAC)  # 0.75
+    block_val_frac_original = VAL_FRAC / (TRAIN_FRAC + VAL_FRAC)  # 0.25
+    alt_splits = {
+        "50_50": (0.50, 0.50),
+        "70_30": (0.70, 0.30),
+        "80_20": (0.80, 0.20),
+        "75_25_original": (block_train_frac_original, block_val_frac_original),
+    }
     sensitivity_df = split_sensitivity_check(df, champion_pipe, alt_splits)
     sensitivity_df.to_csv(os.path.join(OUT_TABLES, "f4_split_sensitivity.csv"), index=False)
     print("  Tabla guardada: f4_split_sensitivity.csv")

@@ -1238,3 +1238,15 @@ Isolation Forest y One-Class SVM alcanzan el objetivo de FAR≈5 % (por construc
 **Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para continuar con CAMBIO 3.
 
 ---
+
+### D-REVGM-003 — CAMBIO 3: sensibilidad al punto de corte sin tocar el test
+
+**Fecha:** 2026-11-25
+**Decisión:** `split_sensitivity_check()` recalculaba el split 50/25/25 y 70/15/15 sobre **todo** el dataset, usando `temporal_split(d, train_frac=tf, val_frac=vf)` sobre `df_full` completo. Con fracciones distintas a 60/20/20, el tramo final de la corrida que `temporal_split` asigna como "test" alternativo ya no coincide con el test oficial; en particular, con 70/15/15 el 15% final de la corrida (la "validation" alternativa) se solapaba con observaciones que en el split oficial (60/20/20) pertenecían al **test oficial** — es decir, la prueba de sensibilidad miraba indirectamente datos de test sin haberlo declarado.
+
+Se reescribe la función: el corte alternativo se aplica **únicamente dentro del bloque `train ∪ validation` del split oficial ya congelado** (`df_full[df_full["split"].isin(["train","validation"])]`); el test oficial y los tramos `gap` oficiales de D-REVGM-001 quedan completamente fuera de la función, nunca se leen. Dentro de ese bloque, por clase, se aplica un GAP=50 propio entre el nuevo train y la nueva validation (mismo criterio de D-REVGM-001). `alt_splits` ahora son fracciones del bloque (deben sumar 1.0): `50/50`, `70/30`, `80/20`, y `75/25_original` (equivalente exacto a la proporción oficial 60/20 dentro del bloque, usado como punto de referencia). Se ejecutó `python src/train_models.py` completo; `f4_split_sensitivity.csv` queda regenerado con columnas `train_frac_del_bloque`, `val_frac_del_bloque`, `gap`, `n_train`, `n_validation` (antes: fracciones del dataset completo y una columna `test_frac` que ya no aplica).
+
+**Resultado:** macro-F1 entre 0,9664 (50/50) y 0,9712 (75/25, proporción oficial); rango = 0,0048 → **conclusiones estables ante el punto de corte**, incluso más estable que con la versión anterior (rango 0,0075), ahora sin la fuga hacia el test oficial.
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para continuar con CAMBIO 4.
+
+---
