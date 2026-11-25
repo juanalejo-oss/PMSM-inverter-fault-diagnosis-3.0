@@ -926,6 +926,16 @@ def main():
     pd.DataFrame(hp_rows).to_csv(os.path.join(OUT_TABLES, "f5_candidate_hyperparams.csv"), index=False)
     print("  Tabla guardada: f5_candidate_hyperparams.csv")
 
+    # D-REVGM-005 (requisito tecnico): se persiste el nombre del campeon, ya
+    # que ahora puede no ser siempre HistGradientBoosting (ver D-REVGM-001);
+    # evaluate_models.py lo lee en vez de asumirlo fijo en el codigo.
+    with open(os.path.join(OUT_MODELS, "champion.json"), "w") as f:
+        json.dump({"modelo_congelado": champion_name,
+                    "macro_f1_validation": champion["macro_f1"],
+                    "regla_seleccion": "D-F5-004 (macro-F1 -> recall de falla -> FAR -> tiempo de ajuste)"},
+                   f, indent=2)
+    print("  Guardado: outputs/models/champion.json")
+
     # -- Sensibilidad al punto de corte del split (revision del tutor, D-F4-REV-003;
     # corregido en D-REVGM-003: el corte se mueve SOLO dentro del bloque
     # train+validation oficial, nunca toca el test) --------------------------

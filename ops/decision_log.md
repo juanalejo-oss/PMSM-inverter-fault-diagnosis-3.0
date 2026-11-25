@@ -1270,3 +1270,33 @@ Para baseline_LR (cuyo FAR por defecto ya excedía el 5%), el ajuste es una mejo
 **Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para continuar con CAMBIO 5.
 
 ---
+
+### D-REVGM-005 — CAMBIO 5: evaluación completa en test y robustez corregida
+
+**Fecha:** 2026-11-25
+**Decisión:** Se reescribe `src/evaluate_models.py` (antes evaluaba únicamente `CHAMPION_NAME = "HistGradientBoosting"` hardcodeado). Requisito técnico previo: `src/train_models.py` ahora guarda `outputs/models/champion.json` con el nombre del candidato vigente (hoy `RandomForest`, por D-REVGM-001), para que `evaluate_models.py` no vuelva a asumir un nombre fijo.
+
+**(a) Evaluación única de todos los modelos congelados:** nueva función `evaluate_all_models()`, reutilizada sobre `validation` y `test`, evalúa baseline físico, los 3 supervisados (umbral por defecto y el umbral `t` ajustado de D-REVGM-004) y los 3 one-class (umbral congelado de D-REVGM-002) con las mismas métricas. Nuevas tablas `final_test_comparison.csv` y `validation_vs_test_by_model.csv`. El resto del script (matriz de confusión, por-clase, ablación, robustez, confusiones) sigue reportando en detalle solo el modelo campeón (criterio por defecto), igual que antes, pero leído dinámicamente desde `champion.json` en vez de hardcodeado.
+
+**(b) Robustez corregida:** antes el ruido se aplicaba a las 8 variables medidas Y a `Temp_Diff_Max` por separado, con una escala tomada de los rangos del propio **test**. Ahora el ruido gaussiano se aplica únicamente a `Ia, Ib, VDC, IDC, T1, T2, T3, VD`, con desviación = nivel × desviación estándar de cada variable en **train**; después `Temp_Diff_Max` se recalcula con `T1-T3` ya ruidosas y la referencia congelada de F4 (D-F4-005). Se agrega una aserción que verifica, en cada nivel de ruido, que `Temp_Diff_Max` ruidoso es exactamente `t_ref_max - min(T1,T2,T3)` ya ruidosas (nunca falló).
+
+**(c) Wilson CI eliminado:** se retira `wilson_ci()` y las columnas `recall_ic95_low/high` de `final_per_class_metrics.csv` (suponían independencia, que D-REVGM-001 ya demostró falsa). Se agrega la columna informativa `n_efectivo_train_ia`, tomada de `f4_temporal_dependence.csv` (fila `variable=="Ia"` de cada clase, la única variable común a las 9 clases en esa tabla).
+
+**(d) Ablación con fallas eléctricas:** `thermal_ablation.csv` ahora incluye `recall_F1` a `recall_F5` además de `recall_F6-F8`, para las tres configuraciones (Full/Sin_T/Solo_T).
+
+**Resultado (test, modelo campeón = RandomForest; recordar: con GAP de D-REVGM-001, F3/F4/F5 tienen N test <80, D-F4-007/D-REVGM-001):**
+
+| Métrica | Validation | Test |
+|---|---:|---:|
+| Macro-F1 (umbral por defecto) | 0,9762 | **0,9319** |
+| Recall de falla | 0,9974 | 0,9983 |
+| FAR (umbral por defecto) | 0,0239 | **0,0965** |
+
+- **Todos los modelos evaluados en test** (`final_test_comparison.csv`): baseline físico macro-F1=0,2147; baseline_LR 0,7174 (defecto)/0,8046 (ajustado); RandomForest 0,9319/0,8636; HistGradientBoosting 0,8789/0,8144; one-class recall_falla=0,787 (IF), 0,893 (OCSVM), 0,977 (PCA), FAR=0,085/0,083/0,143.
+- **Hallazgo importante del umbral ajustado (D-REVGM-004) en test:** para RandomForest y HistGradientBoosting, el umbral `t` calibrado en validation para dar FAR≤5% produce en test un FAR de **45,6%** y **47,4%** respectivamente (frente a 9,6%/16,4% con el umbral por defecto) — el umbral ajustado **no generaliza** de validation a test, de forma mucho más severa que el propio modelo. Esto debe declararse como limitación explícita al redactar Resultados: el umbral fijo calibrado en validation es frágil frente al mismo corrimiento temporal que ya afecta al modelo. Para baseline_LR sí ayuda en ambas particiones (defecto→ajustado: validation 23,1%→5,0%; test 63,8%→12,8%).
+- **Ablación térmica (ahora con F1-F5):** Full macro-F1=0,9319; Sin_T=0,4315 (recall F6-F8 colapsa a 0,14-0,30, recall F1-F5 también baja); Solo_T=0,9018 (recall F1-F5 cae moderadamente — 0,61-1,00 — pero F6-F8 se mantiene en 1,00). Confirma que la dependencia térmica fuerte sigue siendo específica de F6-F8; las fallas eléctricas F1-F5 dependen más de Ia/Ib, como es físicamente esperable.
+- **Robustez corregida:** macro-F1 cae de 0,9319 (0%) a 0,8061 (10% de la desviación de train); FAR sube de 9,7% a 36,2%. No es comparable número a número con la prueba anterior (la escala del "nivel" cambió de "% del rango de test" a "nivel × desviación de train"), pero la conclusión cualitativa se mantiene: el modelo congelado no es robusto sin reentrenamiento a ruido de medición creciente.
+
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para los pasos "AL FINAL" (ejecución completa del flujo, exportación LaTeX, `RESUMEN_CAMBIOS_GM.md`, actualización de `Plan_Maestro_Ejecutar.md`/`ops/test_results.md`).
+
+---

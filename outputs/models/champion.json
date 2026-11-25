@@ -1,0 +1,5 @@
+{
+  "modelo_congelado": "RandomForest",
+  "macro_f1_validation": 0.9762056111404515,
+  "regla_seleccion": "D-F5-004 (macro-F1 -> recall de falla -> FAR -> tiempo de ajuste)"
+}
