@@ -1,0 +1,10 @@
+clase,muestras,porcentaje,familia,source_file
+F0,4295,39.43,Normal,NORMAL_OP.csv
+F1,692,6.35,OC,HB2_HIGH_SIDE_OC.csv
+F2,1122,10.3,OC,HB3_LOW_SIDE_OC.csv
+F3,407,3.74,SC,HB1_LOW_SIDE_SC.csv
+F4,341,3.13,SC,HB2_HIGH_SIDE_SC.csv
+F5,412,3.78,SC,HB3_HIGH_SIDE_SC.csv
+F6,854,7.84,Thermal,HB1_OVER_TEMP.csv
+F7,1735,15.93,Thermal,HB1&2_OVER_TEMP.csv
+F8,1034,9.49,Thermal,HB3_OVER_TEMP.csv

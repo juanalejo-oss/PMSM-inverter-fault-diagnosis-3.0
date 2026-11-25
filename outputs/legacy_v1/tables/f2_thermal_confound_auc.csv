@@ -1,0 +1,19 @@
+comparacion,sensor,auc,contexto
+F6 vs OT_resto,T1,0.998,Entre clases OT
+F6 vs OT_resto,T2,0.968,Entre clases OT
+F6 vs OT_resto,T3,0.905,Entre clases OT
+F7 vs OT_resto,T1,0.549,Entre clases OT
+F7 vs OT_resto,T2,0.867,Entre clases OT
+F7 vs OT_resto,T3,0.616,Entre clases OT
+F8 vs OT_resto,T1,1.0,Entre clases OT
+F8 vs OT_resto,T2,0.535,Entre clases OT
+F8 vs OT_resto,T3,1.0,Entre clases OT
+F6 vs F0,T1,1.0,OT vs Normal
+F6 vs F0,T2,0.975,OT vs Normal
+F6 vs F0,T3,0.639,OT vs Normal
+F7 vs F0,T1,1.0,OT vs Normal
+F7 vs F0,T2,0.998,OT vs Normal
+F7 vs F0,T3,0.696,OT vs Normal
+F8 vs F0,T1,0.986,OT vs Normal
+F8 vs F0,T2,1.0,OT vs Normal
+F8 vs F0,T3,1.0,OT vs Normal

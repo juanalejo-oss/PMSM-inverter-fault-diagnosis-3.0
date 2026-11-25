@@ -1,0 +1,10 @@
+clase,source_file,run_id,n_corridas_independientes,n_muestras,n_train,n_validation,n_test,misma_realizacion_experimental
+F0,normal_operation/NORMAL_OP.csv,0,1,4289,2573,857,859,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F1,fault_scenarios/HB2_HIGH_SIDE_OC.csv,1,1,692,415,138,139,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F2,fault_scenarios/HB3_LOW_SIDE_OC.csv,2,1,1121,672,224,225,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F3,fault_scenarios/HB1_LOW_SIDE_SC.csv,3,1,407,244,81,82,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F4,fault_scenarios/HB2_HIGH_SIDE_SC.csv,4,1,334,200,66,68,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F5,fault_scenarios/HB3_HIGH_SIDE_SC.csv,5,1,410,246,82,82,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F6,fault_scenarios/HB1_OVER_TEMP.csv,6,1,854,512,170,172,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F7,fault_scenarios/HB1&2_OVER_TEMP.csv,7,1,1734,1040,346,348,Si: train/validation/test son segmentos temporales de UNA sola corrida
+F8,fault_scenarios/HB3_OVER_TEMP.csv,8,1,1034,620,206,208,Si: train/validation/test son segmentos temporales de UNA sola corrida

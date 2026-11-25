@@ -1178,3 +1178,21 @@ El capítulo solo reporta resultados ya producidos y aprobados en fases anterior
 
 Con esto quedan cubiertas las cuatro etapas del cronograma compartido por el autor (Introducción/Planteamiento/Objetivos/Justificación/Marco teórico — Metodología — Resultados — Conclusiones/trabajo futuro/resumen/anexos). Pendiente: revisión de formato y corrección final que el propio cronograma reserva para el cierre de la etapa 4.
 **Autorizado por:** Autor (continuación acordada del cronograma); ejecutado por Redactor/auditor final.
+
+---
+
+## REV-GM (revisión del director, 2026-11)
+
+**Contexto:** el director de tesis (profesor Gabriel) revisó los resultados cerrados en F5/F6/F7 (Gates G3 y G4 ya aprobados, ver sección "Estado de Gates") y pidió 5 correcciones metodológicas puntuales sobre `src/train_models.py` y `src/evaluate_models.py`, con cambios mínimos y sin reestructurar el proyecto. Se trabaja en la rama `correcciones-gabriel` (creada desde `master` en el commit `a0d16d4`), un cambio a la vez, con aprobación del autor entre cada uno.
+
+**Por qué se reabre el test ya evaluado en F6/D-F6-001:** el test se reevalúa exclusivamente porque el *protocolo* de partición y de evaluación cambia por instrucción del director (gap antifuga entre particiones, umbral de decisión fijado solo en validation, robustez corregida, Wilson CI retirado por autocorrelación). **No se reevalúa el test para ajustar, reentrenar ni reseleccionar el modelo candidato** — el candidato sigue siendo HistGradientBoosting, con los mismos hiperparámetros fijos de D-F5-004/D-F6-001; esto no reabre G3 ni contradice la prohibición de AGENTS.md de evaluar en test antes de G3 (G3 ya está aprobado) ni la de reabrir F5/F6 para reentrenar (no se reentrena para elegir modelo, solo para aplicar la corrección de protocolo pedida).
+
+**Preservación de resultados previos:** antes de ejecutar ningún cambio, se copió `outputs/` completo a `outputs/legacy_v1/` (51/51 archivos verificados) para poder comparar "antes vs. después" en `outputs/RESUMEN_CAMBIOS_GM.md` al cierre de esta revisión.
+
+### D-REVGM-000 — Preparación de la revisión
+
+**Fecha:** 2026-11-25
+**Decisión:** Se crea la rama `correcciones-gabriel`; se copia `outputs/` a `outputs/legacy_v1/` (tablas, figuras y modelos previos a esta revisión, intactos); se abre esta sección del log. Ningún archivo de `src/`, `data/` ni `outputs/` (fuera de la copia) se modifica en este paso.
+**Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico.
+
+---

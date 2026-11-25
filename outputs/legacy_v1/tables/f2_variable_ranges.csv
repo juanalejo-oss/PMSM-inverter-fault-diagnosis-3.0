@@ -1,0 +1,9 @@
+variable,min,max,mean,std,varianza,tipo,sensor
+Ia,350,651,503.6,72.9,5309.9,Corriente,ACS712 20A
+Ib,355,647,489.4,80.0,6399.2,Corriente,ACS712 20A
+VDC,494,518,507.5,1.2,1.5,Voltaje DC,ACS712+100Ω
+IDC,488,517,506.5,1.4,1.9,Corriente DC,ACS712 20A
+T1,281,554,468.0,66.2,4378.6,Temperatura,NTC NTCLE413
+T2,357,542,479.3,33.3,1108.2,Temperatura,NTC NTCLE413
+T3,317,533,467.5,31.9,1015.7,Temperatura,NTC NTCLE413
+VD,494,523,509.3,1.2,1.4,Voltaje dif.,ACS712

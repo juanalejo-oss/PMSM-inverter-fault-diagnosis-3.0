@@ -1,0 +1,3 @@
+modelo,macro_f1_F6_F8,balanced_accuracy_F6_F8
+baseline_temperatura_absoluta,0.5910929778186416,0.6535313154387968
+HistGradientBoosting,1.0,1.0

@@ -1,0 +1,9 @@
+riesgo,control_aplicado
+Uso de Timestamp/indice de fila como predictor,Excluidos explicitamente del dataset canonico (D-F2-005; outputs/tables/data_summary.csv)
+"Fuga por metadatos de procedencia (source_file, run_id)","Marcados como metadato_no_predictivo, nunca incluidos en la lista de features (data_summary.csv)"
+Ajuste de scaler/imputer/seleccion de variables con datos de validation o test,build_preprocessing_pipeline() se ajusta (.fit) solo con train; F5 debe reutilizar este pipeline (T5)
+Recalculo de Temp_Diff_Max con estadisticas de validation/test,"Mediana de F0 calculada UNICAMENTE con train (D-F4-005), aplicada como constante fija a validation/test"
+Confound de temperatura absoluta en F6-F8 (D-F2-006),"Split temporal por corrida + diagnostico cuantitativo train/test (D-F4-006); limitacion estructural declarada, no eliminable por completo"
+Mezcla de clases o solapamiento de indices entre particiones,"Split bloqueado por clase/corrida, contiguo y cronologico; verificado automaticamente (T4, ver arriba)"
+Pesos de clase o umbral de decision ajustados viendo el test,Pesos de clase calculados solo con la distribucion de train (D-F4-004); umbral se fija en F5 antes de abrir el test
+N efectivo insuficiente en test para clases minoritarias,Reportado en split_sizes.csv; clases con N<80 en test: ['F4'] (D-F4-007)
