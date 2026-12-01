@@ -1,0 +1,4 @@
+G_candidato,cumple_decorrelacion_en_todos_canales_y_clases,n_canales_clase_sin_decorrelar,viable_por_soporte_pliegue1_min50,soporte_minimo_pliegue1,clase_con_soporte_minimo
+25,False,24,True,99,F4
+50,False,25,True,61,F4
+100,False,20,False,-12,F4

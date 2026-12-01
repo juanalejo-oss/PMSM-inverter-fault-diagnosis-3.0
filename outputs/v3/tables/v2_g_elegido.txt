@@ -1,0 +1,2 @@
+50
+NINGUN candidato de {25,50,100} decorrelaciona en todos los canales y clases dentro del horizonte evaluado (h hasta 200 en PASO 2) -> se usa G=50 por regla del protocolo y se declara 'decorrelacion no alcanzada dentro del horizonte evaluado'.

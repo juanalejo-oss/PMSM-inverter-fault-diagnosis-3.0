@@ -1427,3 +1427,35 @@ Coincide exactamente con el resultado esperado indicado por el autor; ninguna di
 **Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-007 — V2 PASO 1: bloque de prueba v3 y coincidencia con la versión anterior
+
+**Fecha:** 2026-12-01
+**Decisión:** Para cada clase, el **último 20%** de las filas de `dataset_v3.csv` (10 892 filas, sin deduplicar) se define como bloque de prueba v3 (`DEV_FRAC=0,80`, piso). Se reconstruye el bloque de prueba de la **versión anterior** (REV-GM: `src/train_models.py::temporal_split`, `GAP=50`, sobre el dataset deduplicado con la política vieja D-F2-004) aplicando la misma función sobre la secuencia de `dataset_v3.csv` tras excluir, por clase, los `row_id` ya identificados en `v1_duplicados_previos.csv` (D-V3-004) — esto reconstruye exactamente `dataset_canonical.csv`. Se compara por `row_id`.
+
+**Resultado** (`v2_coincidencia_prueba_anterior.csv`): coincidencia entre 69,6% (F4) y 97,7% (F0), según la clase — esperable, porque el bloque de prueba v3 se calcula sobre 10 892 filas (sin deduplicar) mientras que el de REV-GM se calculaba sobre 10 875 (deduplicadas) con su propio `GAP=50`; el límite del "último 20%" se desplaza unas pocas filas por esa diferencia de base, no por un error. Los tamaños de prueba reconstruidos de la versión anterior coinciden exactamente con `data/processed/dataset_split.csv` (`split=='test'`) por clase, confirmando que la reconstrucción es correcta.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-008 — V2 PASO 2 y 3: ACF hasta h=200 y elección de G=50 (decorrelación no alcanzada)
+
+**Fecha:** 2026-12-01
+**Decisión:** Se calcula la ACF sesgada estándar para los 8 canales × 9 clases, h=1…200, sobre el desarrollo provisional (antes de restar la brecha final). Se aplica la regla del protocolo v3 §3.3 sobre G∈{25,50,100}: ningún candidato decorrelaciona (|ρ(G)|<1/e) en **todos** los canales y clases dentro de h≤200 (24-25 combinaciones canal×clase sin decorrelar con G=25/50; con G=100, 20 combinaciones sin decorrelar, y además deja de ser viable por soporte en F3/F4/F5, con soporte de pliegue 1 negativo en F4). **Se elige G=50** (regla del protocolo cuando ningún candidato decorrelaciona: usar G=50 y declarar "decorrelación no alcanzada dentro del horizonte evaluado"), y así se declara explícitamente.
+
+**Hallazgo relevante (no inventado, visible directamente en `v2_acf_curvas.png`):** Ia e Ib muestran un patrón **periódico** en su ACF (picos que vuelven a ρ≈1 cada ~45-50 muestras, en vez de una decadencia monótona), en casi todas las clases. Dado el muestreo efectivo de ~9,9 Hz (confirmado en V1), esto es compatible con **aliasing** de la frecuencia eléctrica real de las corrientes de fase del motor (muy por encima de la frecuencia de muestreo) — **no se puede confirmar la frecuencia eléctrica real sin un dato adicional que no está en este repositorio**; se declara como hipótesis compatible con la evidencia, no como hecho confirmado. Esto explica por qué `|ρ(50)|` puede ser alto en Ia/Ib incluso lejos del origen: no es "memoria larga" en el sentido usual, sino una componente periódica. Las variables térmicas (T1-T3) en F6-F8 sí muestran la decadencia lenta y monótona esperada de una deriva térmica (sin periodicidad), consistente con el mecanismo físico de sobrecalentamiento ya documentado en REV-GM.
+
+Se comparó explícitamente con la función vieja `estimate_autocorrelation_and_neff()` (`train_models.py`, `max_lag=50`): para el canal Ia, el "lag_decorrelacion" que devolvía coincide con el `primer_h` de la función nueva en las 9 clases (ambos ≈8-9), por lo que en este canal el tope de 50 NO estaba censurando nada (la decorrelación real ocurre antes de h=50); el riesgo de censura señalado en D-V3-000/protocolo solo se manifiesta en los canales térmicos de F6-F8 (T1, T2, T3), donde la función nueva (h hasta 200) sí revela decorrelación mucho más lenta de lo que el tope de 50 podía mostrar.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-009 — V2 PASO 4, 5 y 6: manifiesto de particiones, tamaño efectivo y sensibilidad al soporte
+
+**Fecha:** 2026-12-01
+**Decisión:** Se construye `outputs/v3/manifiesto_particiones.csv` (23 293 filas; `run_id`, `row_id`, `clase`, `partición` train/gap/val/dev_gap/test, `pliegue` 1/2/3/final) con G=50 (D-V3-008), 3 pliegues hacia adelante (`V=floor(D/6)`) más el bloque de prueba único. Verificado: ningún `row_id` en dos particiones del mismo pliegue; validación siempre posterior a entrenamiento en `t_s`; la brecha tiene exactamente G=50 filas en cada pliegue y en la brecha final; el bloque de prueba es único (no varía por pliegue); la suma pliegue 3 + brecha final + prueba = total por clase — las 5 verificaciones en `tests/test_particiones_v3.py`, **PASS**. Hash SHA-256 del manifiesto: `5c1ae4bd59af7de0ff4a8f122471fe573157d5d57ed95078a3b652770dfbda60`.
+
+Tamaño efectivo (`v2_tamano_efectivo.csv`, fórmula del protocolo §7.2, corte en el primer cambio de signo de ρ(h) o h=200): en la validación del pliegue 3, N efectivo del canal Ia va de 2,8 (F5) a 38,8 (F0); en el bloque de prueba, de 5,4 (F4) a 58,9 (F0). **Se elimina el umbral fijo `N_EFFECTIVE_MIN=80`** del código nuevo; donde se mencione, se llama "soporte bruto orientativo" (protocolo §7.2). Sensibilidad descriptiva al soporte (`v2_sensibilidad_gap_soporte.csv`): G=100 dejaría de ser viable (soporte de pliegue 1 <50, incluso negativo en F4) en F3, F4 y F5 — consistente con que esas son las clases más pequeñas del dataset.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
