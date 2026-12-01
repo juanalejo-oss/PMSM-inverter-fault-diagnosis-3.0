@@ -1459,3 +1459,15 @@ Tamaño efectivo (`v2_tamano_efectivo.csv`, fórmula del protocolo §7.2, corte 
 **Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-010 — Corrección de dos figuras de V1 (sin tocar datos ni tablas)
+
+**Fecha:** 2026-12-01
+**Decisión:** A solicitud del autor, se corrigen dos figuras de V1 en `src/v1_auditoria_descriptiva.py`, sin modificar ninguna tabla ni ningún dato:
+1. `v1_perfiles_termicos`: los marcadores de inicio/fin estaban en el **promedio** de T1, T2 y T3 (no caían sobre ninguna curva real, p. ej. en F6 quedaban en 440 y 430). Se corrige para que el marcador de inicio (▶) y de fin (■) de cada curva se dibuje sobre **su propio valor** (color de la curva), no sobre un promedio.
+2. `v1_cronologia_corridas`: antes ordenaba las barras por clase (F0…F8) y el eje x era la duración desde 0 (no la hora real). Se corrige: las barras se ordenan por **hora real de inicio** (`timestamp_raw` convertido a segundos desde medianoche) y se dibujan sobre un eje de **hora del día real**. **Orden real confirmado de los 9 ensayos:** **F0 → F1 → F2 → F6 → F7 → F8 → F3 → F4 → F5** (verificado por código, no supuesto).
+
+Se verificó, antes de comprometer, que solo cambiaron las dos figuras señaladas (y metadatos internos no deterministas de dos PDF no relacionados — mismo tamaño en bytes, sin cambio de contenido); ninguna tabla de `outputs/v3/tables/` se modificó.
+**Autorizado por:** Autor (solicitud explícita); ejecutado por Ingeniero de pipeline.
+
+---

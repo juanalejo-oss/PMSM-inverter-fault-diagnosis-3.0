@@ -90,6 +90,10 @@ Las tres variables térmicas (T1–T3) concentran casi toda la varianza "entre c
 
 **Observación sin inferencia causal:** en los perfiles térmicos (`v1_perfiles_termicos.png`), T1 en F6 y T2 en F7 muestran una caída inicial seguida de una leve recuperación antes de terminar la corrida, en vez de una tendencia monótona — se deja como observación para quien redacte el capítulo de resultados.
 
+**Corrección de figuras (2026-12-01, a solicitud del autor, sin tocar datos ni tablas):**
+- `v1_perfiles_termicos`: los marcadores de inicio (▶) y fin (■) ahora caen sobre cada una de las tres curvas T1, T2 y T3 (color de la curva), no en su promedio.
+- `v1_cronologia_corridas`: las barras se ordenan por hora real de inicio (no por clase) y se dibujan sobre un eje de hora del día real. **Orden real de los ensayos:** **F0 → F1 → F2 → F6 → F7 → F8 → F3 → F4 → F5.**
+
 ## 6. Archivos generados en este bloque
 
 **Datos:** `data/processed/dataset_v3.csv` (10892 filas) · `src/config_v3.py` · `src/ingest_raw.py` · `src/v1_calidad_duplicados.py` · `src/v1_auditoria_descriptiva.py`

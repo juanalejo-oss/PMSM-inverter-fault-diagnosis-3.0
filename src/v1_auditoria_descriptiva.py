@@ -116,18 +116,23 @@ print("Guardada: v1_series_temporales.pdf / .png")
 fig, axes = plt.subplots(3, 3, figsize=(13, 10), sharey=False)
 for ax, cls in zip(axes.flat, CLASS_ORDER):
     sub = df[df["FDD"] == cls]
+    t_ini, t_fin = sub["t_s"].iloc[0], sub["t_s"].iloc[-1]
     for var, color in zip(THERMAL_COLS, ["#C44E52", "#4C72B0", "#55A868"]):
         ax.plot(sub["t_s"], sub[var], lw=0.7, color=color, label=var)
-    ax.axvline(sub["t_s"].iloc[0], color="black", lw=0.8, ls="--")
-    ax.axvline(sub["t_s"].iloc[-1], color="black", lw=0.8, ls="--")
-    ax.scatter([sub["t_s"].iloc[0]], [sub[THERMAL_COLS].iloc[0].mean()], marker=">", color="green", s=25, zorder=5)
-    ax.scatter([sub["t_s"].iloc[-1]], [sub[THERMAL_COLS].iloc[-1].mean()], marker="s", color="red", s=25, zorder=5)
+        # Corregido (solicitud del autor): el marcador de inicio/fin va SOBRE
+        # cada curva (su propio valor de T1/T2/T3), no en el promedio de las 3.
+        ax.scatter([t_ini], [sub[var].iloc[0]], marker=">", facecolor=color,
+                   edgecolor="black", linewidth=0.6, s=28, zorder=5)
+        ax.scatter([t_fin], [sub[var].iloc[-1]], marker="s", facecolor=color,
+                   edgecolor="black", linewidth=0.6, s=28, zorder=5)
+    ax.axvline(t_ini, color="black", lw=0.8, ls="--")
+    ax.axvline(t_fin, color="black", lw=0.8, ls="--")
     ax.set_title(cls, fontsize=10)
     ax.spines[["top", "right"]].set_visible(False)
 axes[0, 0].legend(fontsize=8, loc="lower left")
 fig.supxlabel("Tiempo transcurrido en la corrida, t_s (s)", fontsize=10)
 fig.supylabel("Temperatura (cuentas ADC, NTC inverso)", fontsize=10)
-fig.suptitle("Perfiles térmicos T1–T3 por corrida (inicio: triángulo verde; fin: cuadrado rojo)", fontsize=11)
+fig.suptitle("Perfiles térmicos T1–T3 por corrida (▶ inicio y ■ fin, sobre cada curva, color de la curva)", fontsize=11)
 plt.tight_layout()
 fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_perfiles_termicos.pdf"), bbox_inches="tight")
 fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_perfiles_termicos.png"), dpi=150, bbox_inches="tight")
@@ -152,28 +157,44 @@ plt.close(fig)
 print("Guardada: v1_distribuciones_por_clase.pdf / .png")
 
 # ══════════════════════════════════════════════════════════════════════════
-# Figura 4: cronologia de corridas (hora real de inicio/fin, duracion, n)
+# Figura 4: cronologia de corridas, ordenada por hora REAL de inicio, sobre
+# un eje de hora del dia (corregido a solicitud del autor: antes ordenaba
+# por clase y el eje x era duracion desde 0, no la hora real).
 # ══════════════════════════════════════════════════════════════════════════
+def _timestamp_a_tod_s(ts):
+    h, m, s = ts.split(":")
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
 cronologia_rows = []
 for cls in CLASS_ORDER:
     sub = df[df["FDD"] == cls]
+    ts_ini, ts_fin = sub["timestamp_raw"].iloc[0], sub["timestamp_raw"].iloc[-1]
     cronologia_rows.append({
         "clase": cls, "run_id": sub["run_id"].iloc[0],
-        "hora_inicio": sub["timestamp_raw"].iloc[0], "hora_fin": sub["timestamp_raw"].iloc[-1],
+        "hora_inicio": ts_ini, "hora_fin": ts_fin,
+        "tod_inicio_s": _timestamp_a_tod_s(ts_ini), "tod_fin_s": _timestamp_a_tod_s(ts_fin),
         "duracion_s": float(sub["t_s"].iloc[-1]), "n": len(sub),
     })
-cronologia_df = pd.DataFrame(cronologia_rows)
+cronologia_df = pd.DataFrame(cronologia_rows).sort_values("tod_inicio_s").reset_index(drop=True)
+orden_real = cronologia_df["clase"].tolist()
+print(f"\nOrden real de los ensayos (por hora de inicio): {' -> '.join(orden_real)}")
 
-fig, ax = plt.subplots(figsize=(10, 5))
+fig, ax = plt.subplots(figsize=(11, 5))
 for i, row in cronologia_df.iloc[::-1].reset_index(drop=True).iterrows():
-    ax.barh(i, row["duracion_s"], left=0, height=0.6, color="#4C72B0")
-    ax.text(row["duracion_s"] + 2, i, f"{row['hora_inicio']} → {row['hora_fin']}  (n={row['n']})",
+    ax.barh(i, row["duracion_s"], left=row["tod_inicio_s"], height=0.6, color="#4C72B0")
+    ax.text(row["tod_inicio_s"] + row["duracion_s"] + 60, i, f"{row['clase']}  n={row['n']}",
             va="center", fontsize=8)
 ax.set_yticks(range(len(cronologia_df)))
 ax.set_yticklabels(cronologia_df["clase"].iloc[::-1])
-ax.set_xlabel("Duración de la corrida (s)", fontsize=10)
-ax.set_title("Cronología de corridas: duración y hora real de inicio/fin (reloj del equipo de adquisición)", fontsize=11)
-ax.set_xlim(0, cronologia_df["duracion_s"].max() * 1.6)
+t_min = cronologia_df["tod_inicio_s"].min() - 120
+t_max = cronologia_df["tod_fin_s"].max() + 900
+tick_vals = np.arange(np.floor(t_min / 300) * 300, t_max, 300)
+ax.set_xticks(tick_vals)
+ax.set_xticklabels([f"{int(t // 3600):02d}:{int((t % 3600) // 60):02d}" for t in tick_vals], rotation=45, ha="right")
+ax.set_xlim(t_min, t_max)
+ax.set_xlabel("Hora del día (reloj del equipo de adquisición)", fontsize=10)
+ax.set_title(f"Cronología real de los ensayos, ordenada por hora de inicio: {' → '.join(orden_real)}", fontsize=11)
 ax.spines[["top", "right"]].set_visible(False)
 plt.tight_layout()
 fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_cronologia_corridas.pdf"), bbox_inches="tight")
