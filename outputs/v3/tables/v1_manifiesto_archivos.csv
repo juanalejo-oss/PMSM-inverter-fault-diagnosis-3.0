@@ -1,0 +1,10 @@
+clase,archivo,sha256,tamano_bytes,n_lineas,doi_dataset,version_verificable
+F0,normal_operation/NORMAL_OP.csv,b85cb598c069b08795459728d10a5b294f56b9033b748d0dfcf71ad320e86146,249109,4295,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F1,fault_scenarios/HB2_HIGH_SIDE_OC.csv,daf09471ef2ca0374b9041cf4af02b2379fd4335c0708938739b01487ac61b63,40135,692,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F2,fault_scenarios/HB3_LOW_SIDE_OC.csv,355286e7cb480a8aa23ff5cad7722b8eacaad545328ceea965012b73630be216,65075,1122,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F3,fault_scenarios/HB1_LOW_SIDE_SC.csv,e827ab496623b7486c67a6a4f922dc0cdddb5bcff3cf5eea3b64826a77e9c5ef,23603,407,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F4,fault_scenarios/HB2_HIGH_SIDE_SC.csv,82d35f81cb65a318793748fe7addcf205e8dacd3cd200639c6fac3cb41d11a21,19777,341,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F5,fault_scenarios/HB3_HIGH_SIDE_SC.csv,d38c3e91baf04a2cc63db3d1239c20948e89a882a0d5cc802a9df581e4b43379,23895,412,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F6,fault_scenarios/HB1_OVER_TEMP.csv,e4103969fda756f15699deedf7113886d2bdc06a60e13100768462f3d62c8022,49531,854,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F7,fault_scenarios/HB1&2_OVER_TEMP.csv,a3dd1a10450add407dd6fb0b0f9151fa0e5344a910693437158589f5989e0846,100629,1735,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia
+F8,fault_scenarios/HB3_OVER_TEMP.csv,ce3529400801924d4700e6353479749f12a67e8c4a142254c53263c2b2df16a9,59971,1034,10.5281/zenodo.14482932,no intentado en esta ejecucion (sin consulta de red); no se asume coincidencia

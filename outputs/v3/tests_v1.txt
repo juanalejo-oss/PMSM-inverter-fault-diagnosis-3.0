@@ -1,0 +1,16 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\JUAN PABLO ALEJO\AppData\Local\Python\pythoncore-3.14-64\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0
+collecting ... collected 8 items
+
+tests/test_ingesta_v3.py::test_filas_por_clase_coinciden_con_correspondencia PASSED [ 12%]
+tests/test_ingesta_v3.py::test_hashes_raw_data_sin_cambios PASSED        [ 25%]
+tests/test_ingesta_v3.py::test_ningun_metadato_es_predictor PASSED       [ 37%]
+tests/test_ingesta_v3.py::test_dataset_v3_sin_temp_diff_max PASSED       [ 50%]
+tests/test_ingesta_v3.py::test_sin_row_id_repetidos_por_run_id PASSED    [ 62%]
+tests/test_ingesta_v3.py::test_t_s_no_decreciente_salvo_filas_con_bandera PASSED [ 75%]
+tests/test_ingesta_v3.py::test_manifiesto_tiene_las_9_corridas PASSED    [ 87%]
+tests/test_ingesta_v3.py::test_sin_lineas_no_interpretables PASSED       [100%]
+
+============================== 8 passed in 1.40s ==============================

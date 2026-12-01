@@ -1387,3 +1387,43 @@ Coincide exactamente con el resultado esperado indicado por el autor; ninguna di
 **Autorizado por:** Autor (instrucción explícita, con verificación técnica); ejecutado por Ingeniero de pipeline / Revisor metodológico.
 
 ---
+
+### D-V3-003 — V1 PASO 1: ingesta con procedencia temporal real
+
+**Fecha:** 2026-12-01
+**Decisión:** Se crea `src/config_v3.py` (lista explícita de predictores permitidos, `PRED_COLS` = S_RAW, y `METADATA_COLS`, que nunca deben usarse como predictor) y `src/ingest_raw.py`, que ingesta los 9 archivos originales por corrida (`raw_data/normal_operation/`, `raw_data/fault_scenarios/`) con el lector verificado en D-V3-002, en vez de `raw_data/dataset_CSV.csv`. Se genera `data/processed/dataset_v3.csv` (10 892 filas, 8 señales + `FDD` + metadatos de procedencia/calidad temporal, **sin** `Temp_Diff_Max`).
+
+**Resultado:** 0 líneas no interpretables en los 9 archivos; las 9 clases son idénticas en orden y valores a `raw_data/dataset_CSV.csv` (`v1_correspondencia_por_clase.csv`). Manifiesto de los 9 archivos originales con SHA-256, tamaño y líneas en `v1_manifiesto_archivos.csv`; se anota el DOI del dataset (`10.5281/zenodo.14482932`) y se declara explícitamente que **no se intentó verificar la versión contra el registro de Zenodo** en esta ejecución (sin consulta de red); no se asume coincidencia.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-004 — V1 PASO 3: política de duplicados nueva — 0 filas afectadas
+
+**Fecha:** 2026-12-01
+**Decisión:** Se reconstruyen una por una las 17 filas que `src/build_dataset.py` eliminaba como "duplicados exactos" (`duplicated(subset=PRED_COLS+["FDD"])`, política vieja D-F2-004) en `v1_duplicados_previos.csv`, con su `row_id`, `timestamp_raw` y la fila con la que coincidían en valores. Se aplica la política nueva del protocolo v3 (duplicado de **registro** = mismo `run_id` + mismo `timestamp_raw` + mismos 8 valores) en `v1_duplicados_politica_nueva.csv`.
+
+**Resultado:** de las 17 filas marcadas por la política vieja, **ninguna** comparte `timestamp_raw` con la fila de valores idénticos que la "duplicaba" — son lecturas con los mismos 8 valores pero en instantes distintos (coincidencia esperable dado que los valores son cuentas ADC de rango acotado, no un error de registro). Bajo la política nueva, **0 filas se eliminan**; `dataset_v3.csv` se mantiene en 10 892 filas (ninguna fila se quitó de PASO 1 por este motivo). Se verifica la nueva aserción "no hay `row_id` repetidos dentro de un `run_id`": **PASS** (0 repetidos).
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-005 — V1 PASO 4: corrección de `sensor_specs.csv` y diccionario de datos
+
+**Fecha:** 2026-12-01
+**Decisión:** Revisando `code/dataAcq.cpp`, se confirma que el pin 7 (octava señal, `VD`) corresponde a la variable de código `Driver_voltage`, no "tensión diferencial"/"Differential voltage" como declaraba `metadata/sensor_specs.csv` antes de esta revisión. Se corrige esa fila (sensor_type y description quedan como "no confirmable"/"Driver_voltage", en vez de inventar un valor), preservando la codificación original del archivo (UTF-16LE). Se crea `docs/diccionario_datos.md` con la tabla completa de las 8 variables (nombre en código, pin, sensor declarado, ubicación, rango observado real tomado de `v1_descriptivos_por_clase.csv`, resolución, unidad, polaridad, función de transferencia), y una sección explícita de "lo que no se puede confirmar" (V_ref, sensibilidad real calibrada, circuito exacto de `VD`) — sin inventar ningún valor.
+
+**Hallazgo adicional (origen del timestamp, R6):** `code/dataAcq.cpp` no contiene ninguna llamada a una función de tiempo (`millis()`, RTC); solo `delay(100)` entre lecturas y un `Serial.println` sin campo de tiempo. Se concluye, de forma confirmada (no supuesta): el timestamp `HH:MM:SS.mmm` de los archivos originales **no puede provenir del dispositivo** — debe haberlo agregado el programa que registró el puerto serie en el equipo de adquisición, usando el reloj de ese equipo. No se puede confirmar cuál programa exacto fue, ni si hay un retardo de buffer entre la lectura real y el registro.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-006 — V1 PASO 5: auditoría descriptiva global (integridad, no selección de variables)
+
+**Fecha:** 2026-12-01
+**Decisión:** Se genera `v1_descriptivos_por_clase.csv` (N, media, desviación estándar, mediana, IQR, MAD, percentiles 1/5/95/99, mín, máx, saturados en 0/1023, repetidos consecutivos, atípicos >3,5 MAD marcados sin eliminar) y `v1_variacion_intra_entre.csv` (varianza intraclase promedio vs. varianza entre clases, sin p-valores), por las 8 variables. Cuatro figuras en PDF vectorial y PNG (`v1_series_temporales`, `v1_perfiles_termicos`, `v1_distribuciones_por_clase`, `v1_cronologia_corridas`), fuente ≥10pt, en español.
+
+**Se deja explícito: esta es una auditoría de integridad de los datos (valores plausibles, sin saturación generalizada, sin atípicos masivos), no una selección de variables para modelado.** Ninguna variable se descarta ni se prioriza aquí; la selección de conjuntos de variables es tarea de V3/V4. Hallazgo descriptivo notable (sin inferir causalidad): T1 en F6 y T2 en F7 muestran una caída inicial seguida de una leve recuperación hacia el final de la corrida (ver `v1_perfiles_termicos`), en vez de una tendencia monótona; se deja como observación para quien redacte el capítulo de resultados, no como conclusión.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---

@@ -1,0 +1,10 @@
+clase,n_filas_v3,n_filas_dataset_CSV,mismo_n_filas,identico_en_orden_y_valores,primera_fila_distinta
+F0,4295,4295,True,True,
+F1,692,692,True,True,
+F2,1122,1122,True,True,
+F3,407,407,True,True,
+F4,341,341,True,True,
+F5,412,412,True,True,
+F6,854,854,True,True,
+F7,1735,1735,True,True,
+F8,1034,1034,True,True,
