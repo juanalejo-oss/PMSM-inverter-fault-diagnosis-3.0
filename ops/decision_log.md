@@ -1314,3 +1314,43 @@ Se reescribe `make_thermal_ablation_figure()` en `src/make_figures.py`: una sola
 **Autorizado por:** Autor, transmitiendo observación de la profesora codirectora; ejecutado por Redactor/auditor final.
 
 ---
+
+## Revisión GM-2 (diciembre 2026)
+
+### D-V3-000 — Protocolo v3 congelado
+
+**Fecha y hora:** 2026-12-01 07:42:52 (hora local del equipo del autor; ver `outputs/v3/ENTORNO.md`)
+**Decisión:** El Prof. Gabriel Mejía entrega un protocolo pre-registrado v3 (respuesta a observaciones R1–R21 del repositorio y D1–D52 del documento, revisión de diciembre de 2026). Siguiendo la instrucción explícita del propio protocolo ("CONGELADO... se registra ANTES de ejecutar cualquier análisis de los bloques V2 a V10"), se mueve el archivo de la raíz del repositorio a `ops/protocolo_v3.md` **sin modificar su contenido**, y se calcula su hash SHA-256 para dejar constancia verificable de la versión exacta que queda congelada.
+
+- **Archivo congelado:** `ops/protocolo_v3.md`
+- **Hash SHA-256:** `8b4e09cc225ec2f9d1576aaf902f874c77e86affcf512b4cb5d631a52f493eec`
+- **Entorno registrado en este mismo paso:** `requirements-lock.txt` (raíz, vía `pip freeze`) y `outputs/v3/ENTORNO.md` (Python 3.14.4; Windows 11 Home Single Language, build 10.0.26200; semillas del protocolo: 42, y {0,…,9} para variabilidad algorítmica, sección 7.3 del protocolo).
+- **Rama de trabajo:** `rev-gm2`, creada desde `master` en el commit vigente a la fecha de este registro.
+
+**Ningún análisis de V2–V10 se ejecutó antes de este registro.**
+
+**Autorizado por:** Autor, transmitiendo protocolo pre-registrado del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico.
+
+### Historial de aperturas del bloque de prueba
+
+*Reconstruido desde `ops/decision_log.md` (entradas D-F6-001/002 y D-REVGM-003/005), los commits de git y `outputs/RESUMEN_CAMBIOS_GM.md`. Exigido por el protocolo v3 §3.1 antes de cualquier apertura futura bajo V5–V9.*
+
+| Fecha y hora | Versión / commit | Qué se miró |
+|---|---|---|
+| 2026-09-07 20:30:12 -0500 | Protocolo original — cierre de F6 (commit `790b4ac`) | Apertura única del test final (D-F6-001/D-F6-002) tras congelar HistGradientBoosting: métricas finales binarias/multiclase, matriz de confusión, métricas por clase con IC de Wilson, ablación térmica (Full/Sin_T/Solo_T, solo F6–F8), robustez a ruido (escala = % del rango del propio test), confusiones principales. |
+| 2026-09-07 20:30:12 -0500 a 2026-11-25 11:33:49 -0500 | **Contacto accidental con el test, no una apertura deliberada** — `split_sensitivity_check()` con el corte 70/15/15 | El corte 70/15/15 recalculaba el split sobre *todo* el dataset, lo que metía observaciones del test oficial dentro de la "validation" alternativa de esa prueba de sensibilidad (nunca se usó para seleccionar modelo ni se reportó como resultado de test). Corregido en D-REVGM-003 (commit `42cda79`, 2026-11-25 11:33:49 -0500). Se incluye aquí por transparencia ante el protocolo v3, no porque haya sido una apertura intencional. |
+| 2026-11-25 11:53:07 -0500 | REV-GM — revisión del director, ronda 1 (D-REVGM-005, commit `3b9e107`) | Reapertura del test por corrección de protocolo, no por reentrenamiento/reselección manual: GAP=50 en los splits (D-REVGM-001), evaluación de los 7 modelos congelados (físico + 3 supervisados ×2 políticas de umbral + 3 one-class) en una sola tabla (`final_test_comparison.csv`), robustez corregida (ruido escalado por desviación de train, `Temp_Diff_Max` recalculado), Wilson CI retirado, ablación térmica ampliada a F1–F5. |
+
+**Nota sobre precisión de fecha/hora:** las fechas y horas de las dos primeras filas son las del commit de git que registra el trabajo correspondiente; no existe, para ese período, un registro de ejecución más granular que el propio commit. Ninguna fila queda con "fecha no determinable" — las tres aperturas/contactos conocidos tienen fecha y commit identificables.
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline / Revisor metodológico.
+
+### Problemas de implementabilidad detectados al leer `ops/protocolo_v3.md` completo (sin modificar nada)
+
+**Problema 1 (bloqueante) — Metadatos de §4.1 no existen en la fuente de datos actual.** `src/build_dataset.py` lee `raw_data/dataset_CSV.csv`, un archivo ya consolidado **sin columna de timestamp**. Los archivos originales por corrida (`raw_data/fault_scenarios/*.csv`, `raw_data/normal_operation/NORMAL_OP.csv`) sí tienen marcas de tiempo reales (formato `HH:MM:SS.mmm -> v1 v2 ... v8`, sin encabezado, ~0,1 s entre lecturas), pero el pipeline actual no los parsea: `SOURCE_MAP` solo los usa como etiqueta de procedencia, no como fuente de ingesta. Para cumplir §4.1 (`timestamp_raw`, `row_id`, `t_s`, `dt_s`, banderas de calidad) habría que reescribir la ingesta para leer esos 9 archivos originales en su formato propio, no el CSV consolidado. Esto afecta en cascada: la nueva regla de duplicado de §4.1 ("mismo `timestamp_raw` y mismos 8 valores") no se puede evaluar sin esos timestamps — no se puede saber hoy si los 17 "duplicados exactos" ya eliminados (D-F2-004) lo eran bajo esa definición o no; la latencia de ventanas de §4.3 y la frecuencia efectiva `f_s` de §8 (persistencia) necesitan `t_s`/`dt_s` medidos, no asumidos; el diagnóstico de historia térmica de §9 necesita `t_s` por corrida.
+**Problema 2 (no bloqueante, de recursos) — Costo computacional de la búsqueda en rejilla completa de §5.2.** SVM RBF con `probability=True` dispara validación cruzada interna (Platt scaling) en cada ajuste; combinado con 3 pliegues × rejilla completa de 4 modelos (~58 configuraciones) más 10 semillas de variabilidad algorítmica (§7.3) y 1000 réplicas de bootstrap por bloques (§7.3), el tiempo total de cómputo en este equipo (sin GPU/cluster) puede ser considerable. No es una imposibilidad, pero conviene decidir de antemano si se acota (p. ej. subrejilla para SVM) antes de lanzar V2 en serio.
+**Problema 3 (aclaración, no bloqueante) — Coincidencia exacta de `row_id` con el bloque de prueba anterior (§3.1).** Si la ingesta se reescribe para resolver el Problema 1, el orden/conteo de filas por clase podría cambiar ligeramente (la regla de duplicado cambia, el formato de parseo es distinto), lo que podría desplazar en unas pocas filas el límite del "último 20 %" respecto al bloque de prueba histórico. La coincidencia por `row_id` que pide §3.1 deberá verificarse explícitamente una vez exista `row_id`, no darse por hecha.
+
+Ningún archivo de `src/`, `data/` ni `outputs/` (fuera de lo descrito en D-V3-000) se modificó para producir esta lista.
+**Autorizado por:** Autor; ejecutado por Revisor metodológico. Pendiente de decisión del autor sobre cómo resolver el Problema 1 antes de iniciar V1 (ingesta v3).
+
+---
