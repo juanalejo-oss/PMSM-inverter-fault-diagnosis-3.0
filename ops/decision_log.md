@@ -1354,3 +1354,15 @@ Ningún archivo de `src/`, `data/` ni `outputs/` (fuera de lo descrito en D-V3-0
 **Autorizado por:** Autor; ejecutado por Revisor metodológico. Pendiente de decisión del autor sobre cómo resolver el Problema 1 antes de iniciar V1 (ingesta v3).
 
 ---
+
+### D-V3-001 — Resolución del Problema 1: no se reescribe la ingesta, secciones dependientes quedan "no evaluables"
+
+**Fecha:** 2026-12-01
+**Decisión:** El autor decide, ante el Problema 1 señalado en D-V3-000, **no reescribir** `src/build_dataset.py` para parsear los 9 archivos originales por corrida con tiempo real ("si los datos no tienen esos datos, sáltalo y déjalo como estaba"). `build_dataset.py` sigue leyendo `raw_data/dataset_CSV.csv` exactamente como antes de este protocolo; no se modificó ningún script ni dato en esta decisión.
+
+Consecuencia directa, registrada como enmienda fechada en `ops/protocolo_v3.md` §13 (nunca motivada por resultados del bloque de prueba, que sigue sin abrirse): las partes de §4.1 (`timestamp_raw`, `row_id`, `t_s`, `dt_s`, banderas de calidad), §4.3 (latencia medida de ventanas), §8 (frecuencia efectiva `f_s` y latencia de persistencia) y §9 (diagnóstico de historia térmica con `t_s`) que dependen de tiempo real **no se implementan**; se marcan explícitamente "no evaluable con los datos actuales" en los entregables de V1 en adelante, en vez de aproximarse con un `dt_s` asumido o inventado. El resto del protocolo (particiones por fila sin tiempo real, conjuntos de variables, métodos, políticas de decisión, métricas sin latencia, ablación sin diagnóstico térmico temporal, perturbaciones sintéticas) no se ve afectado y se implementa según lo congelado en D-V3-000.
+
+**Hash de `ops/protocolo_v3.md` tras la enmienda:** `765c5dc87574b36f52a12eab1918c6732f526b0b8d93ed61a50e6f66d4c12281` (el hash original de D-V3-000, `8b4e09cc225ec2f9d1576aaf902f874c77e86affcf512b4cb5d631a52f493eec`, queda como registro histórico de la versión congelada antes de esta enmienda; ambos hashes son válidos para su propio momento, no se sobrescribe ninguno).
+**Autorizado por:** Autor (instrucción explícita); ejecutado por Ingeniero de pipeline / Revisor metodológico.
+
+---

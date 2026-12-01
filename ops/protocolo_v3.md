@@ -233,4 +233,4 @@ Modelo congelado; sin reentrenar; derivadas recalculadas tras perturbar; valores
 
 | Fecha | Sección | Cambio | Motivo | ¿Se había abierto el bloque de prueba? |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 2026-12-01 | §4.1 (`timestamp_raw`, `row_id`, `t_s`, `dt_s`, banderas de calidad), §4.3 (latencia medida), §8 (f_s/persistencia), §9 (historia térmica con `t_s`) | Se renuncia a reescribir la ingesta para obtener tiempo real desde los 9 archivos originales por corrida (`raw_data/fault_scenarios/`, `raw_data/normal_operation/`, formato `HH:MM:SS.mmm` sin encabezado). `build_dataset.py` sigue leyendo `raw_data/dataset_CSV.csv` (sin timestamp), como antes de este protocolo. Donde estas secciones dependan de `timestamp_raw`/`t_s`/`dt_s` reales, se marcan explícitamente como **no evaluables con los datos actuales** en vez de resolverse; no se asume ni se inventa un valor de `f_s` o `dt_s`. | Decisión explícita del autor (2026-12-01), tras el hallazgo del Problema 1 en D-V3-000 (`ops/decision_log.md`): los datos con tiempo real existen pero no se integrarán por ahora. | No (bloque de prueba v3 aún no abierto; V1–V4 no ejecutados) |
