@@ -1,0 +1,3 @@
+version,N0_calibracion,T2_limit,SPE_limit,FAR_solo_T2,FAR_solo_SPE,FAR_conjunta_OR_real_en_calibracion_v3
+"anterior (D-REVGM-002, dos limites T2/SPE con OR) -- SOLO referencia historica",564,21.3915,1.0898,0.04964539007092199,0.09042553191489362,0.1347517730496454
+"vigente v3 (D-V3-020/023, score=max(T2/T2_ref, Q/Q_ref), umbral empirico unico)",564,,,,,0.04964539007092199
