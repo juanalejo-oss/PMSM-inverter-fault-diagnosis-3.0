@@ -36,10 +36,14 @@ df_idx = df.set_index(["FDD", "row_id"])
 def filas_de(particion, pliegue):
     """Devuelve el sub-dataframe de dataset_v3 (todas las clases) para una
     particion/pliegue del manifiesto, en el orden del manifiesto (ya
-    ordenado por clase y row_id al construirse en V2)."""
+    ordenado por clase y row_id al construirse en V2). Indice = (FDD,
+    row_id): unico en todo el dataset, nunca colisiona al concatenar varias
+    llamadas (D-V3-015) -- a diferencia de un RangeIndex fresco por llamada."""
     sel = manifiesto[(manifiesto["particion"] == particion) & (manifiesto["pliegue"] == pliegue)]
     idx = list(zip(sel["clase"], sel["row_id"]))
-    return df_idx.loc[idx].reset_index()
+    out = df_idx.loc[idx].reset_index()
+    out.index = pd.MultiIndex.from_frame(out[["FDD", "row_id"]])
+    return out
 
 
 # ══════════════════════════════════════════════════════════════════════════

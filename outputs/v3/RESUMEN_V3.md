@@ -57,10 +57,14 @@ Patrón: 9 clases × (L−1) por partición (=train o val o test), más 1×(L−
 ## 6. Resultado de las pruebas
 
 ```
-24 passed in 5.19s
+28 passed in 7.77s
 ```
 
-(6 nuevas de V3 + 18 de V0-V2): alterar validation/prueba no cambia parámetros ajustados; alterar filas futuras de una corrida no cambia la ventana de una fila anterior (causalidad); transform es idéntico en "entrenamiento" e "inferencia" (misma fórmula, mismas constantes); ningún metadato es predictor salvo `t_s` en `S_CTRL` (control negativo); la ventana no cruza la discontinuidad conocida de F6 ni un límite de partición. Salida completa en `outputs/v3/tests_v3.txt`.
+(10 de V3 + 18 de V0-V2): alterar validation/prueba no cambia parámetros ajustados; alterar filas futuras de una corrida no cambia la ventana de una fila anterior (causalidad); transform es idéntico en "entrenamiento" e "inferencia" (misma fórmula, mismas constantes); ningún metadato es predictor salvo `t_s` en `S_CTRL` (control negativo); la ventana no cruza la discontinuidad conocida de F6 ni un límite de partición; `transform()` exige `run_id` y lanza error si falta; una entrada que mezcla 3 clases da, para cada una, el mismo resultado que transformarla sola; train+val de una misma corrida en una sola llamada no deja que la ventana cruce la brecha entre ellos; el resultado sobre una entrada combinada (3 clases × train/val) es idéntico, fila por fila, al de transformar cada corrida y partición por separado. Salida completa en `outputs/v3/tests_v3.txt`.
+
+## 6bis. Corrección de riesgo antes de V4 (D-V3-015)
+
+A solicitud del autor, antes de empezar V4 (que entrena con todas las clases juntas): `CausalWindow.transform()` ya no asume que recibe una sola corrida. Ahora exige `run_id` (error explícito si falta), abre un sub-segmento nuevo ante cualquier salto de `row_id` (límite de partición o brecha) o discontinuidad marcada en V1, y es seguro con índices de entrada repetidos (trabaja sobre un índice posicional propio y reetiqueta al final por posición, no por búsqueda de etiqueta). De paso se corrigió el mismo riesgo de índice duplicado en los *helpers* `filas_de`/`_filas_de` (ahora indexan por `(FDD, row_id)`, único en todo el dataset, en vez de un `RangeIndex` nuevo por llamada). Ninguna tabla ni figura de V3 cambió — el riesgo era real mirando hacia V4, no un error ya presente en los resultados ya comprometidos.
 
 ## 7. Archivos generados en este bloque
 
@@ -76,4 +80,4 @@ Patrón: 9 clases × (L−1) por partición (=train o val o test), más 1×(L−
 
 ## 8. Decisiones registradas
 
-`ops/decision_log.md`: D-V3-011 (transformadores, `Temp_Diff_Max`), D-V3-012 (ventanas causales, advertencia de aliasing), D-V3-013 (`S_FASE`, advertencia de aliasing), D-V3-014 (serialización).
+`ops/decision_log.md`: D-V3-011 (transformadores, `Temp_Diff_Max`), D-V3-012 (ventanas causales, advertencia de aliasing), D-V3-013 (`S_FASE`, advertencia de aliasing), D-V3-014 (serialización), D-V3-015 (ventanas seguras con varias corridas, corrección previa a V4).

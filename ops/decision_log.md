@@ -1509,3 +1509,17 @@ Se verificó, antes de comprometer, que solo cambiaron las dos figuras señalada
 **Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-015 — Corrección de riesgo en `CausalWindow.transform` antes de V4: seguro con varias corridas a la vez
+
+**Fecha:** 2026-12-01
+**Decisión:** El autor señala, antes de empezar V4 (donde se entrena con todas las clases juntas), un riesgo en `CausalWindow.transform()` (`src/features_v3.py`): ordenaba por `row_id` y abría sub-segmento nuevo solo con la columna `discontinuidad`; si recibía filas de varias corridas a la vez, las mezclaría, porque `row_id` reinicia en 1 para cada archivo. Se corrige:
+
+1. **`run_id` es obligatorio**: si falta la columna, `transform()` lanza `ValueError` con mensaje explícito, en vez de producir un resultado silenciosamente incorrecto.
+2. Dentro de cada `run_id`, se ordena por `row_id` y se abre un sub-segmento nuevo cuando: (a) hay un salto en `row_id` (`actual − anterior ≠ 1`, que indica un límite de partición o una brecha con filas intermedias ausentes), o (b) la fila está marcada `discontinuidad` (V1). Ninguna ventana cruza ninguno de los dos casos.
+3. El resultado se construye sobre un índice posicional propio (0…n−1) y se **reetiqueta** al final con el índice original de `X` por posición (no por búsqueda de etiqueta), por lo que es seguro aunque `X.index` tenga etiquetas repetidas (riesgo adicional encontrado al escribir las pruebas: las funciones `filas_de`/`_filas_de`, que antes hacían `reset_index()` a un `RangeIndex` nuevo en cada llamada, producían índices duplicados al concatenar varias clases — corregido también: ahora su índice es `(FDD, row_id)`, único en todo el dataset).
+
+**Pruebas agregadas** (`tests/test_features_v3.py`, 4 nuevas, 10 en total en este archivo): `transform()` exige `run_id` (lanza `ValueError` si falta); con una entrada que mezcla F0+F1+F2 (orden barajado), cada clase obtiene exactamente el mismo resultado que transformándola sola; con train+val de una misma corrida (F0, no contiguos) en una sola llamada, la brecha entre ellos sigue bloqueando la ventana (las primeras L−1 filas de val siguen inválidas); el resultado sobre una entrada combinada (3 clases × train/val, orden barajado) es idéntico, fila por fila, al de transformar cada corrida y partición por separado. Las 24 pruebas anteriores (V0–V3) siguen en PASS; **28/28 en total**. Se verificó que `src/v3_variables.py` reproduce exactamente las mismas tablas que antes de esta corrección (sin diferencias), porque ese script nunca combinaba varias clases en una sola llamada a `CausalWindow.transform()` — el riesgo era real mirando hacia V4, no un error ya presente en los resultados de V3.
+**Autorizado por:** Autor (instrucción explícita); ejecutado por Ingeniero de pipeline.
+
+---

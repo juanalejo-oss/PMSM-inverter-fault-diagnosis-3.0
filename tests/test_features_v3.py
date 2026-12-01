@@ -38,7 +38,12 @@ def _filas_de(dataset_v3, manifiesto, particion, pliegue, clase=None):
     if clase is not None:
         sel = sel[sel["clase"] == clase]
     idx = list(zip(sel["clase"], sel["row_id"]))
-    return dataset_v3.set_index(["FDD", "row_id"]).loc[idx].reset_index()
+    out = dataset_v3.set_index(["FDD", "row_id"]).loc[idx].reset_index()
+    # Indice = (FDD, row_id): unico en TODO el dataset (nunca colisiona al
+    # concatenar varias clases/particiones), a diferencia de un RangeIndex
+    # fresco por llamada (D-V3-015).
+    out.index = pd.MultiIndex.from_frame(out[["FDD", "row_id"]])
+    return out
 
 
 def test_alterar_validacion_no_cambia_parametros_ajustados(dataset_v3, manifiesto):
@@ -134,3 +139,70 @@ def test_ventana_no_cruza_limite_de_particion(dataset_v3, manifiesto):
         "Las primeras L-1 filas de validation deben quedar invalidas: "
         "la ventana no debe completarse con filas de train"
     )
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# D-V3-015 - CausalWindow.transform() seguro con varias corridas y/o
+# particiones no contiguas en una misma llamada (riesgo corregido a
+# solicitud del autor antes de V4, donde se entrena con todas las clases).
+# ══════════════════════════════════════════════════════════════════════════
+
+def test_transform_exige_run_id(dataset_v3, manifiesto):
+    seg = _filas_de(dataset_v3, manifiesto, "train", "1", clase="F0")
+    cw = CausalWindow(L=10).fit(seg)
+    with pytest.raises(ValueError):
+        cw.transform(seg.drop(columns=["run_id"]))
+
+
+def test_ventana_no_mezcla_corridas_distintas(dataset_v3, manifiesto):
+    tramos = {cls: _filas_de(dataset_v3, manifiesto, "train", "1", clase=cls) for cls in ["F0", "F1", "F2"]}
+    combinado = pd.concat(tramos.values()).sample(frac=1.0, random_state=0)  # mezclado deliberadamente
+
+    cw = CausalWindow(L=10).fit(combinado)
+    out_combinado = cw.transform(combinado)
+
+    for cls, seg in tramos.items():
+        out_cls_desde_combinado = out_combinado.loc[seg.index]
+        out_cls_solo = cw.transform(seg)
+        pd.testing.assert_frame_equal(
+            out_cls_desde_combinado.sort_index(), out_cls_solo.sort_index(),
+            check_like=False,
+        )
+
+
+def test_ventana_no_cruza_brecha_train_val_misma_corrida(dataset_v3, manifiesto):
+    train_p1 = _filas_de(dataset_v3, manifiesto, "train", "1", clase="F0")
+    val_p1 = _filas_de(dataset_v3, manifiesto, "val", "1", clase="F0")
+    combinado = pd.concat([train_p1, val_p1])  # misma corrida, NO contiguos (falta la brecha G)
+
+    cw = CausalWindow(L=10).fit(combinado)
+    out = cw.transform(combinado)
+    out_val = out.loc[val_p1.index]
+
+    # Las primeras L-1 filas de val deben seguir invalidas AUNQUE train venga
+    # justo antes en la misma llamada: el salto de row_id debe detectarse.
+    assert out_val.iloc[:9].isna().any(axis=1).all(), (
+        "La ventana cruzo la brecha train->val de la misma corrida (deberian "
+        "quedar invalidas las primeras L-1 filas de val)"
+    )
+    assert bool(filas_validas(out_val).iloc[9]), (
+        "La fila L-1=9 de val deberia volverse valida usando solo filas de val"
+    )
+
+
+def test_ventana_combinada_igual_a_corrida_por_corrida_y_particion(dataset_v3, manifiesto):
+    piezas = []
+    for cls in ["F0", "F1", "F2"]:
+        for particion in ["train", "val"]:
+            piezas.append(_filas_de(dataset_v3, manifiesto, particion, "1", clase=cls))
+    combinado = pd.concat(piezas).sample(frac=1.0, random_state=1)  # orden arbitrario
+
+    cw = CausalWindow(L=5).fit(combinado)
+    out_combinado = cw.transform(combinado)
+
+    for seg in piezas:
+        out_seg_individual = cw.transform(seg)
+        out_seg_desde_combinado = out_combinado.loc[seg.index]
+        pd.testing.assert_frame_equal(
+            out_seg_desde_combinado.sort_index(), out_seg_individual.sort_index(),
+        )

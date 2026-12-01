@@ -177,13 +177,24 @@ class CausalWindow(BaseEstimator, TransformerMixin):
     ventana CAUSAL de longitud L terminando en la fila actual (solo pasado).
 
     Sin parametros que ajustar con train (no hay referencia externa): fit()
-    solo registra nombres/unidades. Debe aplicarse SOLO a filas de una
-    misma clase/corrida y una misma particion contigua (quien llama a
-    transform() es responsable de pasar un segmento ya correcto); dentro de
-    ese segmento, esta clase respeta ademas las discontinuidades marcadas
-    en V1 (columna 'discontinuidad'): ninguna ventana las cruza. Las
-    primeras L-1 filas de cada sub-segmento quedan en NaN (se descartan
-    aguas abajo, ver filas_validas()).
+    solo registra nombres/unidades.
+
+    D-V3-015 (correccion de riesgo, 2026-12-01): transform() es seguro para
+    CUALQUIER entrada, incluida una que mezcle varias corridas (run_id) o
+    varias particiones no contiguas de una misma corrida (p.ej. train+val
+    con la brecha G quitada en medio). Exige la columna 'run_id' (lanza
+    ValueError si falta: antes, con filas de varias clases a la vez -- el
+    caso real de V4 al entrenar con todas las clases juntas -- las ventanas
+    podian mezclar corridas distintas, porque row_id reinicia en 1 para
+    cada una). Dentro de cada run_id, se abre un sub-segmento nuevo cuando:
+      (a) hay un salto en row_id (row_id actual - anterior != 1): indica un
+          limite de particion o una brecha (filas intermedias ausentes);
+      (b) la fila esta marcada 'discontinuidad' (V1, dt>0,3s dentro de
+          row_id contiguos).
+    Ninguna ventana cruza ninguno de los dos casos. Las primeras L-1 filas
+    de cada sub-segmento quedan en NaN (se descartan aguas abajo, ver
+    filas_validas()). El resultado se devuelve reindexado al indice
+    ORIGINAL de X, sin importar el orden de entrada.
 
     ADVERTENCIA (hallazgo D-V3-008, V2): estos estadisticos son una
     ENVOLVENTE LENTA muestreada de Ia/Ib, NO un valor eficaz (RMS) ni una
@@ -203,26 +214,50 @@ class CausalWindow(BaseEstimator, TransformerMixin):
         return self
 
     def transform(self, X):
-        Xs = X.sort_values("row_id") if "row_id" in X.columns else X
-        if DISCONT_COL in Xs.columns:
-            subseg = Xs[DISCONT_COL].astype(int).cumsum()
-        else:
-            subseg = pd.Series(0, index=Xs.index)
-        out = pd.DataFrame(index=Xs.index)
-        for c in PRED_COLS:
-            g = Xs.groupby(subseg)[c]
-            out[f"{c}_media_L{self.L}"] = g.transform(lambda s: s.rolling(self.L, min_periods=self.L).mean())
-            out[f"{c}_std_L{self.L}"] = g.transform(lambda s: s.rolling(self.L, min_periods=self.L).std())
-            out[f"{c}_rango_L{self.L}"] = g.transform(
-                lambda s: s.rolling(self.L, min_periods=self.L).apply(lambda w: w.max() - w.min(), raw=True))
-            out[f"{c}_diff_L{self.L}"] = g.transform(lambda s: s.diff())
-        # La diferencia con la lectura anterior solo tiene sentido como parte
-        # del vector de ventana una vez que el resto de estadisticos ya es
-        # valido (misma regla L-1 para las 4 columnas del canal).
-        for c in PRED_COLS:
-            mask_invalido = out[f"{c}_media_L{self.L}"].isna()
-            out.loc[mask_invalido, f"{c}_diff_L{self.L}"] = np.nan
-        return out.reindex(X.index)
+        if "run_id" not in X.columns:
+            raise ValueError(
+                "CausalWindow.transform requiere la columna 'run_id' (identifica la "
+                "corrida de cada fila); sin ella no se puede garantizar que la ventana "
+                "no mezcle corridas distintas (D-V3-015)."
+            )
+        # Se trabaja sobre un indice posicional propio (0..n-1), sin asumir
+        # que X.index sea unico: X puede venir de concatenar varias
+        # llamadas anteriores (p.ej. train+val de varias clases en V4), lo
+        # que puede producir etiquetas de indice repetidas. Al final se
+        # reasignan las etiquetas ORIGINALES de X, en el mismo orden de
+        # filas (asignacion posicional, no una busqueda por etiqueta), por
+        # lo que duplicados en X.index nunca rompen el resultado.
+        Xw = X.reset_index(drop=True)
+        piezas = []
+        for _, grupo in Xw.groupby("run_id", sort=False):
+            g = grupo.sort_values("row_id")
+            salto_row_id = g["row_id"].diff().fillna(1) != 1  # limite de particion o brecha
+            if DISCONT_COL in g.columns:
+                disc = g[DISCONT_COL].astype(bool)
+            else:
+                disc = pd.Series(False, index=g.index)
+            subseg = (salto_row_id | disc).cumsum()
+
+            out_g = pd.DataFrame(index=g.index)
+            for c in PRED_COLS:
+                gg = g.groupby(subseg)[c]
+                out_g[f"{c}_media_L{self.L}"] = gg.transform(lambda s: s.rolling(self.L, min_periods=self.L).mean())
+                out_g[f"{c}_std_L{self.L}"] = gg.transform(lambda s: s.rolling(self.L, min_periods=self.L).std())
+                out_g[f"{c}_rango_L{self.L}"] = gg.transform(
+                    lambda s: s.rolling(self.L, min_periods=self.L).apply(lambda w: w.max() - w.min(), raw=True))
+                out_g[f"{c}_diff_L{self.L}"] = gg.transform(lambda s: s.diff())
+            # La diferencia con la lectura anterior solo tiene sentido como
+            # parte del vector de ventana una vez que el resto de
+            # estadisticos ya es valido (misma regla L-1 para las 4
+            # columnas del canal).
+            for c in PRED_COLS:
+                mask_invalido = out_g[f"{c}_media_L{self.L}"].isna()
+                out_g.loc[mask_invalido, f"{c}_diff_L{self.L}"] = np.nan
+            piezas.append(out_g)
+        out = pd.concat(piezas) if piezas else pd.DataFrame(columns=self.columnas_salida_)
+        out = out.reindex(Xw.index)  # Xw.index (0..n-1) es siempre unico
+        out.index = X.index  # reetiquetado posicional a los indices originales de X
+        return out
 
 
 def filas_validas(df_transformado):
