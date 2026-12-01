@@ -1471,3 +1471,41 @@ Se verificó, antes de comprometer, que solo cambiaron las dos figuras señalada
 **Autorizado por:** Autor (solicitud explícita); ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-011 — V3 PASO 1 y 2: transformadores de los 14 conjuntos de variables, `Temp_Diff_Max`
+
+**Fecha:** 2026-12-01
+**Decisión:** Se crea `src/features_v3.py` con transformadores compatibles con scikit-learn (`BaseEstimator`/`TransformerMixin`, `.fit`/`.transform`) para los 14 conjuntos de la tabla 4.2 del protocolo v3 (`S_WIN_L` se instancia para L=5,10,20, quedando 16 objetos registrados en `CONJUNTOS`). Los conjuntos sin parámetros (`S_RAW`…`S_T3`, `S_TREL`, `S_ELEC_TREL`, `S_CTRL`, `S_WIN_L`) no dependen de qué partición reciban; los que sí tienen parámetros (`S_HIST`, `S_FASE`) se ajustan en `src/v3_variables.py` **solo con el entrenamiento de cada pliegue** (1, 2 y 3 por separado), y el ajuste del pliegue 3 es el que se aplica al bloque de prueba (consistente con D-F5-004/REV-GM: "los modelos finales se entrenan con el entrenamiento del pliegue 3").
+
+**`Temp_Diff_Max` (S_HIST):** `T_ref = max(mediana(T1,T2,T3 | F0, train))`; `Temp_Diff_Max = T_ref − min(T1,T2,T3)`. Verificación de signo (NTC inverso: mayor temperatura ⇒ menor cuenta ADC): `min(T1,T2,T3)` selecciona siempre el sensor más caliente; `T_ref−min(...)` crece con el calentamiento. Verificado numéricamente sobre F8 (pliegue 3, validation): T3 medio=362,3 (bajo), `Temp_Diff_Max` medio=150,7 (alto) — **signo consistente**. `T_ref` por pliegue: 514 (p1), 514 (p2), 513 (p3) — estable entre pliegues (`v3_temp_diff_max_constantes.csv`).
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-012 — V3 PASO 3: ventanas causales `S_WIN_L` — filas perdidas y advertencia de aliasing (sin cambiar el protocolo)
+
+**Fecha:** 2026-12-01
+**Decisión:** `CausalWindow` (L=5,10,20) calcula media/desviación estándar/rango/diferencia-con-anterior sobre una ventana causal, dentro de cada segmento de partición y respetando las discontinuidades marcadas en V1 (nunca cruza la discontinuidad de F6, `row_id`=148, dt=3,921s, ni un límite de partición — verificado en `tests/test_features_v3.py`). Filas perdidas (primeras L−1 de cada sub-segmento, suma sobre las 9 clases, los 3 pliegues de desarrollo y el bloque de prueba, `v3_ventanas_filas_perdidas.csv`): **L=5 → 264 filas; L=10 → 594 filas; L=20 → 1254 filas.**
+
+**A solicitud del autor, y SIN cambiar ninguna fórmula del protocolo:** dado el hallazgo de V2 (D-V3-008 — Ia e Ib muestran ACF periódica, periodo ~46 muestras, compatible con *aliasing* de la frecuencia eléctrica real del motor, muestreo efectivo ~9,9 Hz), se documenta explícitamente en `src/features_v3.py` (docstring de `CausalWindow`) y en `docs/variables_v3.md` que los 4 estadísticos de `S_WIN_L` son una **envolvente lenta muestreada** de la señal, **no un valor eficaz (RMS)** ni una reconstrucción de la forma de onda real: con L≤20, muy por debajo del periodo observado (~46), la ventana no puede resolver un ciclo completo de esa periodicidad. No se modifica ninguna ecuación ni ningún parámetro del protocolo por este hallazgo; solo se corrige cómo deben **leerse** sus salidas.
+**Autorizado por:** Autor (instrucción explícita); ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-013 — V3 PASO 4: `S_FASE` (Ic_est, Clarke) — supuestos y advertencia de aliasing (sin cambiar el protocolo)
+
+**Fecha:** 2026-12-01
+**Decisión:** `FaseClarke` implementa exactamente las ecuaciones del protocolo §4.4: `offset_Ia`, `offset_Ib` = mediana de F0 en el entrenamiento (por pliegue); `Ia_c = Ia−offset_Ia`; `Ib_c = Ib−offset_Ib`; `Ic_est = −(Ia_c+Ib_c)`; `i_α = Ia_c`; `i_β = (Ia_c+2·Ib_c)/√3`. Constantes por pliegue en `v3_fase_constantes.csv` (`offset_Ia`≈531-532, `offset_Ib`≈389-393 cuentas). Supuestos ya declarados por el protocolo: sistema trifásico de 3 hilos sin secuencia cero; lecturas secuenciales (un solo ADC multiplexado, `code/dataAcq.cpp`), no simultáneas.
+
+**A solicitud del autor, y SIN cambiar ninguna fórmula del protocolo:** se documenta explícitamente (docstring de `FaseClarke` y `docs/variables_v3.md`) que, dado el hallazgo de aliasing de D-V3-008, `Ic_est`, `i_α` e `i_β` se calculan sobre muestras **secuenciales Y submuestreadas** de Ia/Ib: **no representan la corriente instantánea real de la fase C ni una forma de onda trifásica fiel**, sino una reconstrucción algebraica a partir de lecturas ya aliasadas. Útiles como *feature* adicional para clasificación, no como medición física de la fase C. No se modifica ninguna ecuación ni ningún parámetro del protocolo por este hallazgo.
+**Autorizado por:** Autor (instrucción explícita); ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-014 — V3 PASO 5: serialización de constantes, columnas y unidades
+
+**Fecha:** 2026-12-01
+**Decisión:** `outputs/v3/features/constantes_transformadores.json` documenta, para los 16 conjuntos registrados (14 de la tabla 4.2, `S_WIN_L` desagregado en L=5/10/20), sus columnas de entrada/salida (orden), unidades, y — para `S_HIST`/`S_FASE` — las constantes ajustadas por cada uno de los 3 pliegues. Los conjuntos sin parámetros declaran explícitamente `"constantes": "ninguna (transformador sin parámetros ajustados con train)"`.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
