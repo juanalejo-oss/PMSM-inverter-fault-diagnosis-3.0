@@ -45,7 +45,7 @@ A nivel de las 9 clases, S_CTRL (t_s solo) tiene macro-F1(T3)=0,093 (validación
 | F7 | 25,4% | 29,1% |
 | F8 | 4,7% | 2,8% |
 
-**El recall de OC, SC y Térmica es 0; el F1 de la familia Normal (0,835) refleja que el modelo predice casi siempre Normal. El tiempo por sí solo no discrimina fallas; no hay evidencia de confusión de sesión con este control.**
+**El recall de OC, SC y Térmica es 0; el F1 de la familia Normal (0,835) refleja que el modelo predice F0 en ~57% de las filas y F7 en 25–29%, sin acertar ninguna fila de las familias OC, SC ni Térmica. El tiempo por sí solo no discrimina fallas; no hay evidencia de confusión de sesión con este control.**
 
 ## 4. Importancia por permutación agrupada por familia (validación-pliegue3, modelo congelado, `v6_importancia.csv`)
 

@@ -25,6 +25,8 @@ Políticas P1 (argmax) y P2 (score=1−P(F0), umbral empírico) del modelo elegi
 
 **Figura `v8_puntos_operativos`** (ROC con los puntos P1 ○ / P2 □ marcados, y zoom de la región FAR-recall operativa): P1 se mantiene cerca de la rodilla de la curva ROC en ambos bloques; P2 se desplaza muy a la derecha en prueba (FAR>40%, fuera de la región de FAR bajo), claramente separado de su posición en validación y de P1.
 
+**Interpretación (D40):** el umbral empírico P2 no se transfiere del bloque de calibración al bloque final sin recalibración; por eso P1 se mantiene como política principal y P2 se reporta como limitación (observación D40).
+
 ## 3. Pruebas
 
 ```
