@@ -27,11 +27,25 @@ Matrices de confusión T3 por conjunto y bloque: `outputs/v3/v6_matrices/{conjun
 
 **¿Cuánto del desempeño en T4 (F0–F5) se conserva sin variables térmicas?** S_ELEC retiene **72,4%** (validación) / **78,5%** (prueba) del macro-F1(T4) de S_RAW; S_CORR retiene **79,0%** (validación) / **80,7%** (prueba). No se atribuye la diferencia restante a una causa específica (no se aisló el efecto de cada señal individual dentro del grupo eléctrico).
 
-Por familia (F1 medio, validación-pliegue3): S_TABS (solo térmicas) ya alcanza F1=1,000 en Thermal y F1=0,911 en OC, 0,947 en SC — **sorprendentemente alto para una familia que su nombre no indica** (OC/SC son fallas eléctricas, no térmicas); esto es una observación descriptiva, no una explicación causal (no se aisló si la temperatura covaría con la falla eléctrica por el propio diseño del banco, o por otra razón).
+Por familia (F1 medio, validación-pliegue3): S_TABS (solo térmicas) ya alcanza F1=1,000 en Thermal y F1=0,911 en OC, 0,947 en SC. **Solo con las temperaturas se obtiene un macro-F1 de 0,96/0,90 (validación/prueba).** Como cada clase corresponde a una única corrida con su propio nivel térmico, este resultado no permite separar la información de la falla de la información de la corrida (limitación de clase = sesión).
 
 ## 3. Control negativo S_CTRL (PASO 5)
 
-A nivel de las 9 clases, S_CTRL (t_s solo) tiene macro-F1(T3)=0,093 (validación) / 0,090 (prueba) con **FAR=0%** — un desempeño **bajo**, no la señal de "desempeño alto" que el protocolo pide documentar como confusión de sesión. **Sin embargo**, a nivel de familia, el F1 de "Normal" (F0 vs. el resto) con S_CTRL es **0,835** — mucho más alto que el macro-F1 global de 0,093 (`v6_ablacion_por_familia.csv`). Esto es compatible con que cada clase es una corrida de duración propia y t_s puede, por sí solo, distinguir "dentro del rango de duración típico de F0" de "fuera de ese rango", sin que eso implique que t_s sea una señal diagnóstica válida. Se documenta como observación de posible artefacto de sesión, sin atribuir causa, y **no se usa t_s en ningún modelo final**.
+A nivel de las 9 clases, S_CTRL (t_s solo) tiene macro-F1(T3)=0,093 (validación) / 0,090 (prueba) con **FAR=0%**. Distribución de las predicciones (`v6_ctrl_predicciones.csv`):
+
+| Clase predicha | Validación-pliegue3 | Prueba |
+|---|---:|---:|
+| F0 | 57,3% | 57,9% |
+| F1 | 0,6% | 1,9% |
+| F2 | 7,3% | 3,8% |
+| F3 | 0,0% | 0,0% |
+| F4 | 0,0% | 0,0% |
+| F5 | 0,0% | 0,0% |
+| F6 | 4,8% | 4,5% |
+| F7 | 25,4% | 29,1% |
+| F8 | 4,7% | 2,8% |
+
+**El recall de OC, SC y Térmica es 0; el F1 de la familia Normal (0,835) refleja que el modelo predice casi siempre Normal. El tiempo por sí solo no discrimina fallas; no hay evidencia de confusión de sesión con este control.**
 
 ## 4. Importancia por permutación agrupada por familia (validación-pliegue3, modelo congelado, `v6_importancia.csv`)
 
@@ -41,7 +55,7 @@ A nivel de las 9 clases, S_CTRL (t_s solo) tiene macro-F1(T3)=0,093 (validación
 | corrientes (Ia,Ib) | 0,106 (0,9814→0,876) | 0,002 |
 | bus (VDC,IDC,VD) | −0,001 (sin caída) | −0,001 (sin caída) |
 
-Baseline (sin permutar) = 0,9814. 30 repeticiones por grupo y variante. **Observación, sin atribuir causa:** la variante por bloques (permuta el orden de bloques de 10 filas dentro de cada clase, no las filas individuales) produce caídas ≈0 en los tres grupos, mientras que la variante simple (permutación de filas independiente) sí produce caídas grandes en térmicas y corrientes. Esto es compatible con una autocorrelación fuerte dentro de cada clase (ya documentada en D-V3-008): un bloque de 10 filas permutado sigue perteneciendo a la distribución de esa misma clase, por lo que apenas se pierde la señal relevante para distinguirla de las demás. No se interpretan como causalidad y no suman 1 entre grupos.
+Baseline (sin permutar) = 0,9814. 30 repeticiones por grupo y variante. **Como los bloques se permutan dentro de cada clase, los valores de cada variable no cambian de clase; por construcción, esta variante no puede romper la relación variable–etiqueta y su caída ≈0 no mide la importancia. Solo se reporta como verificación metodológica; la importancia se lee con la variante simple, con la advertencia de la autocorrelación (D-V3-008).** No se interpretan como causalidad y no suman 1 entre grupos.
 
 ## 5. Historia térmica por corrida y D-V3-026 (`v6_historia_termica.csv`, figura `v6_historia_termica`)
 
@@ -64,18 +78,17 @@ F6–F8 (fallas térmicas) muestran las pendientes más pronunciadas de las 9 co
 ## 6. Qué se puede y qué no se puede concluir
 
 **Se puede concluir (descriptivamente, dentro de este dataset y protocolo):**
-- Las variables térmicas (S_TABS) por sí solas alcanzan un desempeño multiclase alto (macro-F1 0,96/0,90), y su ausencia (S_ELEC, S_CORR) retiene solo 72–81% del desempeño de S_RAW en T4 (F0–F5).
-- Bajo la variante simple de permutación, las variables térmicas producen la mayor caída de macro-F1; bajo la variante por bloques (que respeta la autocorrelación dentro de cada clase), las tres caídas son casi nulas.
-- S_CTRL (t_s solo) tiene un desempeño multiclase global bajo, pero un desempeño binario (familia Normal) notablemente más alto que el global.
+- Las variables térmicas (S_TABS) por sí solas alcanzan un macro-F1 de 0,96/0,90; como cada clase es una única corrida con su propio nivel térmico, esto no separa la información de la falla de la información de la corrida (limitación de clase = sesión). Su ausencia (S_ELEC, S_CORR) retiene solo 72–81% del desempeño de S_RAW en T4 (F0–F5).
+- Bajo la variante simple de permutación, las variables térmicas producen la mayor caída de macro-F1. La variante por bloques, al permutar solo dentro de cada clase, no puede romper la relación variable–etiqueta por construcción; sus caídas ≈0 son una verificación metodológica, no una medida de importancia.
+- S_CTRL (t_s solo) predice F0 o F7 (las dos corridas más largas) la mayor parte del tiempo, nunca F3/F4/F5, y tiene recall=0 en OC, SC y Térmica: el tiempo por sí solo no discrimina fallas; no hay evidencia de confusión de sesión con este control.
 - La corrida de F0 muestra un cambio de régimen en Ia/Ib/T1 a lo largo del tiempo (D-V3-026); F1 y F2 no lo muestran.
 - F6–F8 muestran las pendientes térmicas más pronunciadas de las 9 corridas.
 
 **No se puede concluir:**
 - **Ninguna causa** para las diferencias observadas (ablación, importancia por permutación, estacionariedad de F0, pendientes térmicas): el diseño del experimento no aísla mecanismos físicos ni de instrumentación — solo se describen patrones.
-- **Que las variables térmicas "causen" o "expliquen" las fallas eléctricas** (OC/SC): su alto desempeño en S_TABS es una covariación observada en este dataset, no una relación causal establecida.
-- **Que la importancia por permutación sume una fracción interpretable del desempeño total**: las caídas no suman 1 entre grupos, y la magnitud depende fuertemente de la variante (simple vs. por bloques).
+- **Que las variables térmicas "causen" o "expliquen" las fallas eléctricas** (OC/SC): su alto desempeño en S_TABS es una covariación observada en este dataset (clase = sesión), no una relación causal establecida.
+- **Que la importancia por permutación sume una fracción interpretable del desempeño total**: las caídas no suman 1 entre grupos, y la magnitud depende fuertemente de la variante (simple vs. por bloques, que mide cosas distintas por diseño).
 - **Generalización a otro banco, otro régimen de operación o a condiciones no representadas en estas 9 corridas** (fuera de alcance, igual que en V0–V5).
-- **Que S_CTRL demuestre un confound que invalide el modelo final**: S_RAW nunca incluye t_s como predictor; la observación de la familia Normal es una señal de alerta documentada, no un hallazgo que cambie el modelo congelado.
 
 ## 7. Pruebas y registro
 
@@ -83,4 +96,4 @@ F6–F8 (fallas térmicas) muestran las pendientes más pronunciadas de las 9 co
 51 passed
 ```
 
-Sin pruebas nuevas (cálculos descriptivos y de ablación; verificados por la reproducción exacta de S_RAW contra D-V3-023/024, ver sección 1). `ops/decision_log.md`: fila nueva en "Historial de aperturas del bloque de prueba"; **D-V3-026** (observación de no estacionariedad de F0, con tabla de deciles) y **D-V3-027** (resultados completos de la ablación). Ningún artefacto congelado en V4 se modificó.
+Sin pruebas nuevas (cálculos descriptivos y de ablación; verificados por la reproducción exacta de S_RAW contra D-V3-023/024, ver sección 1). `ops/decision_log.md`: filas nuevas en "Historial de aperturas del bloque de prueba" (una por conjunto evaluado en prueba); **D-V3-026** (observación de no estacionariedad de F0, con tabla de deciles); **D-V3-027** (resultados completos de la ablación); **D-V3-029** (correcciones de reporte de este documento: distribución de predicciones de S_CTRL, alcance real de la variante por bloques de la importancia por permutación, y eliminación de lenguaje que sugería sorpresa o causalidad en S_TABS). Ningún artefacto congelado en V4 se modificó.

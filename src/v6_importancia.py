@@ -12,15 +12,22 @@ Variante simple: se permuta la fila (orden) de las columnas del grupo de
 forma independiente entre si -- la asociacion fila-a-fila con las demas
 variables y con la etiqueta se rompe por completo.
 
-Variante por bloques: respeta la autocorrelacion temporal dentro de cada
-clase. Se construyen bloques CONTIGUOS de longitud L=10 (misma longitud de
-bloque que se obtuvo para TODAS las clases en el bootstrap de la seccion
-7.3, V5, `v5_bootstrap.csv`), DENTRO de cada clase (cada clase = una
-corrida, con su propio regimen fisico; no se mezclan bloques entre
-clases), y se permuta el ORDEN de esos bloques (el contenido interno de
-cada bloque no se reordena). Implementacion documentada: el protocolo no
-precisa como tratar el limite entre clases dentro de val_pliegue3, que es
-la union de 9 corridas distintas.
+Variante por bloques: se construyen bloques CONTIGUOS de longitud L=10
+(misma longitud de bloque que se obtuvo para TODAS las clases en el
+bootstrap de la seccion 7.3, V5, `v5_bootstrap.csv`), DENTRO de cada
+clase (no se mezclan bloques entre clases), y se permuta el ORDEN de esos
+bloques (el contenido interno de cada bloque no se reordena).
+IMPORTANTE (corregido en D-V3-029): como los bloques se permutan DENTRO
+de cada clase, los valores de la variable en cada fila nunca cambian de
+clase -- por construccion, esta variante no puede romper la relacion
+variable-etiqueta, y una caida ~0 no mide la importancia de la variable.
+Se reporta solo como verificacion metodologica (contraste con la
+variante simple); la importancia real se lee con la variante simple,
+con la advertencia de que la fuerte autocorrelacion intra-clase (D-V3-008)
+puede hacer que la permutacion simple tambien subestime la importancia
+de forma distinta. Implementacion documentada: el protocolo no precisa
+como tratar el limite entre clases dentro de val_pliegue3, que es la
+union de 9 corridas distintas.
 
 No suman 1 entre grupos y NO se interpretan como causalidad (protocolo
 Sec. 9).
