@@ -1613,3 +1613,48 @@ Se verificó, antes de comprometer, que solo cambiaron las dos figuras señalada
 **Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-022 — Corrección de la implementación de la regla de selección (§5.3), antes de abrir el bloque de prueba
+
+**Fecha:** 2026-12-01
+**Decisión:** Se corrige la implementación de la regla 5.3, que aplicaba una banda de equivalencia sobre 27 configuraciones en lugar de la comparación líder–segunda escrita en el protocolo. La afirmación "exactamente como está escrita" de D-V3-017 no era correcta. La corrección se hace ANTES de abrir el bloque de prueba. Se informa además, de forma descriptiva, que bajo la interpretación de banda el elegido habría sido HistGradientBoosting (0,9780; FAR 1,18 %).
+
+`src/v4_seleccion.py::aplicar_regla_seleccion()` ahora compara **únicamente** el líder (mayor macro-F1(T3) entre las configuraciones que cumplen la restricción) contra la **segunda** (la siguiente en macro-F1(T3)): si `macro_f1(líder) − macro_f1(segunda) < std_entre_pliegues(líder)`, se consideran equivalentes y gana la de menor FAR(T1) (luego, si persiste el empate, la de menor tiempo de ajuste); si no, gana el líder directamente. Ninguna otra configuración participa en el desempate (a diferencia de la cascada anterior, que sí dejaba competir a configuraciones más alejadas).
+
+**Nuevo resultado:**
+
+| | Antes (D-V3-017, banda — YA NO VIGENTE) | Ahora (D-V3-022, líder-segunda) |
+|---|---|---|
+| Modelo elegido | HistGradientBoosting `{lr:0,1, nodes:31, leaf:20, l2:0, iter:300}` | **RandomForest `{max_depth:None, min_samples_leaf:1, max_features:sqrt}`** |
+| macro-F1(T3) | 0,9780 | **0,9811** |
+| FAR(T1) | 1,18% | 1,77% |
+| Competidor principal | RandomForest (0,9811) | **HistGradientBoosting `{lr:0,1, nodes:15, leaf:20, l2:1, iter:100}` (0,9800)** |
+
+El líder (RandomForest) ya tenía menor FAR que la segunda configuración (también RandomForest, 0,9807/FAR 1,83%) dentro del margen de equivalencia (std=0,004346), por lo que gana directamente sin necesidad de desempate adicional — coincide exactamente con lo esperado por el autor.
+
+**Pruebas agregadas:** `tests/test_seleccion_v3.py` (6 casos sintéticos + 1 con los datos reales de `v4_busqueda_completa.csv`): el líder gana cuando la diferencia con la segunda supera su margen; la segunda gana por menor FAR dentro del margen; el líder retiene el empate si ya tiene menor FAR; desempate por tiempo de ajuste si el FAR empata; una tercera configuración lejana (aunque tenga el FAR más bajo de todas) nunca puede ganar, porque la regla solo compara líder vs. segunda; y el caso real reproduce exactamente RandomForest como elegido.
+
+**Enmienda registrada** en `ops/protocolo_v3.md` §13 (no se cambia el texto de §5.3, se corrige su implementación), con "¿Se había abierto el bloque de prueba? **No**". Nuevo hash de `ops/protocolo_v3.md` tras esta enmienda: `9947a5b9e20ec56dd60c88fc5ff4d57b6d57cdcbc4ab974b260b7e7fd9085a03`.
+
+**Consecuencia:** se repiten los pasos 5–8 de V4 (comparaciones, tareas, detectores sin cambios, modelos finales) con el nuevo modelo elegido (RandomForest) y su nuevo competidor (HistGradientBoosting), y se vuelve a congelar con hashes nuevos — ver D-V3-023.
+**Autorizado por:** Autor (instrucción explícita, con el resultado esperado verificado exactamente); ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-023 — RECONGELAMIENTO con el modelo corregido (RandomForest), antes de abrir el bloque de prueba
+
+**Fecha:** 2026-12-01
+**Decisión:** Tras D-V3-022, se repiten los pasos 5–8 de V4 con el nuevo modelo elegido (RandomForest `{max_depth:None, min_samples_leaf:1, max_features:sqrt}`) y su nuevo competidor (HistGradientBoosting `{lr:0,1, nodes:15, leaf:20, l2:1, iter:100}`). **No se repite la búsqueda en rejilla** (`v4_busqueda_completa.csv` no cambia). Detectores de una clase y sus umbrales (D-V3-020) **no cambian** (no dependen del modelo supervisado elegido).
+
+**Comparaciones (PASO 5) repetidas:** ponderación (con peso 0,9811/FAR 1,77%; sin peso 0,9837/FAR 0,83%); conjuntos de variables (S_RAW=0,9811; S_WIN_20=0,9994 mejor; S_FASE=0,079 colapsa, igual patrón que antes); sensibilidad a G (G=25: 0,9824; G=50: 0,9811; G=100: 0,9339 — estable, cae en G=100 igual que antes); persistencia (k=1 ya cumple FAR≤5% con FAR=1,77%, igual conclusión).
+
+**Tareas (PASO 6) repetidas:** T1 FAR=1,77%/recall=99,84%; T2 macro-F1=0,9882; T4=0,970; T5=0,999 — prácticamente sin cambios frente a D-V3-019 (las referencias B0/B3/B4 no cambiaron; solo "elegido" ahora es RandomForest).
+
+**Modelos finales (PASO 8) recongelados** (`outputs/v3/models/`, `v4_modelos_hashes.csv`): `elegido_RF` (antes `competidor_RF` en D-V3-021 — **mismo hash, mismo modelo**, solo cambia de rol: `23c6b4cc4429bd51abb68e3c58391e4bca4641f6c94cc6402202f7c1acb26bc2`); `competidor_HGB` (hash nuevo, configuración distinta a la anterior: `a320b51e7e49e86d7e504dcf5f484804077356322b379b303c822458a4c22a92`). B0–B4 y los 3 detectores: mismos hashes que D-V3-021 (sin cambios). Se eliminan los archivos obsoletos `elegido_HGB.joblib` y `competidor_RF.joblib` (ya no corresponden a ningún rol vigente; sus hashes quedan documentados en D-V3-021 como registro histórico).
+
+**Variabilidad algorítmica (10 semillas) recalculada:** elegido (RandomForest) media=0,98126, std=0,000818 (variabilidad habitual de bootstrap); competidor (HistGradientBoosting) std=0,0 (sin variación a este tamaño de dataset) — los roles de variabilidad se intercambiaron exactamente respecto a D-V3-021, consistente con que son los mismos dos modelos, solo con los roles de "elegido"/"competidor" invertidos.
+
+**A partir de este commit, estos son los modelos, umbrales y configuraciones vigentes y CONGELADOS.** El congelamiento de D-V3-021 queda como registro histórico, explícitamente superado. `outputs/v3/RESUMEN_V4.md` se actualizó para reflejar únicamente el resultado corregido. **43/43 pruebas en PASS** (incluye las 6 nuevas de `tests/test_seleccion_v3.py`).
+**Autorizado por:** Autor, transmitiendo protocolo v3 (corrección propia); ejecutado por Ingeniero de pipeline.
+
+---

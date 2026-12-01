@@ -1,7 +1,16 @@
 """
-V4 PASO 4 - Regla de seleccion (protocolo_v3.md Sec. 5.3), aplicada
-EXACTAMENTE como esta escrita sobre las 58 configuraciones de
-v4_busqueda_completa.csv.
+V4 PASO 4 - Regla de seleccion (protocolo_v3.md Sec. 5.3).
+
+D-V3-022 (correccion, 2026-12-01): la version anterior (D-V3-017) aplicaba
+una CASCADA de desempates sobre las ~27-53 configuraciones que cumplian la
+restriccion, actualizando el campeon y el margen en cada paso. El texto del
+protocolo no dice eso: "Entre las configuraciones que cumplen la
+restriccion gana la de mayor macro-F1. Si la diferencia CON LA SEGUNDA es
+menor que la desviacion estandar entre pliegues del lider, se consideran
+equivalentes y se prefiere la de menor FAR; si persiste el empate, la de
+menor tiempo de entrenamiento." Es una comparacion LIDER CONTRA SEGUNDA
+unicamente (dos configuraciones), no una banda sobre todo el universo. Se
+corrige aqui, ANTES de abrir el bloque de prueba (V5 no se ha ejecutado).
 
 Interpretacion documentada (protocolo no lo precisa): "competidor
 principal" = la mejor configuracion de una familia de modelo DISTINTA a la
@@ -14,16 +23,35 @@ import pandas as pd
 
 from config_v3 import OUT_V3_TABLES
 
-MARGEN_POR_DEFECTO = None  # se usa el std del lider, no un margen fijo
-
 
 def aplicar_regla_seleccion(df, far_max=0.10, recall_min=0.95):
+    """D-V3-022: comparacion UNICAMENTE entre el lider (mayor macro-F1(T3))
+    y la segunda configuracion (la siguiente en macro-F1(T3)), nunca una
+    cascada sobre todo el universo."""
     df = df.copy()
     df["cumple_restriccion"] = (df["FAR_T1"] <= far_max) & (df["recall_falla_T1"] >= recall_min)
     universo = df[df["cumple_restriccion"]] if df["cumple_restriccion"].any() else df.copy()
     restriccion_cumplida = bool(df["cumple_restriccion"].any())
     ordenado = universo.sort_values("macro_f1_T3", ascending=False).reset_index(drop=True)
 
+    lider = ordenado.iloc[0]
+    campeon = lider
+    if len(ordenado) > 1:
+        segunda = ordenado.iloc[1]
+        margen = float(lider["std_macro_f1_T3"])
+        diff = float(lider["macro_f1_T3"] - segunda["macro_f1_T3"])
+        if diff < margen:  # equivalentes: decide FAR, luego tiempo de ajuste
+            if segunda["FAR_T1"] < lider["FAR_T1"]:
+                campeon = segunda
+            elif segunda["FAR_T1"] == lider["FAR_T1"] and segunda["fit_time_s"] < lider["fit_time_s"]:
+                campeon = segunda
+    return campeon, ordenado, restriccion_cumplida
+
+
+def _regla_banda_descriptiva(ordenado):
+    """Solo para comparacion descriptiva en el log (D-V3-022): reproduce la
+    interpretacion ANTERIOR (cascada/banda sobre todo el universo), que ya
+    no se usa para decidir. No se usa su resultado en ningun lado mas."""
     campeon = ordenado.iloc[0]
     margen = float(campeon["std_macro_f1_T3"])
     for i in range(1, len(ordenado)):
@@ -32,12 +60,12 @@ def aplicar_regla_seleccion(df, far_max=0.10, recall_min=0.95):
         if diff > margen:
             campeon = cand
             margen = float(campeon["std_macro_f1_T3"])
-        elif diff >= -margen:  # empate
+        elif diff >= -margen:
             if cand["FAR_T1"] < campeon["FAR_T1"]:
                 campeon = cand
             elif cand["FAR_T1"] == campeon["FAR_T1"] and cand["fit_time_s"] < campeon["fit_time_s"]:
                 campeon = cand
-    return campeon, ordenado, restriccion_cumplida
+    return campeon
 
 
 def main():
@@ -67,6 +95,12 @@ def main():
     print("Restriccion (FAR<=10% y recall>=95%) cumplida:", restriccion_cumplida)
     print("Competidor principal:", resumen["modelo_competidor"], resumen["parametros_competidor"],
           f"macro_f1_T3={resumen['macro_f1_T3_competidor']:.4f}")
+
+    campeon_banda = _regla_banda_descriptiva(ordenado)
+    print(f"\n(Descriptivo, D-V3-022 -- NO se usa para decidir) Bajo la interpretacion de banda "
+          f"anterior (D-V3-017), el elegido habria sido: {campeon_banda['modelo']} "
+          f"{campeon_banda['parametros']} (macro_f1_T3={campeon_banda['macro_f1_T3']:.4f}, "
+          f"FAR_T1={campeon_banda['FAR_T1']:.4f})")
     print("\nGuardado: v4_seleccion.json, v4_seleccion_top10.csv")
 
 
