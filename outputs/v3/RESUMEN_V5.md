@@ -31,7 +31,17 @@ Todas las filas se evaluaron (`n_filas_no_disponible`=0 salvo B2, que tiene 81 f
 | Recall de falla | 99,83% (≈99,8%) | 99,85% |
 | Filas de prueba | 2003 | 2182 |
 
-**El bloque de prueba v3 contiene el bloque de prueba anterior de REV-GM completo, más unas 20 filas adicionales por clase** (comparando `outputs/tables/split_sizes.csv` de REV-GM contra el soporte por clase de `v5_metricas_por_clase.csv`): F0 +20, F1 +20, F2 +20, F3 +20, F4 +21, F5 +21, F6 +19, F7 +19, F8 +19 (total +179 filas), consistente con la reingesta v3 (10 892 filas totales frente al dataset anterior). El macro-F1 de prueba en realidad **mejora levemente** (0,9383 vs. 0,9319) pese a que el FAR sube (11,76% vs. 9,65%); ambos modelos son RandomForest con el mismo conjunto de variables (S_RAW), pero con hiperparámetros distintos (rejilla ampliada en v3, §5.2, y regla de selección corregida en D-V3-022/023). La diferencia es atribuible a las filas adicionales del bloque de prueba y a la selección de hiperparámetros, no a ningún cambio de lo congelado durante V5.
+**El bloque de prueba v3 contiene el bloque de prueba anterior de REV-GM completo, más unas 20 filas adicionales por clase** (comparando `outputs/tables/split_sizes.csv` de REV-GM contra el soporte por clase de `v5_metricas_por_clase.csv`): F0 +20, F1 +20, F2 +20, F3 +20, F4 +21, F5 +21, F6 +19, F7 +19, F8 +19 (total +179 filas), consistente con la reingesta v3 (10 892 filas totales frente al dataset anterior). El macro-F1 de prueba en realidad **mejora levemente** (0,9383 vs. 0,9319) pese a que el FAR sube (11,76% vs. 9,65%).
+
+**Verificado cargando ambos modelos** (`outputs/models/RandomForest.joblib` de REV-GM y `outputs/v3/models/elegido_RF.joblib`): **los hiperparámetros del RandomForest son idénticos** en los dos (`n_estimators=300, max_depth=None, min_samples_leaf=1, max_features=sqrt, bootstrap=True, criterion=gini, random_state=42, class_weight=None`) — la explicación de una versión anterior de este documento ("hiperparámetros distintos") era **incorrecta** y se corrige aquí (D-V3-025). Las diferencias de diseño reales, verificadas, son:
+
+| | REV-GM | v3 |
+|---|---|---|
+| Variables | 9 (8 señales + `Temp_Diff_Max`) | S_RAW: 8 señales (Ia, Ib, VDC, IDC, T1, T2, T3, VD), **sin** `Temp_Diff_Max` |
+| Filas de entrenamiento | 5 982, sobre 10 875 filas deduplicadas | 6 437 (train del pliegue 3), sobre 10 892 filas |
+| Filas de prueba | 2 003 | 2 182 (+179, antes en la brecha G) |
+
+Estas son diferencias de diseño entre el protocolo anterior y el protocolo v3 (reingesta, conjunto de variables S_RAW, partición con brecha G=50). **No se aisló experimentalmente cuánto aporta cada una** a la diferencia de FAR/macro-F1 observada entre REV-GM y v3 — no se atribuye la diferencia a una causa específica. Ver también la deriva del score de falla restringida a F0 (sección 5), que es información adicional sobre el mismo fenómeno dentro del propio bloque de prueba v3 (train→validación→prueba), no una comparación contra REV-GM.
 
 ## 3. Descomposición de errores y eventos — "elegido" en prueba (protocolo §8)
 
@@ -64,7 +74,7 @@ El grueso del error es **detección** en F0 (101/859 falsas alarmas = 11,76% = e
 
 ## 5. Deriva entre bloques train / validación (pliegue 3) / prueba (protocolo §6.3)
 
-`v5_deriva.csv`, figura `v5_deriva`:
+**Todas las clases mezcladas** (`v5_deriva.csv`, figura `v5_deriva`):
 
 | Variable | Wasserstein train→val | Wasserstein val→prueba | Wasserstein train→prueba |
 |---|---:|---:|---:|
@@ -75,7 +85,18 @@ El grueso del error es **detección** en F0 (101/859 falsas alarmas = 11,76% = e
 | T2 | 9,81 | 3,01 | 12,25 |
 | T3 | 4,71 | 2,52 | 6,46 |
 
-El score de falla tiene mediana casi idéntica entre bloques (diferencia ≤0,0033), pero la distancia de Wasserstein crece de validación→prueba, compatible con una proporción de clases distinta en el bloque de prueba (más filas de falla relativas a F0), no con una deriva de instrumentación: Ia/Ib/T1–T3 muestran diferencias de mediana pequeñas y acotadas entre bloques.
+**Solo F0** (D-V3-025, n=2772/564/859 en train/validación/prueba; `v5_deriva_F0.csv`, figura `v5_deriva_F0`; la misma tabla para las 9 clases en `v5_deriva_por_clase.csv`):
+
+| Variable (en F0) | Wasserstein train→val | Wasserstein val→prueba | Wasserstein train→prueba |
+|---|---:|---:|---:|
+| score de falla (elegido) | 0,052 | **0,244** | **0,296** |
+| Ia | 27,48 | 5,16 | 24,83 |
+| Ib | 51,00 | 5,10 | 54,71 |
+| T1 | 5,29 | 2,41 | 7,48 |
+| T2 | 3,03 | 1,53 | 4,40 |
+| T3 | 4,74 | 0,82 | 4,98 |
+
+La mediana del score de falla en F0 pasa de 0,0033 (train) a 0,0217 (validación) a 0,2867 (prueba) (`v5_deriva_F0.csv`). Restringido a F0, el score se desplaza de forma mucho más marcada que al mezclar todas las clases: la distancia de Wasserstein entre validación y prueba (0,244) es más del doble que la de la tabla mezclada (0,111). Esto coincide con que la **FAR en F0 sube de 2,66% (validación) a 11,76% (prueba)** (tabla 1) — el desplazamiento del score en F0 y la subida de la FAR describen el mismo fenómeno visto desde dos ángulos. No se atribuye una causa a este desplazamiento (no se aisló experimentalmente si se debe a la composición del bloque de prueba, a las ~179 filas adicionales, a la reingesta v3, o a otro factor).
 
 ## 6. ROC/PR y calibración (protocolo §6.2)
 

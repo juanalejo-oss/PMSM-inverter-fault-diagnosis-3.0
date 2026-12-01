@@ -8,7 +8,13 @@ pipelines ya congelados sobre cada bloque, sin reentrenar nada.
 
 Outputs:
   outputs/v3/tables/v5_deriva.csv
+  outputs/v3/tables/v5_deriva_F0.csv (D-V3-025: deriva SOLO en F0, para no
+    mezclar el efecto de la composicion de clases con el de la clase F0
+    misma -- la unica que participa en T1/FAR)
+  outputs/v3/tables/v5_deriva_por_clase.csv (D-V3-025: la misma tabla,
+    para las 9 clases)
   outputs/v3/figures/v5_deriva.{pdf,png}
+  outputs/v3/figures/v5_deriva_F0.{pdf,png} (D-V3-025)
   outputs/v3/figures/v5_roc_pr.{pdf,png}
 """
 
@@ -23,12 +29,41 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, OUT_V3_FIGURES, PRED_COLS
+from config_v3 import OUT_V3, OUT_V3_TABLES, OUT_V3_FIGURES, PRED_COLS, CLASS_ORDER
 from v4_comun import filas_de
 
 OUT_MODELS = os.path.join(OUT_V3, "models")
 VARS_DERIVA = ["score_fault_elegido", "Ia", "Ib", "T1", "T2", "T3"]
 BLOQUES = ["train", "val_pliegue3", "prueba"]
+PARES_BLOQUES = [("train", "val_pliegue3"), ("val_pliegue3", "prueba"), ("train", "prueba")]
+
+
+def _tabla_deriva(datos_por_bloque, variables, bloques=BLOQUES, pares=PARES_BLOQUES):
+    """Mediana, RIC y distancia de Wasserstein por par de bloques, para un
+    diccionario {bloque: {variable: array}} ya filtrado como corresponda
+    (todas las clases, o solo una)."""
+    filas = []
+    for var in variables:
+        stats_bloque = {}
+        for b in bloques:
+            x = datos_por_bloque[b][var]
+            if len(x) == 0:
+                stats_bloque[b] = {"mediana": np.nan, "RIC": np.nan}
+                continue
+            q1, med, q3 = np.percentile(x, [25, 50, 75])
+            stats_bloque[b] = {"mediana": med, "RIC": q3 - q1}
+        for b1, b2 in pares:
+            x1, x2 = datos_por_bloque[b1][var], datos_por_bloque[b2][var]
+            w = wasserstein_distance(x1, x2) if len(x1) and len(x2) else np.nan
+            filas.append({
+                "variable": var, "bloque_1": b1, "bloque_2": b2, "n_1": len(x1), "n_2": len(x2),
+                "mediana_1": stats_bloque[b1]["mediana"], "mediana_2": stats_bloque[b2]["mediana"],
+                "diferencia_mediana": stats_bloque[b2]["mediana"] - stats_bloque[b1]["mediana"],
+                "RIC_1": stats_bloque[b1]["RIC"], "RIC_2": stats_bloque[b2]["RIC"],
+                "diferencia_RIC": stats_bloque[b2]["RIC"] - stats_bloque[b1]["RIC"],
+                "distancia_wasserstein": w,
+            })
+    return pd.DataFrame(filas)
 
 
 def score_fault(pipe, X):
@@ -50,38 +85,51 @@ def main():
 
     bloques_df = {"train": train3, "val_pliegue3": val3, "prueba": test}
     datos = {}
+    datos_con_clase = {}  # D-V3-025: conserva FDD por fila para los cortes por clase/F0
     for nombre, df in bloques_df.items():
-        d = {"score_fault_elegido": score_fault(pipe_elegido, df[PRED_COLS]),
-             "score_fault_competidor": score_fault(pipe_competidor, df[PRED_COLS])}
+        sf_elegido = score_fault(pipe_elegido, df[PRED_COLS])
+        sf_competidor = score_fault(pipe_competidor, df[PRED_COLS])
+        d = {"score_fault_elegido": sf_elegido, "score_fault_competidor": sf_competidor}
         for col in ["Ia", "Ib", "T1", "T2", "T3"]:
             d[col] = df[col].to_numpy()
         d["y_bin"] = (df["FDD"] != "F0").to_numpy().astype(int)
         datos[nombre] = d
+        datos_con_clase[nombre] = pd.DataFrame({
+            "FDD": df["FDD"].to_numpy(), "score_fault_elegido": sf_elegido,
+            "score_fault_competidor": sf_competidor,
+            "Ia": df["Ia"].to_numpy(), "Ib": df["Ib"].to_numpy(),
+            "T1": df["T1"].to_numpy(), "T2": df["T2"].to_numpy(), "T3": df["T3"].to_numpy(),
+        })
 
-    # -- Tabla de deriva: mediana, RIC, distancia de Wasserstein por par de bloques --
-    filas = []
-    pares = [("train", "val_pliegue3"), ("val_pliegue3", "prueba"), ("train", "prueba")]
-    for var in VARS_DERIVA:
-        stats_bloque = {}
-        for b in BLOQUES:
-            x = datos[b][var]
-            q1, med, q3 = np.percentile(x, [25, 50, 75])
-            stats_bloque[b] = {"mediana": med, "RIC": q3 - q1}
-        for b1, b2 in pares:
-            w = wasserstein_distance(datos[b1][var], datos[b2][var])
-            filas.append({
-                "variable": var, "bloque_1": b1, "bloque_2": b2,
-                "mediana_1": stats_bloque[b1]["mediana"], "mediana_2": stats_bloque[b2]["mediana"],
-                "diferencia_mediana": stats_bloque[b2]["mediana"] - stats_bloque[b1]["mediana"],
-                "RIC_1": stats_bloque[b1]["RIC"], "RIC_2": stats_bloque[b2]["RIC"],
-                "diferencia_RIC": stats_bloque[b2]["RIC"] - stats_bloque[b1]["RIC"],
-                "distancia_wasserstein": w,
-            })
-    deriva_df = pd.DataFrame(filas)
+    # -- Tabla de deriva: mediana, RIC, distancia de Wasserstein por par de bloques (todas las clases) --
+    deriva_df = _tabla_deriva(datos, VARS_DERIVA)
     deriva_df.to_csv(os.path.join(OUT_V3_TABLES, "v5_deriva.csv"), index=False)
     print("Guardado: v5_deriva.csv")
     print(deriva_df[["variable", "bloque_1", "bloque_2", "diferencia_mediana", "distancia_wasserstein"]]
           .to_string(index=False))
+
+    # -- D-V3-025: deriva SOLO en F0 (sin mezclar con el cambio de composicion de clases) --
+    datos_f0 = {b: {var: datos_con_clase[b].loc[datos_con_clase[b]["FDD"] == "F0", var].to_numpy()
+                    for var in VARS_DERIVA}
+                for b in BLOQUES}
+    deriva_f0_df = _tabla_deriva(datos_f0, VARS_DERIVA)
+    deriva_f0_df.to_csv(os.path.join(OUT_V3_TABLES, "v5_deriva_F0.csv"), index=False)
+    print("\nGuardado: v5_deriva_F0.csv")
+    print(deriva_f0_df[["variable", "bloque_1", "bloque_2", "diferencia_mediana", "distancia_wasserstein"]]
+          .to_string(index=False))
+
+    # -- D-V3-025: la misma tabla de deriva, para cada una de las 9 clases --
+    filas_por_clase = []
+    for cls in CLASS_ORDER:
+        datos_cls = {b: {var: datos_con_clase[b].loc[datos_con_clase[b]["FDD"] == cls, var].to_numpy()
+                          for var in VARS_DERIVA}
+                     for b in BLOQUES}
+        tabla_cls = _tabla_deriva(datos_cls, VARS_DERIVA)
+        tabla_cls.insert(0, "clase", cls)
+        filas_por_clase.append(tabla_cls)
+    deriva_por_clase_df = pd.concat(filas_por_clase, ignore_index=True)
+    deriva_por_clase_df.to_csv(os.path.join(OUT_V3_TABLES, "v5_deriva_por_clase.csv"), index=False)
+    print(f"\nGuardado: v5_deriva_por_clase.csv ({len(deriva_por_clase_df)} filas)")
 
     # -- Figura de deriva: histogramas + ECDF por bloque, para una muestra de variables --
     vars_fig = ["score_fault_elegido", "Ia", "T1"]
@@ -105,6 +153,28 @@ def main():
     fig.savefig(os.path.join(OUT_V3_FIGURES, "v5_deriva.png"), dpi=150, bbox_inches="tight")
     plt.close(fig)
     print("\nGuardada: v5_deriva.pdf / .png")
+
+    # -- D-V3-025: figura de deriva SOLO en F0 (histogramas + ECDF del score de falla) --
+    fig_f0, axes_f0 = plt.subplots(1, 2, figsize=(10, 4.5))
+    for b in BLOQUES:
+        x = datos_f0[b]["score_fault_elegido"]
+        axes_f0[0].hist(x, bins=30, density=True, histtype="step", color=colores[b],
+                         label=f"{b} (n={len(x)})")
+        xs = np.sort(x)
+        ys = np.arange(1, len(xs) + 1) / len(xs)
+        axes_f0[1].plot(xs, ys, color=colores[b], lw=1.2, label=f"{b} (n={len(x)})")
+    axes_f0[0].set_title("Histograma del score de falla en F0", fontsize=10)
+    axes_f0[0].set_xlabel("score_fault_elegido"); axes_f0[0].set_ylabel("densidad")
+    axes_f0[0].legend(fontsize=7)
+    axes_f0[1].set_title("ECDF del score de falla en F0", fontsize=10)
+    axes_f0[1].set_xlabel("score_fault_elegido"); axes_f0[1].set_ylabel("ECDF")
+    axes_f0[1].legend(fontsize=7)
+    fig_f0.suptitle("Deriva del score de falla (elegido) SOLO en F0, por bloque (D-V3-025)", fontsize=11)
+    plt.tight_layout()
+    fig_f0.savefig(os.path.join(OUT_V3_FIGURES, "v5_deriva_F0.pdf"), bbox_inches="tight")
+    fig_f0.savefig(os.path.join(OUT_V3_FIGURES, "v5_deriva_F0.png"), dpi=150, bbox_inches="tight")
+    plt.close(fig_f0)
+    print("Guardada: v5_deriva_F0.pdf / .png")
 
     # -- ROC/PR + Brier + fiabilidad, elegido y competidor, val y prueba ------
     roc_pr_rows = []

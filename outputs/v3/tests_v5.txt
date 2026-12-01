@@ -56,4 +56,4 @@ tests/test_seleccion_v3.py::test_desempate_por_tiempo_de_ajuste_si_far_empata PA
 tests/test_seleccion_v3.py::test_una_tercera_configuracion_lejana_nunca_participa_en_el_desempate PASSED [ 98%]
 tests/test_seleccion_v3.py::test_resultado_real_randomforest_gana_a_histgradientboosting PASSED [100%]
 
-============================= 51 passed in 4.85s ==============================
+============================= 51 passed in 7.91s ==============================
