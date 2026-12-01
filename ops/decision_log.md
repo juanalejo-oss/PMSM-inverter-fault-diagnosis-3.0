@@ -1300,3 +1300,15 @@ Para baseline_LR (cuyo FAR por defecto ya excedía el 5%), el ajuste es una mejo
 **Autorizado por:** Autor, transmitiendo instrucción del director de tesis; ejecutado por Ingeniero de pipeline / Revisor metodológico. Pendiente de aprobación del autor para los pasos "AL FINAL" (ejecución completa del flujo, exportación LaTeX, `RESUMEN_CAMBIOS_GM.md`, actualización de `Plan_Maestro_Ejecutar.md`/`ops/test_results.md`).
 
 ---
+
+## REV-DEISY (revisión de la profesora codirectora, 2026-11)
+
+### D-REVDEISY-001 — Rediseño de la figura de ablación térmica (leyenda y recall por falla)
+
+**Fecha:** 2026-11-30
+**Decisión:** La profesora Deisy observó, en su revisión de noviembre de 2026, que `outputs/figures/thermal_ablation.png` tenía dos paneles sin leyenda explícita de qué representaba cada color ("Full"/"Solo_T"/"Sin_T") y que el panel izquierdo (macro-F1) no mostraba el desglose por falla individual, dejando el panel derecho limitado a F6-F7-F8 únicamente.
+
+Se reescribe `make_thermal_ablation_figure()` en `src/make_figures.py`: una sola gráfica de barras agrupadas con el recall de **cada** clase de falla (F1 a F8) más el macro-F1, para las tres configuraciones (Todas las variables / Solo variables térmicas / Sin variables térmicas), con leyenda explícita arriba del gráfico y eje y en coma decimal. Se ejecutó `python src/make_figures.py`: termina sin errores; `confusion_matrix.png`, `f1_per_class.png` y `robustness.png` se regeneran sin cambios de contenido (verificado por `git status`, sin diferencias); solo `thermal_ablation.png` cambia. No se modificó ninguna tabla de `outputs/tables/`, ningún modelo ni ningún dato: la figura solo lee `thermal_ablation.csv`, ya generado por `evaluate_models.py` (D-REVGM-005d).
+**Autorizado por:** Autor, transmitiendo observación de la profesora codirectora; ejecutado por Redactor/auditor final.
+
+---

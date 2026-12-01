@@ -79,29 +79,35 @@ def make_f1_per_class_figure():
 
 
 def make_thermal_ablation_figure():
-    df = pd.read_csv(os.path.join(OUT_TABLES, "thermal_ablation.csv"))
-    order = ["Full", "Solo_T", "Sin_T"]
-    df = df.set_index("configuracion").loc[order].reset_index()
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    axes[0].bar(df["configuracion"], df["macro_f1"], color=["#4C72B0", "#DA8BC3", "#8C8C8C"])
-    axes[0].set_title("Macro-F1 por configuracion de variables (test)", fontsize=10)
-    axes[0].set_ylim(0, 1.05)
-    axes[0].spines[["top", "right"]].set_visible(False)
-
-    x = np.arange(len(order))
-    width = 0.25
-    for i, cls in enumerate(["recall_F6", "recall_F7", "recall_F8"]):
-        axes[1].bar(x + (i - 1) * width, df[cls], width, label=cls.replace("recall_", ""))
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(order)
-    axes[1].set_title("Recall F6/F7/F8 por configuracion (test)", fontsize=10)
-    axes[1].set_ylim(0, 1.15)
-    axes[1].legend(fontsize=8)
-    axes[1].spines[["top", "right"]].set_visible(False)
-
-    fig.suptitle("Ablacion termica: cuanto depende el desempeno de las temperaturas absolutas", fontsize=12)
+    """Recall por clase de falla (F1-F8) y macro-F1 para las tres
+    configuraciones de la ablacion termica, en una sola grafica con leyenda
+    (version solicitada en la revision de la Prof. Deisy, nov. 2026)."""
+    from matplotlib.ticker import FuncFormatter
+    df = pd.read_csv(os.path.join(OUT_TABLES, "thermal_ablation.csv")).set_index("configuracion")
+    configs = [("Full", "#4C72B0", "Todas las variables"),
+               ("Solo_T", "#DD8AC4", "Solo variables térmicas"),
+               ("Sin_T", "#8C8C8C", "Sin variables térmicas")]
+    cols = [f"recall_F{i}" for i in range(1, 9)] + ["macro_f1"]
+    cats = [f"F{i}" for i in range(1, 9)] + ["Macro-F1"]
+    x = np.arange(len(cats))
+    width = 0.27
+    fig, ax = plt.subplots(figsize=(10, 4.2), dpi=200)
+    for k, (cfg, color, label) in enumerate(configs):
+        ax.bar(x + (k - 1) * width, df.loc[cfg, cols].astype(float).values, width,
+               color=color, label=label, edgecolor="white", linewidth=0.5)
+    ax.axvline(7.5, color="black", lw=0.8, ls="--")
+    ax.set_xticks(x)
+    ax.set_xticklabels(cats, fontsize=11)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, p: f"{v:.1f}".replace(".", ",")))
+    ax.set_ylabel("Recall por clase / Macro-F1", fontsize=11)
+    ax.set_xlabel("Clase de falla", fontsize=11)
+    ax.set_ylim(0, 1.08)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.15), ncol=3, frameon=False, fontsize=10)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", alpha=0.3)
+    ax.set_axisbelow(True)
     plt.tight_layout()
-    fig.savefig(os.path.join(OUT_FIGS, "thermal_ablation.png"), dpi=150, bbox_inches="tight")
+    fig.savefig(os.path.join(OUT_FIGS, "thermal_ablation.png"), bbox_inches="tight")
     plt.close(fig)
     print("Figura guardada: thermal_ablation.png")
 
