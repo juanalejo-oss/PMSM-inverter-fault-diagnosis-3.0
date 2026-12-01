@@ -1,0 +1,108 @@
+"""
+V4 PASO 6 - Tareas T1, T2, T4 y T5 en desarrollo, con la configuracion
+elegida (misma de v4_seleccion.json) y las referencias aplicables
+(protocolo_v3.md Sec. 2, tabla 5.1). El bloque de prueba NO se usa.
+
+T1/T2 del modelo elegido ya estan en v4_busqueda_completa.csv (se
+reconsolidan aqui); T4 (F0-F5) y T5 (F6-F8) requieren reentrenar SOLO con
+ese subconjunto de clases, por pliegue.
+
+Outputs:
+  outputs/v3/tables/v4_tareas_desarrollo.csv
+"""
+
+import os
+import ast
+import json
+import numpy as np
+import pandas as pd
+from sklearn.neighbors import NearestCentroid
+from sklearn.linear_model import LogisticRegression
+
+from config_v3 import OUT_V3_TABLES, PRED_COLS, THERMAL_COLS
+from v4_comun import (
+    filas_de, pesos_clase, obtener_factory, construir_pipeline, macro_f1,
+    balanced_accuracy, RANDOM_STATE,
+)
+from v4_referencias import b0_fit, b0_predict, ELECTRICAL_CLASSES
+
+with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
+    SEL = json.load(f)
+MODELO_ELEGIDO, PARAMS_ELEGIDOS = SEL["modelo_elegido"], ast.literal_eval(SEL["parametros_elegidos"])
+ESTANDARIZAR_ELEGIDO = MODELO_ELEGIDO in ("LR", "SVM")
+
+T4_CLASES = ["F0", "F1", "F2", "F3", "F4", "F5"]
+T5_CLASES = ["F6", "F7", "F8"]
+
+
+def _b3_factory():
+    return NearestCentroid()
+
+
+def _b4_factory():
+    return LogisticRegression(solver="lbfgs", max_iter=5000, random_state=RANDOM_STATE)
+
+
+def evaluar_subproblema(clases_subset, nombre_tarea):
+    filas = []
+    for p in ["1", "2", "3"]:
+        train = filas_de("train", p)
+        val = filas_de("val", p)
+        train = train[train["FDD"].isin(clases_subset)]
+        val = val[val["FDD"].isin(clases_subset)]
+        if len(train) == 0 or len(val) == 0:
+            continue
+        y_tr, y_va = train["FDD"], val["FDD"]
+        w = pesos_clase(y_tr)
+        sw = y_tr.map(w).to_numpy()
+
+        modelos = {
+            "elegido": (obtener_factory(MODELO_ELEGIDO, PARAMS_ELEGIDOS), ESTANDARIZAR_ELEGIDO, PRED_COLS, True),
+            "B0": (None, None, None, None),
+            "B3_centroide": (_b3_factory, True, PRED_COLS, False),
+            "B4_LR_termica": (_b4_factory, True, THERMAL_COLS, False),
+        }
+        for nombre, (factory, estandarizar, feats, con_peso) in modelos.items():
+            if nombre == "B0":
+                clase_mayor = b0_fit(y_tr)
+                y_pred = b0_predict(clase_mayor, len(val))
+            else:
+                pipe = construir_pipeline(factory(), estandarizar)
+                if con_peso:
+                    pipe.fit(train[feats], y_tr, clf__sample_weight=sw)
+                else:
+                    pipe.fit(train[feats], y_tr)
+                y_pred = pipe.predict(val[feats])
+            mf1 = macro_f1(y_va, y_pred, clases_subset)
+            bacc = balanced_accuracy(y_va, y_pred)
+            filas.append({"tarea": nombre_tarea, "pliegue": p, "modelo": nombre,
+                           "n_train": len(train), "n_val": len(val),
+                           "macro_f1": mf1, "balanced_accuracy": bacc})
+    return filas
+
+
+def main():
+    filas = []
+    filas += evaluar_subproblema(T4_CLASES, "T4_electrico_F0_F5")
+    filas += evaluar_subproblema(T5_CLASES, "T5_termico_F6_F8")
+
+    # T1/T2 del modelo elegido: se reconsolidan desde v4_busqueda_completa.csv
+    busq = pd.read_csv(os.path.join(OUT_V3_TABLES, "v4_busqueda_completa.csv"))
+    fila_elegida = busq[(busq["modelo"] == MODELO_ELEGIDO) & (busq["parametros"] == str(PARAMS_ELEGIDOS))].iloc[0]
+    filas.append({"tarea": "T1_deteccion", "pliegue": "promedio_1_2_3", "modelo": "elegido",
+                   "n_train": np.nan, "n_val": np.nan, "macro_f1": np.nan,
+                   "balanced_accuracy": np.nan, "FAR_T1": fila_elegida["FAR_T1"],
+                   "recall_falla_T1": fila_elegida["recall_falla_T1"]})
+    filas.append({"tarea": "T2_familia", "pliegue": "promedio_1_2_3", "modelo": "elegido",
+                   "n_train": np.nan, "n_val": np.nan, "macro_f1": fila_elegida["macro_f1_T2"],
+                   "balanced_accuracy": np.nan})
+
+    tareas_df = pd.DataFrame(filas)
+    tareas_df.to_csv(os.path.join(OUT_V3_TABLES, "v4_tareas_desarrollo.csv"), index=False)
+    print(f"Guardado: v4_tareas_desarrollo.csv ({len(tareas_df)} filas)")
+    resumen = tareas_df.groupby(["tarea", "modelo"])[["macro_f1"]].mean()
+    print(resumen.to_string())
+
+
+if __name__ == "__main__":
+    main()

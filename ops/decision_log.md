@@ -1523,3 +1523,93 @@ Se verificó, antes de comprometer, que solo cambiaron las dos figuras señalada
 **Autorizado por:** Autor (instrucción explícita); ejecutado por Ingeniero de pipeline.
 
 ---
+
+## V4 — Referencias, modelos y selección (protocolo_v3.md §2, 5, 6)
+
+*El bloque de prueba NO se usó en ninguno de estos pasos. Toda elección usa el promedio de los 3 pliegues de desarrollo. Semilla 42 salvo donde se indique otra cosa.*
+
+### D-V3-016 — V4 PASO 1: referencias B0–B4
+
+**Fecha:** 2026-12-01
+**Decisión:** `src/v4_referencias.py` implementa B0 (clase mayoritaria), B1 (heurística histórica, copia exacta de `fit_baseline_fisico`/`predict_baseline_fisico` sin modificar), B2 (regla por ventanas L=10, implementación propia documentada en `docs/referencias_v3.md` por ambigüedad del protocolo sobre la combinación exacta de las 3 señales eléctricas: score combinado = máximo de los excesos térmico y eléctrico normalizados, umbral único calibrado con la regla de la sección 6.2 sobre F0 de la validación del pliegue 3), B3 (centroide más cercano, `NearestCentroid` sobre S_RAW estandarizado) y B4 (regresión logística sobre S_TABS estandarizado).
+
+**Resultado** (`v4_referencias_desarrollo.csv`, promedio de 3 pliegues): B0 macro-F1(T3)=0,065; B1=0,223 (FAR=17,3%); B2=0,232 (FAR=7,6%, cobertura 94,1% por las L−1 filas sin ventana completa). **Verificación externa:** el macro-F1 de B1 (0,223) coincide con el `baseline_fisico` de F5/REV-GM (0,2223) — confirma que la heurística histórica se reprodujo sin alterarla, como exige el protocolo.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-017 — V4 PASO 2–4: pesos de clase, búsqueda en rejilla completa y regla de selección
+
+**Fecha:** 2026-12-01
+**Decisión:** `src/v4_busqueda.py` evalúa 58 configuraciones (LR×4, RF×18, HGB×32, SVM×4; tabla 5.2) con S_RAW, promediando macro-F1(T3), macro-F1(T2), FAR(T1) y recall de falla(T1) (política P1) sobre los 3 pliegues de desarrollo (pesos de clase `w_c=N_train/(K·n_c)` calculados y verificados por pliegue, `Σn_c·w_c=N_train`, pasados **solo** como `sample_weight`). Tiempo total: 6,6 minutos (muy por debajo del límite de 2 horas). HGB: `n_iter_` confirmado igual a `max_iter` en las 32 configuraciones (`v4_hgb_n_iter.csv`) — sin partición interna, pese a `early_stopping=False`.
+
+53/58 configuraciones cumplen la restricción (FAR≤10% y recall≥0,95). `src/v4_seleccion.py` aplica la regla de la sección 5.3 **exactamente como está escrita** (cascada de desempates con el margen = desviación estándar entre pliegues del líder vigente, menor FAR, luego menor tiempo de ajuste).
+
+**Resultado:** **Modelo elegido: HistGradientBoosting** `{learning_rate:0,1, max_leaf_nodes:31, min_samples_leaf:20, l2_regularization:0, max_iter:300}` — macro-F1(T3)=0,9780, FAR(T1)=1,18%, recall(T1)=99,84%. **Restricción cumplida.** Nota importante: el ganador **no** es la configuración de mayor macro-F1 bruto de toda la rejilla (esa es RandomForest `{max_depth:None, min_samples_leaf:1, max_features:sqrt}`, macro-F1=0,9811) — la regla de selección, aplicada en cascada con desempates por FAR, terminó prefiriendo una configuración HGB de macro-F1 ligeramente menor pero FAR menor. Esto es el resultado correcto de aplicar la regla tal cual está escrita, no un error.
+
+**Competidor principal** (interpretación documentada, ningún otro criterio en el protocolo lo define: la mejor configuración de una familia de modelo *distinta* a la elegida, que también cumple la restricción — mismo criterio usado en REV-GM para el par RandomForest/HistGradientBoosting): **RandomForest** `{max_depth:None, min_samples_leaf:1, max_features:sqrt}` (macro-F1=0,9811, FAR=1,77%).
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-018 — V4 PASO 5: ponderación, conjuntos de variables, sensibilidad a G y persistencia
+
+**Fecha:** 2026-12-01
+**Decisión:** Comparaciones en desarrollo con la configuración elegida (`src/v4_comparaciones.py`):
+
+- **Ponderación** (`v4_ponderacion.csv`): con sample_weight, macro-F1(T3)=0,9780; sin ponderación, 0,9783 — diferencia mínima para este modelo/dataset.
+- **Conjuntos de variables** (`v4_conjuntos_variables.csv`, **solo informativo — el conjunto principal sigue siendo S_RAW**, protocolo §4.2): S_RAW=0,9780; **S_WIN_10=0,9940** (mejor); S_WIN_5=0,9812; S_WIN_20=0,9556; **S_FASE=0,078** (colapsa — S_FASE no incluye ninguna variable térmica, y ya se sabe que F6–F8 dependen fuertemente de T1-T3; consistente, no es un error); S_ELEC_TREL=0,9661.
+- **Sensibilidad a G∈{25,50,100}** (`v4_sensibilidad_gap.csv`, pliegues reconstruidos solo en desarrollo, test intacto): elegido y competidor estables entre G=25 (0,976/0,982) y G=50 (0,978/0,981); ambos caen en G=100 (0,930/0,934) — coherente con la pérdida de soporte en clases pequeñas ya señalada en V2 (D-V3-008). B3 (centroide) estable y débil en los tres (~0,57).
+- **Persistencia k∈{1,3,5}** (`v4_persistencia.csv`): con el umbral/política por defecto, k=1 **ya** cumple FAR≤5% (1,18%) en el promedio de pliegues → **k elegido = 1** (sin necesidad de persistencia), latencia=0s. k=3 y k=5 bajan el recall (97,5%, 95,2%) sin necesidad, dado que k=1 ya cumple el objetivo.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-019 — V4 PASO 6: tareas T1, T2, T4 y T5 en desarrollo
+
+**Fecha:** 2026-12-01
+**Decisión:** `src/v4_tareas.py` evalúa el modelo elegido y las referencias aplicables en T4 (F0–F5, reentrenado solo con ese subconjunto) y T5 (F6–F8, reentrenado solo con ese subconjunto, sin clase normal).
+
+**Resultado** (`v4_tareas_desarrollo.csv`): T1 (elegido) FAR=1,18%, recall=99,84%; T2 (elegido) macro-F1=0,9903. **T4** (eléctrico): elegido=0,969; B4 (LR solo térmica)=0,906 (sorprendentemente alto — las temperaturas ya distinguen bien F0 de cualquier falla eléctrica, aunque no entre subtipos); B3=0,696; B0=0,127. **T5** (térmico, 3 clases): elegido=0,999, B3=0,999, B4=1,000 — prácticamente perfecto en los tres, confirmando una vez más (ya documentado en REV-GM y V2) que F6/F7/F8 son triviales de distinguir por su patrón de sensor térmico absoluto.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-020 — V4 PASO 7: detectores de una clase y umbral empírico
+
+**Fecha:** 2026-12-01
+**Decisión:** `src/v4_detectores.py`: Isolation Forest (`n_estimators=300, max_samples=auto`, distinto del `n_estimators=200` de REV-GM — se usa el valor del protocolo v3), One-Class SVM (RBF, `gamma=scale`, `nu=0,05` fijo), PCA (componentes hasta ≥90% varianza en F0-train, 7 componentes, 97,0% varianza explicada). Ajuste con F0 del entrenamiento del pliegue 3; calibración (umbral empírico, regla §6.2) con F0 de la validación del pliegue 3; ninguna etiqueta F1–F8 usada para fijar ningún parámetro.
+
+**Resultado** (`v4_umbrales.csv`): N0=564 (F0 en calibración), m=28 (máximo de falsas alarmas permitidas). FAR en calibración: IsolationForest=4,96%, OneClassSVM=4,96%, PCA=4,96% (los tres, por construcción del umbral empírico, caen justo por debajo del 5% objetivo). **Aserción FAR≤5% en calibración: PASS en los 3 detectores.**
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-021 — V4 PASO 8: MODELOS, UMBRALES Y CONFIGURACIONES CONGELADOS ANTES DE ABRIR EL BLOQUE DE PRUEBA
+
+**Fecha:** 2026-12-01
+**Decisión:** `src/v4_final.py` entrena con el entrenamiento completo del pliegue 3 (todas las clases) el modelo elegido (HGB), el competidor principal (RF), las 5 referencias (B0–B4) y los 3 detectores de una clase (ajustados con F0-train-pliegue3, calibrados con F0-val-pliegue3, igual que en D-V3-020). Los 10 modelos se serializan con `joblib` en `outputs/v3/models/` y se registran sus hash SHA-256 en `v4_modelos_hashes.csv`:
+
+| Modelo | SHA-256 |
+|---|---|
+| elegido_HGB | `dea6824adab9de25675b3535fc3d9eec28cdf9e5ad2fb76dbf0cdd8b59b92de1` |
+| competidor_RF | `23c6b4cc4429bd51abb68e3c58391e4bca4641f6c94cc6402202f7c1acb26bc2` |
+| B0 | `717c578e9e373c0605d84e62e67bd0f38404e089743a5f36de75ad5163195d92` |
+| B1 | `40374c6d708d8052911008a570150ad80dce2f4c2bcb3de8dbfdff838928bb07` |
+| B2 | `0fc037c0c41f4cc2ce9d29bf83e61490b8f0a41425cf588c627829fe122bad16` |
+| B3_centroide | `a12537f933cf96ad24d55e916d9d77091bb9fc15fa4be44e8063d39ea4027bac` |
+| B4_LR_termica | `995fa96e024b24d477a4c95512e17196c6f15a50f9b756e97c26424e0e93a006` |
+| IsolationForest | `a0caa3ad77aaf34f1d942984db52e4bc61f7367a1eadc218f23213a9249a63e0` |
+| OneClassSVM | `400b98731af9b87f46239d13af2d4ebe31125669885494abb86210c4ca48bafe` |
+| PCA_monitoring | `47a0acb264ac6379f56decc6c194208d5c3d1cfa3c091916cc9535d3e87d7639` |
+
+**Hash de `outputs/v3/manifiesto_particiones.csv`, congelado junto con los modelos** (sin cambios desde D-V3-009): `5c1ae4bd59af7de0ff4a8f122471fe573157d5d57ed95078a3b652770dfbda60`.
+
+**Variabilidad algorítmica** (10 semillas {0…9}, en desarrollo, pliegue 3, `v4_semillas.csv`): elegido (HGB) macro-F1(T3) media=0,97867, **sin ninguna variación** (std=0,0 — a este tamaño de dataset, `random_state` de HGB no activa ningún submuestreo interno, por lo que el resultado es determinista independientemente de la semilla); competidor (RF) media=0,98046, min=0,97916, max=0,98143 (std=0,0008) — la variabilidad habitual de bootstrap de Random Forest.
+
+**A partir de este commit, el modelo elegido (HistGradientBoosting), su competidor (RandomForest), las referencias B0–B4, los 3 detectores de una clase y sus umbrales, el conjunto de variables (S_RAW) y el manifiesto de particiones (G=50, D-V3-008/009) quedan CONGELADOS. Ningún resultado de V5 en adelante puede usarse para modificarlos.** El bloque de prueba se abre por primera vez bajo el protocolo v3 en V5, como "reevaluación exploratoria v3" (protocolo §3.1), nunca como prueba ciega ni confirmatoria.
+
+**Pruebas:** `tests/test_modelos_v3.py` (9 pruebas: ningún `row_id` de prueba en desarrollo; umbral empírico con FAR≤5% en caso normal y con empates artificiales; pesos de clase suman `N_train`; sin doble ponderación (`class_weight` no configurado) en LR/RF/HGB/SVM; HGB sin parada temprana y sin partición interna) — **37/37 en total** (28 de V0–V3 + 9 de V4). Salida completa en `outputs/v3/tests_v4.txt`.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
