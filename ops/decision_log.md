@@ -1356,6 +1356,7 @@ Se reescribe `make_thermal_ablation_figure()` en `src/make_figures.py`: una sola
 | 2026-12-01 (V6, commit `b210d5d`) | S_HIST — ablación exploratoria, sin decisión | Ídem, conjunto S_HIST. |
 | 2026-12-01 (V6, commit `b210d5d`) | S_CTRL — ablación exploratoria, sin decisión | Ídem, conjunto S_CTRL (control negativo). |
 | 2026-12-01 (V7, commit `8a2564b`) | Detectores de una clase — reutiliza las predicciones de V5, sin nueva inferencia | Los 3 detectores congelados (IsolationForest, OneClassSVM, PCA_monitoring) se evalúan en el bloque de prueba reusando los archivos de predicción ya generados en V5 (`outputs/v3/predicciones/*_binario_prueba.csv`); la única inferencia nueva sobre el bloque de prueba es la recalculada de T²/Q del PCA ya congelado, para la referencia histórica del PASO 3. |
+| 2026-12-01 (V8, protocolo v3) | Umbral (P1/P2) y deriva de scores (protocolo §6) | Motivo: reportar las políticas P1 y P2 del modelo elegido y competidor, **ya congelados** en D-V3-023, en validación-pliegue3 y en el bloque de prueba, como reevaluación exploratoria. **No se reentrena ni se recalibra nada**: se reusan las predicciones P1/P2 ya guardadas en V5 (`outputs/v3/predicciones/`); solo se recalculan N0/m/empates del umbral P2 (no guardados en V5), verificados contra el valor de t ya fijado en `v5_umbrales_p2.json`. |
 
 **Nota sobre precisión de fecha/hora:** las fechas y horas de las dos primeras filas son las del commit de git que registra el trabajo correspondiente; no existe, para ese período, un registro de ejecución más granular que el propio commit. Ninguna fila queda con "fecha no determinable" — las tres aperturas/contactos conocidos tienen fecha y commit identificables.
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline / Revisor metodológico.
@@ -1802,5 +1803,28 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 
 **Pruebas:** sin pruebas nuevas (correcciones de texto y una tabla descriptiva derivada de datos ya calculados, `v6_matrices/S_CTRL.csv`). **51/51 en total, sin cambios.**
 **Autorizado por:** Autor (correcciones de reporte solicitadas explícitamente); ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-030 — Resultados del umbral (P1/P2) y deriva de scores (V8, reevaluación exploratoria)
+
+**Fecha:** 2026-12-01
+**Decisión:** Se reportan las políticas P1 (argmax) y P2 (score=1−P(F0), umbral empírico) del modelo elegido y del competidor, **ya congelados** en D-V3-023, en validación-pliegue3 y en el bloque de prueba. **No se reentrena ni se recalibra nada**: se reusan las predicciones P1/P2 ya guardadas en V5; solo se recalculan N0/m/empates del umbral P2 (no guardados en V5), verificados exactamente contra `v5_umbrales_p2.json` (`tests/test_umbral_v3.py`).
+
+**Tabla de políticas** (`v8_politicas.csv`), validación-pliegue3 / prueba:
+
+| Modelo | Política | t | FAR val / prueba | Recall val / prueba |
+|---|---|---:|---:|---:|
+| elegido | P1 (argmax) | — | 2,66% / 11,76% | 99,75% / 99,85% |
+| elegido | P2 (t=0,3300, N0=564, m=28, empates=2) | 0,3300 | 4,96% / **44,35%** | 100% / 100% |
+| competidor | P1 (argmax) | — | 1,77% / 16,53% | 99,88% / 99,77% |
+| competidor | P2 (t=0,00996, N0=564, m=28, empates=1) | 0,00996 | 4,96% / **48,43%** | 99,88% / 100% |
+
+**El objetivo de FAR no se alcanzó fuera de calibración** para P2, en ambos modelos: FAR=4,96% en calibración (por construcción) pero 44,35% (elegido) y 48,43% (competidor) en el bloque de prueba — muy por encima del 5% objetivo, y por encima incluso del FAR de P1 en el mismo bloque (11,76%/16,53%). Se describe como observación, sin atribuir causa: el score de falla en F0 se desplaza hacia valores más altos de validación a prueba (ya cuantificado en D-V3-025, deriva restringida a F0), lo que hace que un umbral fijo calibrado en validación clasifique muchas más filas de F0 de prueba como falla.
+
+**Distribución de scores** (figura `v8_scores`): el ECDF de s=1−P(F0) en F0 se desplaza visiblemente hacia la derecha de validación a prueba en ambos modelos, consistente con la deriva ya cuantificada en D-V3-025. **Puntos operativos** (figura `v8_puntos_operativos`): P1 se mantiene cerca de la rodilla de la curva ROC en ambos bloques; P2 se desplaza muy a la derecha en prueba (fuera de la región de FAR bajo), visualmente separado de P1.
+
+**Pruebas:** `tests/test_umbral_v3.py` (4 pruebas nuevas: operador estricto ">" vs ">=" con empates artificiales; estadístico de orden correcto con la mayoría del vector empatada; t a precisión completa, sin redondeo, igual a un valor de entrada exacto; el umbral P2 recalculado aquí reproduce exactamente el de `v5_umbrales_p2.json`) — **55/55 en total**.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
