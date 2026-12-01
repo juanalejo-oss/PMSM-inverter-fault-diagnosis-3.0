@@ -1366,3 +1366,24 @@ Consecuencia directa, registrada como enmienda fechada en `ops/protocolo_v3.md` 
 **Autorizado por:** Autor (instrucción explícita); ejecutado por Ingeniero de pipeline / Revisor metodológico.
 
 ---
+
+### D-V3-002 — Se deja sin efecto D-V3-001: el Problema 1 no era bloqueante
+
+**Fecha:** 2026-12-01
+**Decisión:** Se deja sin efecto D-V3-001 (no se borra; queda como registro histórico de la decisión intermedia). Se verificó que los 9 archivos originales se leen sin errores con el formato `HH:MM:SS.mmm -> 8 valores` y que sus filas son idénticas en orden y valores a `raw_data/dataset_CSV.csv`. Reconstruir la ingesta no cambia ningún dato y agrega el tiempo real requerido por las observaciones R5 y R6. Las secciones 4.1, 4.3, 8 y 9 se implementan completas. El bloque de prueba no se ha abierto.
+
+**Verificación técnica realizada** (script de verificación, lector provisto por el autor, ejecutado sobre los 9 archivos de `raw_data/fault_scenarios/` y `raw_data/normal_operation/`):
+
+| Verificación | Resultado |
+|---|---|
+| Líneas no interpretables (9 archivos) | **0** |
+| Filas por clase (F0…F8) | 4295, 692, 1122, 407, 341, 412, 854, 1735, 1034 — exactas |
+| Filas y valores idénticos en orden a `dataset_CSV.csv`, por clase | **Sí**, las 9 clases |
+| Mediana de `dt_s` (todas las corridas) | 0,1010 s (≈9,9 Hz) |
+| HB1_OVER_TEMP.csv (F6): timestamps distintos / `dt` nulos / `dt` máximo | 817 / 37 / 3,9210 s |
+
+Coincide exactamente con el resultado esperado indicado por el autor; ninguna discrepancia encontrada.
+**Hash de `ops/protocolo_v3.md` tras esta enmienda:** `1d81cfb521fc51951c1943d8022f06ec4e3d4a763df934ca6d01b4855c148c0e` (hashes previos: `8b4e09cc225ec2f9d1576aaf902f874c77e86affcf512b4cb5d631a52f493eec` en D-V3-000, `765c5dc87574b36f52a12eab1918c6732f526b0b8d93ed61a50e6f66d4c12281` en D-V3-001; los tres quedan como registro histórico de cada versión del documento, ninguno se sobrescribe).
+**Autorizado por:** Autor (instrucción explícita, con verificación técnica); ejecutado por Ingeniero de pipeline / Revisor metodológico.
+
+---
