@@ -63,6 +63,8 @@ Sección nueva "Protocolo v3 (revisión del director)": cómo reproducir todo co
 
 Reabiertos y re-evaluados con los criterios del protocolo v3 en `outputs/v3/gates_v3.md`: **G2 (protocolo válido) PASA, G3 (modelo candidato) PASA, G4 (cierre científico) PASA** — con la nota explícita de que el capítulo de resultados del manuscrito queda como tarea posterior, sin que eso condicione la evidencia ya cerrada (mismo criterio que la aprobación original de G4). No reemplaza la aprobación histórica bajo el protocolo anterior (`Plan_Maestro_Ejecutar.md` §18.4), que permanece registrada.
 
+**Corrección posterior (D-V3-034):** la fila "ML vs. reglas físicas" de G3 decía que el elegido supera a B0–B4 en FAR(T1), lo cual no es exacto — B4 tiene FAR menor en prueba (6,87% frente a 11,76%, con recall 99,24% frente a 99,85%); B0 tiene FAR=0 de forma trivial. Corregido en `gates_v3.md` (la fila sigue PASA: el criterio es documentar la comparación, no que el ML supere en toda métrica). Se agregó **L11-v3** a `v10_limitations.csv` (ahora 11 limitaciones) con el mismo hecho, generada por `close_f7_v3.py` sin cifras escritas a mano.
+
 ## 8. Pruebas y registro
 
 ```

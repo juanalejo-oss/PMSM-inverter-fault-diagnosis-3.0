@@ -1897,3 +1897,15 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 **Autorizado por:** Autor, pidiendo explícitamente completar V10 según protocolo §11 tras observar que el alcance anterior había quedado corto por instrucción propia, no por decisión suya; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-034 — Corrección de precisión en G3 (`gates_v3.md`): FAR(T1) del elegido frente a B4
+
+**Fecha:** 2026-12-02
+**Decisión:** El director observó que la fila "ML vs. reglas físicas" de G3 en `outputs/v3/gates_v3.md` (D-V3-033) decía que el modelo elegido "supera a B0–B4 en macro-F1(T3) y FAR(T1)", lo cual no es exacto según `outputs/v3/tables/v7_comparacion_T1.csv`: el elegido supera a B0–B4 en macro-F1(T3) (0,938 frente a 0,730 de B4, el mejor baseline, en prueba), pero **no domina en FAR(T1)**: B4 (regresión logística solo con variables térmicas) tiene FAR menor en prueba (6,87% frente a 11,76% del elegido, con recall 99,24% frente a 99,85%), y B0 tiene FAR=0 de forma trivial (recall=0, nunca predice falla). Se corrige el texto de esa fila en `gates_v3.md` para reflejar esto explícitamente. El estado de la fila **sigue siendo PASA**: el criterio de G3 (`Plan_Maestro_Ejecutar.md` §F5) es "documentar si ML mejora, iguala o no supera" las reglas físicas, no que el ML supere en todas las métricas — y ahora se documenta con precisión que la ventaja del modelo elegido está en la discriminación entre las 9 clases, no en la detección binaria.
+
+**Nueva limitación generada dinámicamente (`src/close_f7_v3.py`):** se agrega **L11-v3** a `outputs/v3/tables/v10_limitations.csv` (ahora 11 limitaciones, antes 10), leyendo los mismos números de `v7_comparacion_T1.csv` (sin ninguna cifra escrita a mano): "En la tarea binaria T1 el modelo elegido no domina en FAR frente a todas las referencias físicas: B4 ... tiene FAR menor en prueba (6,87% frente a 11,76% del elegido, con recall 99,24% frente a 99,85%)". Se añadió `L11-v3` a la lista de `limitaciones_asociadas` de OE3 en `v10_objective_evidence_map.csv`. `src/v10_cierre.py` se volvió a correr para reexportar LaTeX (sin cambios de contenido en las 7 tablas) y regenerar `v10_manifiesto_resultados.csv` (181 archivos, sin cambio de conteo: se sobreescriben `v10_limitations.csv`/`v10_objective_evidence_map.csv`, no se agregan archivos nuevos).
+
+**Pruebas:** sin pruebas nuevas (corrección de texto y una limitación adicional generada por el mismo script dinámico ya probado; ningún modelo, partición ni umbral cambia). **55/55 en total, sin cambios.**
+**Autorizado por:** Autor (observación directa sobre `gates_v3.md`); ejecutado por Ingeniero de pipeline.
+
+---

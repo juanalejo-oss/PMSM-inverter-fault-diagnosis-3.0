@@ -57,6 +57,8 @@ def main():
 
     v7_comp = _leer_csv("v7_comparacion_T1.csv")
     detectores_recall = v7_comp[(v7_comp.tipo == "una_clase") & (v7_comp.bloque == "prueba")]
+    elegido_t1_prueba = v7_comp[(v7_comp.modelo == "elegido") & (v7_comp.bloque == "prueba")].iloc[0]
+    b4_t1_prueba = v7_comp[(v7_comp.modelo == "B4_LR_termica") & (v7_comp.bloque == "prueba")].iloc[0]
 
     v9 = _leer_csv("v9_perturbaciones.csv")
     peor_v9 = v9[(v9.modelo == "S_RAW") & (v9.bloque == "prueba")].sort_values("macro_f1_T3_peor_caso").iloc[0]
@@ -142,6 +144,16 @@ def main():
          "evidencia": "docs/variables_v3.md; ops/decision_log.md D-V3-008",
          "efecto_sobre_conclusiones": "S_FASE/Ic_est nunca se presentan como medición real de la "
                                        "fase C ni como forma de onda trifásica fiel."},
+        {"id": "L11-v3", "limitacion":
+            f"En la tarea binaria T1 el modelo elegido no domina en FAR frente a todas las "
+            f"referencias físicas: B4 (LR solo térmica) tiene FAR menor en prueba "
+            f"({b4_t1_prueba['FAR']:.2%} frente a {elegido_t1_prueba['FAR']:.2%} del elegido, con "
+            f"recall {b4_t1_prueba['recall_falla']:.2%} frente a {elegido_t1_prueba['recall_falla']:.2%}).",
+         "evidencia": "outputs/v3/tables/v7_comparacion_T1.csv",
+         "efecto_sobre_conclusiones": "La ventaja del modelo elegido está en la discriminación "
+                                       "entre las 9 clases (macro-F1 T3), no en la detección "
+                                       "binaria; no se afirma que supere a toda referencia física "
+                                       "en FAR(T1)."},
     ]
     df_lim = pd.DataFrame(limitaciones)
     df_lim.to_csv(os.path.join(OUT_V3_TABLES, "v10_limitations.csv"), index=False)
@@ -181,7 +193,7 @@ def main():
                              "sensibilidad a perturbaciones sintéticas (V9).",
          "resultado_final": "Evaluación descriptiva intra-corrida completa (protocolo §8-10), "
                              "con incertidumbre, deriva y limitaciones explícitas.",
-         "limitaciones_asociadas": "L1-v3, L3-v3, L4-v3, L5-v3, L6-v3, L7-v3, L9-v3"},
+         "limitaciones_asociadas": "L1-v3, L3-v3, L4-v3, L5-v3, L6-v3, L7-v3, L9-v3, L11-v3"},
     ]
     df_mapa = pd.DataFrame(mapa)
     df_mapa.to_csv(os.path.join(OUT_V3_TABLES, "v10_objective_evidence_map.csv"), index=False)
