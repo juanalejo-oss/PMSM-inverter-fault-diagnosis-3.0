@@ -1934,6 +1934,8 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 
 **Pruebas:** sin pruebas nuevas (V11 no introduce ningún criterio de decisión nuevo, solo visualización de resultados ya calculados y congelados). **55/55 en total, sin cambios.**
 
+**Commit final:** `eb02c510ea39606aacf814e327e6694652708ee2` (2026-12-02 11:42:19 -0500), en `rev-gm2` y fusionado por fast-forward a `master`. Tag `entrega-v3` eliminado (local y en `origin`, apuntaba al commit `35bd7da` de D-V3-034) y vuelto a crear sobre este mismo commit, empujado a `origin`.
+
 **Autorizado por:** Autor, aportando `src/v11_figuras_tesis.py` y pidiendo integrarlo al repositorio y al pipeline único; ejecutado por Ingeniero de pipeline.
 
 ---
