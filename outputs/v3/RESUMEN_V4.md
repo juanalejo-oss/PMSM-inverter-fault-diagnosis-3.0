@@ -49,7 +49,7 @@ El bloque de prueba **no se usó** en ninguno de estos pasos. Toda elección usa
 
 **n_iter_ de HGB:** confirmado igual a `max_iter` en las 32 configuraciones — **sin partición interna**, pese a `early_stopping=False` (`v4_hgb_n_iter.csv`).
 
-**Cumplimiento de la restricción:** 53/58 configuraciones cumplen FAR≤10% y recall≥95% (las 5 que no cumplen son las LR con C bajo, FAR muy alto).
+**Cumplimiento de la restricción (corregido, D-V3-034):** 53/58 configuraciones cumplen FAR≤10% y recall≥95%. Las 5 que no cumplen son las **4 configuraciones de LR** (`C∈{0,01; 0,1; 1; 10}`, FAR entre 15,2% y 59,9%) **y una configuración de SVM** (`C=1, gamma=0,1`, FAR=10,52%) — no son 5 regresiones logísticas (`v4_busqueda_completa.csv`).
 
 ## 3. Referencias B0–B4 (desarrollo)
 

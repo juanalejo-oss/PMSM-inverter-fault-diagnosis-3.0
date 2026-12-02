@@ -1912,3 +1912,28 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 **Autorizado por:** Autor (observación directa sobre `gates_v3.md`); ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-035 — V11: figuras de la tesis, y corrección de RESUMEN_V4.md sobre las 5 configuraciones que no cumplen la restricción
+
+**Fecha:** 2026-12-02
+**Nota de numeración:** el autor pidió registrar esta tarea como "D-V3-034"; ese número ya se usó en esta misma sesión (corrección de `gates_v3.md`, commit `35bd7da`, ver entrada anterior). Se registra aquí como **D-V3-035** para no sobrescribir esa entrada.
+
+**Decisión:** Se agrega `src/v11_figuras_tesis.py` (NUEVO, aportado por el autor): genera 5 figuras de la tesis (`acf_v3.png`, `confusion_v3.png`, `ablacion_v3.png`, `deriva_F0_v3.png`, `perturbaciones_v3.png`) leyendo **solo** archivos ya guardados (`data/processed/dataset_v3.csv`, `outputs/v3/manifiesto_particiones.csv`, `outputs/v3/predicciones/elegido_P1_prueba.csv`, `elegido_P2_val_pliegue3.csv`, `elegido_P2_prueba.csv`, `outputs/v3/tables/v6_ablacion.csv`, `v9_perturbaciones.csv`, `v5_umbrales_p2.json`). **No entrena, no predice, no abre el bloque final de nuevo** — verificado por inspección: ningún `fit`/`predict`, solo lectura y `matplotlib`.
+
+**Bug corregido antes de integrarlo al pipeline:** el script original (aportado por el autor) construía sus rutas con `Path(__file__).resolve().parents[1]` en vez de leerlas de `config_v3.py` (`OUT_V3`, `DATASET_V3_CSV`). Bajo `run_all_v3.py --verificar` (D-V3-033, variable `V3_OUTPUT_ROOT`) esto habría escrito las 5 figuras siempre en el `outputs/v3/figures/tesis/` real, incluso en modo de verificación aislada — violando la garantía "no se sobreescribe nada en `outputs/v3/` en este modo" ya establecida. Se corrigió para importar `OUT_V3`/`DATASET_V3_CSV` de `config_v3`, igual que el resto de los scripts v3 (ninguna otra ruta del script cambió). Verificado: la ejecución aislada de `run_all_v3.py --verificar` (ver más abajo) escribió las 5 figuras correctamente bajo el directorio temporal, nunca en el repositorio real.
+
+**`run_all_v3.py`:** se agrega `("V11 - figuras de la tesis", "v11_figuras_tesis.py")` como **último** paso de `PASOS` (27 pasos en total), tal como pidió el autor. Nota de orden: el paso "V10 - manifiesto de hashes" (que enumera recursivamente todo `outputs/v3/`) se ejecuta *antes* que V11 dentro de la lista `PASOS`; por eso, en una ejecución completa del pipeline, el manifiesto de esa misma corrida no incluye las figuras de la tesis generadas después. Para esta entrega se corrió `src/v10_cierre.py` una vez más, después de V11, para que el manifiesto **committeado** sí las incluya (mismo patrón ya usado en D-V3-033/034).
+
+**Verificación de `run_all_v3.py --verificar` con V11 agregado** (entorno de desarrollo, no se repite la instalación en entorno limpio de D-V3-033 porque no cambia ningún modelo, partición ni umbral): pipeline completo regenerado en 965,4 s (27 pasos); **10/10 modelos con hash idéntico; 58/59 tablas idénticas (tolerancia 1e-9)**, igual que antes — V11 no agrega ninguna tabla CSV ni cambia ninguna ya existente, solo figuras (excluidas de la comparación de bytes, ya documentado).
+
+**Carpeta `outputs/v3/figures/tesis/`:** contiene ahora las 9 figuras de la tesis — las 5 generadas por V11 más 4 ya existentes copiadas sin modificar (`v1_cronologia_corridas.png`, `v1_perfiles_termicos.png`, `v1_distribuciones_por_clase.png`, `v5_errores_en_el_tiempo.png`).
+
+**Corrección en `outputs/v3/RESUMEN_V4.md`:** la frase "las 5 que no cumplen son las LR con C bajo" no es exacta según `outputs/v3/tables/v4_busqueda_completa.csv`: de las 58 configuraciones, **4 son de LR** (`C∈{0,01; 0,1; 1; 10}`, las únicas 4 configuraciones de esa familia, FAR entre 15,2% y 59,9%) y **1 es de SVM** (`C=1, gamma=0,1`, FAR=10,52%) — no son 5 regresiones logísticas. Corregido.
+
+**Manifiesto de hashes:** `outputs/v3/tables/v10_manifiesto_resultados.csv` regenerado con `src/v10_cierre.py` tras agregar las 9 figuras de `figures/tesis/`: **190 archivos** (181 de D-V3-033/034 + 9 nuevas figuras).
+
+**Pruebas:** sin pruebas nuevas (V11 no introduce ningún criterio de decisión nuevo, solo visualización de resultados ya calculados y congelados). **55/55 en total, sin cambios.**
+
+**Autorizado por:** Autor, aportando `src/v11_figuras_tesis.py` y pidiendo integrarlo al repositorio y al pipeline único; ejecutado por Ingeniero de pipeline.
+
+---

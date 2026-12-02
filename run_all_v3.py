@@ -86,6 +86,7 @@ PASOS = [
     ("V9 - sensibilidad a perturbaciones sinteticas", "v9_perturbaciones.py"),
     ("V10 - close_f7 dinamico", "close_f7_v3.py"),
     ("V10 - manifiesto de hashes y exportacion LaTeX", "v10_cierre.py"),
+    ("V11 - figuras de la tesis", "v11_figuras_tesis.py"),
 ]
 
 # Columnas que dependen de la maquina/carga, no del algoritmo: se listan en
