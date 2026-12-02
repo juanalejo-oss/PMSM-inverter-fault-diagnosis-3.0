@@ -1357,6 +1357,7 @@ Se reescribe `make_thermal_ablation_figure()` en `src/make_figures.py`: una sola
 | 2026-12-01 (V6, commit `b210d5d`) | S_CTRL — ablación exploratoria, sin decisión | Ídem, conjunto S_CTRL (control negativo). |
 | 2026-12-01 (V7, commit `8a2564b`) | Detectores de una clase — reutiliza las predicciones de V5, sin nueva inferencia | Los 3 detectores congelados (IsolationForest, OneClassSVM, PCA_monitoring) se evalúan en el bloque de prueba reusando los archivos de predicción ya generados en V5 (`outputs/v3/predicciones/*_binario_prueba.csv`); la única inferencia nueva sobre el bloque de prueba es la recalculada de T²/Q del PCA ya congelado, para la referencia histórica del PASO 3. |
 | 2026-12-01 (V8, protocolo v3) | Umbral (P1/P2) y deriva de scores (protocolo §6) | Motivo: reportar las políticas P1 y P2 del modelo elegido y competidor, **ya congelados** en D-V3-023, en validación-pliegue3 y en el bloque de prueba, como reevaluación exploratoria. **No se reentrena ni se recalibra nada**: se reusan las predicciones P1/P2 ya guardadas en V5 (`outputs/v3/predicciones/`); solo se recalculan N0/m/empates del umbral P2 (no guardados en V5), verificados contra el valor de t ya fijado en `v5_umbrales_p2.json`. |
+| 2026-12-01 (V9, protocolo v3) | Sensibilidad a perturbaciones sintéticas (protocolo §10) | Motivo: evaluar el modelo elegido **ya congelado** (S_RAW, D-V3-023) y dos modelos adicionales entrenados solo por cambio de conjunto de variables (S_ELEC, S_ELEC_TREL, mismos hiperparámetros y semilla, mismo criterio que V6) frente a 7 escenarios de perturbación sintética de la tabla del protocolo §10, en validación-pliegue3 y en el bloque de prueba, como reevaluación exploratoria. **Ningún modelo se reentrena como consecuencia de la perturbación**; las perturbaciones se aplican solo a las entradas, antes de predecir. |
 
 **Nota sobre precisión de fecha/hora:** las fechas y horas de las dos primeras filas son las del commit de git que registra el trabajo correspondiente; no existe, para ese período, un registro de ejecución más granular que el propio commit. Ninguna fila queda con "fecha no determinable" — las tres aperturas/contactos conocidos tienen fecha y commit identificables.
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline / Revisor metodológico.
@@ -1827,6 +1828,22 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 **Interpretación (D40):** el umbral empírico P2 no se transfiere del bloque de calibración al bloque final sin recalibración; por eso P1 se mantiene como política principal y P2 se reporta como limitación (observación D40).
 
 **Pruebas:** `tests/test_umbral_v3.py` (4 pruebas nuevas: operador estricto ">" vs ">=" con empates artificiales; estadístico de orden correcto con la mayoría del vector empatada; t a precisión completa, sin redondeo, igual a un valor de entrada exacto; el umbral P2 recalculado aquí reproduce exactamente el de `v5_umbrales_p2.json`) — **55/55 en total**.
+**Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-031 — Resultados de la sensibilidad a perturbaciones sintéticas (V9, reevaluación exploratoria)
+
+**Fecha:** 2026-12-01
+**Decisión:** Se evalúa el modelo elegido **ya congelado** (S_RAW, RandomForest, D-V3-023) frente a los 7 escenarios de perturbación sintética del protocolo §10, junto con dos modelos adicionales entrenados solo por cambio de conjunto de variables (S_ELEC, S_ELEC_TREL; mismos hiperparámetros y semilla=42, mismo criterio que V6), en validación-pliegue3 y en el bloque de prueba. **Ningún modelo se reentrena como consecuencia de una perturbación**: las perturbaciones se aplican solo a las 8 entradas, antes de construir cualquier conjunto de variables; las derivadas de S_ELEC_TREL se recalculan después de perturbar y recortar a [0,1023]. Especificación completa en `docs/perturbaciones_v3.md`. **Saturaciones: 0 en las 1404 realizaciones.**
+
+**Resultado principal, S_RAW en prueba** (`v9_perturbaciones.csv`): sin perturbar, macro-F1=0,9383/FAR=11,76% (D-V3-023/024). El escenario más dañino es offset_termico_comun Δ=−20 (macro-F1=0,335, FAR=87,5%), seguido de ruido_gaussiano σ=10 (macro-F1=0,630, FAR=37,8%). Los menos dañinos son offset_corriente, ganancia_corriente y offset_bus (macro-F1≥0,91 en todos sus niveles).
+
+**Asimetría en los escenarios térmicos (observación, sin atribución causal nueva):** en offset_termico_comun y offset_termico_diferencial, los deltas negativos producen FAR mucho más alta (hasta 87,5%/86,6%) que los positivos de igual magnitud (FAR≤0,7% en varios casos). Los sensores NTC de este montaje son de respuesta inversa (ya documentado en `docs/diccionario_datos.md`: mayor temperatura real → menor cuenta ADC); un delta negativo en cuentas ADC se parece, en cuentas, a una lectura de temperatura más alta. No se añade ninguna atribución causal nueva más allá de esta relación ya documentada.
+
+**S_ELEC_TREL es exactamente invariante al escenario offset_termico_comun** (macro-F1=0,9309 y FAR=9,78% en los 6 niveles, sin ninguna variación, en prueba): sus 4 variables derivadas son diferencias entre T1, T2 y T3; un desplazamiento igual aplicado a los tres sensores se cancela exactamente en cada diferencia — consecuencia matemática del diseño de la variable, no un hallazgo empírico. S_ELEC_TREL **no** es invariante al offset térmico diferencial (un solo sensor), que sí rompe esa igualdad (macro-F1 entre 0,45 y 0,84 según sensor y signo).
+
+**Pruebas:** sin pruebas nuevas (evaluación descriptiva por perturbación, sin código de decisión nuevo que probar). **55/55 en total, sin cambios.**
 **Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
