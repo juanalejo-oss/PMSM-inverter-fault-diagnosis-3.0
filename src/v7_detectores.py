@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 import joblib
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER, PRED_COLS
+from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER, PRED_COLS, LEGACY_OUT_TABLES
 from v4_comun import FAMILIA, FAMILIA_ORDER, filas_de
 
 OUT_PRED = os.path.join(OUT_V3, "predicciones")
@@ -112,7 +112,7 @@ def main():
     # PASO 3 - PCA, version anterior (dos limites con OR), SOLO referencia
     # historica -- FAR conjunta real en calibracion (F0 de val-pliegue3)
     # ══════════════════════════════════════════════════════════════════
-    legado = pd.read_csv(os.path.join(os.path.dirname(OUT_V3), "tables", "f5_pca_limits.csv"))
+    legado = pd.read_csv(os.path.join(LEGACY_OUT_TABLES, "f5_pca_limits.csv"))
     fila_legado = legado[legado.modelo == "PCA_monitoring"].iloc[0]
     t2_limit_legado, spe_limit_legado = float(fila_legado["T2_limit"]), float(fila_legado["SPE_limit"])
 

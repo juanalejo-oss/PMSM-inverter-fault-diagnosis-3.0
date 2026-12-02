@@ -10,16 +10,30 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# V3_OUTPUT_ROOT (D-V3-033, run_all_v3.py --verificar): si se define, las
+# SALIDAS (outputs/v3/, data/processed/) se escriben bajo esa raiz en vez de
+# ROOT, para poder regenerar todo el pipeline en un directorio aislado y
+# compararlo con lo ya guardado sin tocarlo. raw_data/ y metadata/ (solo
+# lectura) siempre se leen de ROOT. Sin la variable, el comportamiento es
+# exactamente el de antes (todo bajo ROOT).
+_OUT_ROOT = os.environ.get("V3_OUTPUT_ROOT", ROOT)
+
 RAW_DATA_DIR = os.path.join(ROOT, "raw_data")
 DATASET_CSV_LEGACY = os.path.join(RAW_DATA_DIR, "dataset_CSV.csv")
 FAULT_DEFINITIONS_CSV = os.path.join(ROOT, "metadata", "fault_definitions.csv")
 SENSOR_SPECS_CSV = os.path.join(ROOT, "metadata", "sensor_specs.csv")
 
-OUT_V3 = os.path.join(ROOT, "outputs", "v3")
+OUT_V3 = os.path.join(_OUT_ROOT, "outputs", "v3")
 OUT_V3_TABLES = os.path.join(OUT_V3, "tables")
 OUT_V3_FIGURES = os.path.join(OUT_V3, "figures")
-OUT_V3_PROCESSED = os.path.join(ROOT, "data", "processed")
+OUT_V3_PROCESSED = os.path.join(_OUT_ROOT, "data", "processed")
 DATASET_V3_CSV = os.path.join(OUT_V3_PROCESSED, "dataset_v3.csv")
+
+# Carpeta legacy outputs/tables/ (protocolo anterior a v3, p. ej.
+# f5_pca_limits.csv usado en V7 solo como referencia historica): es de SOLO
+# LECTURA, nunca se regenera en v3, y por eso siempre se lee de ROOT (nunca
+# de V3_OUTPUT_ROOT) incluso durante run_all_v3.py --verificar.
+LEGACY_OUT_TABLES = os.path.join(ROOT, "outputs", "tables")
 
 CLASS_ORDER = ["F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"]
 

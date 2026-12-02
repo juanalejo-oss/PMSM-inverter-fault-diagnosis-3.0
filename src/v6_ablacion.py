@@ -21,6 +21,9 @@ separado).
 Outputs:
   outputs/v3/tables/v6_ablacion.csv
   outputs/v3/tables/v6_ablacion_por_familia.csv
+  outputs/v3/tables/v6_ctrl_predicciones.csv (D-V3-029/D-V3-033: distribucion
+    de las predicciones de S_CTRL, derivada de v6_matrices/S_CTRL.csv -- antes
+    de D-V3-033 esta tabla no tenia script que la regenerara)
   outputs/v3/v6_matrices/{conjunto}.csv (T3, val_pliegue3 y prueba, formato largo)
 """
 
@@ -200,6 +203,25 @@ def main():
     ctrl = ablacion_df[ablacion_df.conjunto == "S_CTRL"]
     print("\n--- Control negativo S_CTRL (t_s solo) ---")
     print(ctrl[["bloque", "macro_f1_T3", "FAR_T1"]].to_string(index=False))
+
+    # Distribucion de las predicciones de S_CTRL por clase (D-V3-029,
+    # correccion de reporte): derivada de la matriz de confusion ya
+    # calculada arriba (filas_matrices), sumando sobre la clase real para
+    # quedarse solo con la clase predicha, en val_pliegue3 y prueba.
+    matriz_ctrl = pd.DataFrame([r for r in filas_matrices if r["conjunto"] == "S_CTRL"
+                                 and r["bloque"] in ("validacion_pliegue3", "prueba")])
+    filas_pred_ctrl = []
+    for bloque in ["validacion_pliegue3", "prueba"]:
+        sub_b = matriz_ctrl[matriz_ctrl.bloque == bloque]
+        total_b = sub_b["conteo"].sum()
+        por_clase = sub_b.groupby("predicha")["conteo"].sum()
+        for clase in CLASS_ORDER:
+            n = int(por_clase.get(clase, 0))
+            filas_pred_ctrl.append({"bloque": bloque, "clase_predicha": clase, "n": n,
+                                     "fraccion": round(n / total_b, 4) if total_b else np.nan})
+    ctrl_pred_df = pd.DataFrame(filas_pred_ctrl)
+    ctrl_pred_df.to_csv(os.path.join(OUT_V3_TABLES, "v6_ctrl_predicciones.csv"), index=False)
+    print(f"\nGuardado: v6_ctrl_predicciones.csv ({len(ctrl_pred_df)} filas)")
 
 
 if __name__ == "__main__":
