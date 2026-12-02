@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+\centering
+\caption{Resumen global de métricas, validación-pliegue3 y prueba (V5)}
+\label{tab:v3:v5_resumen_global}
+\begin{tabular}{llllllllllll}
+\toprule
+particion & modelo & macro\_f1\_T3 & balanced\_accuracy\_T3 & macro\_f1\_T2 & balanced\_accuracy\_T2 & FAR\_T1 & recall\_falla\_T1 & macro\_f1\_T4\_vista\_filtrada & macro\_f1\_T5\_vista\_filtrada & n\_filas\_validas & n\_filas\_no\_disponible \\
+\midrule
+validation\_pliegue3 & elegido & 0,981 & 0,987 & 0,986 & 0,991 & 0,027 & 0,998 & 0,972 & 1,000 & 1373 & 0 \\
+validation\_pliegue3 & competidor & 0,981 & 0,982 & 0,992 & 0,994 & 0,018 & 0,999 & 0,972 & 1,000 & 1373 & 0 \\
+validation\_pliegue3 & B0 & 0,065 & 0,111 & 0,146 & 0,250 & 0,000 & 0,000 &  &  & 1373 & 0 \\
+validation\_pliegue3 & B1 & 0,223 & 0,309 & 0,407 & 0,460 & 0,170 & 1,000 &  &  & 1373 & 0 \\
+validation\_pliegue3 & B2 & 0,232 & 0,320 & 0,420 & 0,481 & 0,077 & 0,997 &  &  & 1292 & 81 \\
+validation\_pliegue3 & B3\_centroide & 0,565 & 0,633 & 0,581 & 0,660 & 0,628 & 0,915 &  &  & 1373 & 0 \\
+validation\_pliegue3 & B4\_LR\_termica & 0,753 & 0,791 & 0,972 & 0,980 & 0,039 & 0,994 &  &  & 1373 & 0 \\
+prueba & elegido & 0,938 & 0,955 & 0,950 & 0,967 & 0,118 & 0,998 & 0,909 & 1,000 & 2182 & 0 \\
+prueba & competidor & 0,912 & 0,934 & 0,933 & 0,954 & 0,165 & 0,998 & 0,871 & 1,000 & 2182 & 0 \\
+prueba & B0 & 0,063 & 0,111 & 0,141 & 0,250 & 0,000 & 0,000 &  &  & 2182 & 0 \\
+prueba & B1 & 0,212 & 0,303 & 0,387 & 0,439 & 0,247 & 0,998 &  &  & 2182 & 0 \\
+prueba & B2 & 0,221 & 0,316 & 0,406 & 0,468 & 0,129 & 0,998 &  &  & 2101 & 81 \\
+prueba & B3\_centroide & 0,543 & 0,604 & 0,561 & 0,639 & 0,685 & 0,906 &  &  & 2182 & 0 \\
+prueba & B4\_LR\_termica & 0,730 & 0,774 & 0,956 & 0,969 & 0,069 & 0,992 &  &  & 2182 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}

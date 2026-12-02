@@ -1847,3 +1847,23 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 **Autorizado por:** Autor, transmitiendo protocolo v3; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-032 — V10: reproducibilidad y cierre (alcance acordado, sin merge a master)
+
+**Fecha:** 2026-12-01/02
+**Decisión:** Se ejecuta V10 con el alcance explícitamente pedido por el autor (entorno, hashes de modelos y datos, `close_f7` dinámico, exportación de tablas a LaTeX con coma decimal, tag `entrega-v3`) — **no** el bloque V10 completo de `ops/INSTRUCCIONES_VSCODE.md` (que además pide reescribir `run_all_v3.py`, una reinstalación en entorno limpio con comparación de tolerancia 1e-9, actualizar README/Plan_Maestro/traceability/test_results, reabrir G2-G4, y **merge a master**). El autor no pidió el merge ni la reinstalación en entorno limpio en esta instrucción; no se ejecutan para no tomar una acción sobre la rama principal ni de alcance no solicitado. Si el autor desea el alcance completo del protocolo, se ejecutará como una tarea V10 adicional.
+
+**1. Entorno** (`outputs/v3/ENTORNO.md`, `requirements-lock.txt` en la raíz del repositorio, ya generado en el registro original de V0 y verificado sin cambios): Python 3.14.4, Windows-11-10.0.26200, scikit-learn 1.9.0, pandas 3.0.3, numpy 2.4.4, scipy 1.18.0, matplotlib 3.11.0, joblib 1.5.3; semillas documentadas (RANDOM_STATE=42; 10 semillas {0..9} de variabilidad algorítmica; semillas 0-29 de permutación/perturbación estocástica).
+
+**2. Hashes de modelos y datos** (`outputs/v3/tables/v10_manifiesto_resultados.csv`): SHA-256 de los 177 archivos existentes en `outputs/v3/` al cierre de V9/V10 (tablas, figuras, modelos, predicciones, LaTeX, este mismo entorno). Los hashes de los modelos congelados (D-V3-023) y del manifiesto de particiones (D-V3-009) no cambiaron, verificados en V5-V9.
+
+**3. `close_f7` dinámico** (`src/close_f7_v3.py`, NUEVO, no reemplaza `src/close_f7.py` del protocolo original que sigue documentando el cierre F7 histórico): genera `outputs/v3/tables/v10_limitations.csv` (10 limitaciones) y `v10_objective_evidence_map.csv` (OE1-OE3), leyendo **todos los números de los CSV/JSON vigentes de `outputs/v3/`** (modelo elegido y sus métricas desde `v4_seleccion.json`/`v5_resumen_global.csv`, hash desde `v4_modelos_hashes.csv`, FAR de P2 desde `v8_politicas.csv`, retención de T4 sin variables térmicas desde `v6_ablacion.csv`, recall de detectores desde `v7_comparacion_T1.csv`, peor caso de perturbación desde `v9_perturbaciones.csv`). **Ninguna cifra ni nombre de modelo está escrito a mano** en el script; si el modelo elegido o sus métricas cambiaran, el script reproduce el cierre automáticamente.
+
+**4. Exportación LaTeX** (`src/v10_cierre.py`, `outputs/v3/latex/*.tex`, 7 tablas: `v4_modelos_hashes`, `v5_resumen_global`, `v5_metricas_t1`, `v6_ablacion`, `v7_comparacion_T1`, `v8_politicas`, `v9_perturbaciones`): estilo booktabs, **coma decimal**, 3 decimales, generado directamente desde los CSV vigentes (sin `pandas.to_latex()`, que requiere `jinja2` no disponible en este entorno — mismo enfoque que `src/export_latex.py` del protocolo original).
+
+**5. Tag `entrega-v3`:** se crea sobre el commit de este cierre, en la rama `rev-gm2` (no en `master`).
+
+**Pruebas:** sin pruebas nuevas (consolidación de resultados ya calculados; `close_f7_v3.py` y `v10_cierre.py` no introducen ninguna métrica nueva). **55/55 en total, sin cambios.**
+**Autorizado por:** Autor, con alcance de V10 explícitamente acotado por el autor; ejecutado por Ingeniero de pipeline.
+
+---

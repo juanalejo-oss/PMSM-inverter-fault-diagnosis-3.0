@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering
+\caption{Políticas P1/P2, umbrales y métricas, validación-pliegue3 y prueba (V8)}
+\label{tab:v3:v8_politicas}
+\begin{tabular}{llllllllllll}
+\toprule
+modelo & bloque & politica & t & operador & N0 & m & empates & FAR & recall & precision & FNR \\
+\midrule
+elegido & validacion\_pliegue3 & P1 &  & argmax (9 clases) &  &  &  & 0,027 & 0,998 & 0,982 & 0,002 \\
+elegido & validacion\_pliegue3 & P2 & 0,330 & > & 564,000 & 28,000 & 2,000 & 0,050 & 1,000 & 0,967 & 0,000 \\
+elegido & prueba & P1 &  & argmax (9 clases) &  &  &  & 0,118 & 0,998 & 0,929 & 0,002 \\
+elegido & prueba & P2 & 0,330 & > & 564,000 & 28,000 & 2,000 & 0,444 & 1,000 & 0,776 & 0,000 \\
+competidor & validacion\_pliegue3 & P1 &  & argmax (9 clases) &  &  &  & 0,018 & 0,999 & 0,988 & 0,001 \\
+competidor & validacion\_pliegue3 & P2 & 0,010 & > & 564,000 & 28,000 & 1,000 & 0,050 & 0,999 & 0,967 & 0,001 \\
+competidor & prueba & P1 &  & argmax (9 clases) &  &  &  & 0,165 & 0,998 & 0,903 & 0,002 \\
+competidor & prueba & P2 & 0,010 & > & 564,000 & 28,000 & 1,000 & 0,484 & 1,000 & 0,761 & 0,000 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,31 @@
+\begin{table}[htbp]
+\centering
+\caption{Comparación T1: modelos supervisados vs. detectores de una clase (V7)}
+\label{tab:v3:v7_comparacion_T1}
+\begin{tabular}{llllll}
+\toprule
+modelo & bloque & tipo & usa\_etiquetas\_de\_falla & FAR & recall\_falla \\
+\midrule
+elegido & validation\_pliegue3 & supervisado & True & 0,027 & 0,998 \\
+competidor & validation\_pliegue3 & supervisado & True & 0,018 & 0,999 \\
+B0 & validation\_pliegue3 & supervisado & True & 0,000 & 0,000 \\
+B1 & validation\_pliegue3 & supervisado & True & 0,170 & 1,000 \\
+B2 & validation\_pliegue3 & supervisado & True & 0,077 & 0,997 \\
+B3\_centroide & validation\_pliegue3 & supervisado & True & 0,628 & 0,915 \\
+B4\_LR\_termica & validation\_pliegue3 & supervisado & True & 0,039 & 0,994 \\
+elegido & prueba & supervisado & True & 0,118 & 0,998 \\
+competidor & prueba & supervisado & True & 0,165 & 0,998 \\
+B0 & prueba & supervisado & True & 0,000 & 0,000 \\
+B1 & prueba & supervisado & True & 0,247 & 0,998 \\
+B2 & prueba & supervisado & True & 0,129 & 0,998 \\
+B3\_centroide & prueba & supervisado & True & 0,685 & 0,906 \\
+B4\_LR\_termica & prueba & supervisado & True & 0,069 & 0,992 \\
+IsolationForest & validacion\_pliegue3 & una\_clase & False & 0,050 & 0,790 \\
+IsolationForest & prueba & una\_clase & False & 0,080 & 0,776 \\
+OneClassSVM & validacion\_pliegue3 & una\_clase & False & 0,050 & 0,917 \\
+OneClassSVM & prueba & una\_clase & False & 0,081 & 0,887 \\
+PCA\_monitoring & validacion\_pliegue3 & una\_clase & False & 0,050 & 0,744 \\
+PCA\_monitoring & prueba & una\_clase & False & 0,048 & 0,741 \\
+\bottomrule
+\end{tabular}
+\end{table}
