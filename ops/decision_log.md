@@ -1906,6 +1906,9 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 **Nueva limitación generada dinámicamente (`src/close_f7_v3.py`):** se agrega **L11-v3** a `outputs/v3/tables/v10_limitations.csv` (ahora 11 limitaciones, antes 10), leyendo los mismos números de `v7_comparacion_T1.csv` (sin ninguna cifra escrita a mano): "En la tarea binaria T1 el modelo elegido no domina en FAR frente a todas las referencias físicas: B4 ... tiene FAR menor en prueba (6,87% frente a 11,76% del elegido, con recall 99,24% frente a 99,85%)". Se añadió `L11-v3` a la lista de `limitaciones_asociadas` de OE3 en `v10_objective_evidence_map.csv`. `src/v10_cierre.py` se volvió a correr para reexportar LaTeX (sin cambios de contenido en las 7 tablas) y regenerar `v10_manifiesto_resultados.csv` (181 archivos, sin cambio de conteo: se sobreescriben `v10_limitations.csv`/`v10_objective_evidence_map.csv`, no se agregan archivos nuevos).
 
 **Pruebas:** sin pruebas nuevas (corrección de texto y una limitación adicional generada por el mismo script dinámico ya probado; ningún modelo, partición ni umbral cambia). **55/55 en total, sin cambios.**
+
+**Commit final:** `35bd7dabc96d8b66f9a3874348f52e42559bbdf1` (2026-12-02 06:56:49 -0500); tag `entrega-v3` eliminado (local y en `origin`, el tag anterior apuntaba al commit `52645a7` de D-V3-033) y vuelto a crear sobre este mismo commit, en la rama `rev-gm2`, empujado a `origin`.
+
 **Autorizado por:** Autor (observación directa sobre `gates_v3.md`); ejecutado por Ingeniero de pipeline.
 
 ---
