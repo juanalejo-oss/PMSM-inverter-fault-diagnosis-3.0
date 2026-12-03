@@ -1,20 +1,20 @@
 \begin{table}[htbp]
 \centering
-\caption{OE1 - Auditoria de las 9 corridas (orden cronologico)}
+\caption{OE1 - Auditoría de las 9 corridas (orden cronológico)}
 \label{tab:v3:oe1:oe1_t3_auditoria_corridas}
-\begin{tabular}{llllllllllllllll}
+\begin{tabular}{lllllllllllllllll}
 \toprule
-clase & archivo & lineas\_archivo\_original & filas\_retenidas & hora\_inicio & hora\_fin & duracion\_s & frecuencia\_efectiva\_hz & dt\_mediana\_s & dt\_min\_s & dt\_max\_s & n\_dt\_nulo & n\_discontinuidades & max\_discontinuidad\_s & n\_filas\_repetidas\_consecutivas & n\_filas\_con\_vector\_repetido\_en\_la\_corrida \\
+clase & archivo & lineas\_archivo\_original & filas\_retenidas & hora\_inicio & hora\_fin & duracion\_s & frecuencia\_efectiva\_hz & dt\_mediana\_s & dt\_min\_s & dt\_max\_s & n\_dt\_nulo & n\_discontinuidades & max\_discontinuidad\_s & n\_filas\_repetidas\_consecutivas & n\_filas\_en\_grupos\_repetidos & n\_filas\_repetidas\_sobrantes \\
 \midrule
-F0 & NORMAL\_OP.csv & 4295 & 4295 & 13:24:31.018 & 13:31:49.973 & 438,955 & 9,901 & 0,101 & 0,066 & 0,137 & 0 & 0 &  & 0 & 12 \\
-F1 & HB2\_HIGH\_SIDE\_OC.csv & 692 & 692 & 13:40:58.340 & 13:42:08.963 & 70,623 & 9,901 & 0,101 & 0,068 & 0,136 & 0 & 0 &  & 0 & 0 \\
-F2 & HB3\_LOW\_SIDE\_OC.csv & 1122 & 1122 & 13:45:24.126 & 13:47:18.708 & 114,582 & 9,901 & 0,101 & 0,066 & 0,136 & 0 & 0 &  & 0 & 2 \\
-F6 & HB1\_OVER\_TEMP.csv & 854 & 854 & 13:51:54.116 & 13:53:21.304 & 87,188 & 9,901 & 0,101 & 0,000 & 3,921 & 37 & 1 & 3,921 & 0 & 0 \\
-F7 & HB1\&2\_OVER\_TEMP.csv & 1735 & 1735 & 13:54:44.222 & 13:57:41.492 & 177,270 & 9,901 & 0,101 & 0,066 & 0,137 & 0 & 0 &  & 0 & 2 \\
-F8 & HB3\_OVER\_TEMP.csv & 1034 & 1034 & 14:21:14.698 & 14:23:00.286 & 105,588 & 9,901 & 0,101 & 0,067 & 0,137 & 0 & 0 &  & 0 & 0 \\
-F3 & HB1\_LOW\_SIDE\_SC.csv & 407 & 407 & 14:25:04.696 & 14:25:46.209 & 41,513 & 9,901 & 0,101 & 0,066 & 0,136 & 0 & 0 &  & 0 & 0 \\
-F4 & HB2\_HIGH\_SIDE\_SC.csv & 341 & 341 & 14:27:43.060 & 14:28:17.815 & 34,755 & 9,901 & 0,101 & 0,068 & 0,136 & 0 & 0 &  & 1 & 13 \\
-F5 & HB3\_HIGH\_SIDE\_SC.csv & 412 & 412 & 14:31:39.395 & 14:32:21.411 & 42,016 & 9,901 & 0,101 & 0,068 & 0,135 & 0 & 0 &  & 0 & 4 \\
+F0 & NORMAL\_OP.csv & 4295 & 4295 & 13:24:31.018 & 13:31:49.973 & 438,955 & 9,901 & 0,101 & 0,066 & 0,137 & 0 & 0 &  & 0 & 12 & 6 \\
+F1 & HB2\_HIGH\_SIDE\_OC.csv & 692 & 692 & 13:40:58.340 & 13:42:08.963 & 70,623 & 9,901 & 0,101 & 0,068 & 0,136 & 0 & 0 &  & 0 & 0 & 0 \\
+F2 & HB3\_LOW\_SIDE\_OC.csv & 1122 & 1122 & 13:45:24.126 & 13:47:18.708 & 114,582 & 9,901 & 0,101 & 0,066 & 0,136 & 0 & 0 &  & 0 & 2 & 1 \\
+F6 & HB1\_OVER\_TEMP.csv & 854 & 854 & 13:51:54.116 & 13:53:21.304 & 87,188 & 9,901 & 0,101 & 0,000 & 3,921 & 37 & 1 & 3,921 & 0 & 0 & 0 \\
+F7 & HB1\&2\_OVER\_TEMP.csv & 1735 & 1735 & 13:54:44.222 & 13:57:41.492 & 177,270 & 9,901 & 0,101 & 0,066 & 0,137 & 0 & 0 &  & 0 & 2 & 1 \\
+F8 & HB3\_OVER\_TEMP.csv & 1034 & 1034 & 14:21:14.698 & 14:23:00.286 & 105,588 & 9,901 & 0,101 & 0,067 & 0,137 & 0 & 0 &  & 0 & 0 & 0 \\
+F3 & HB1\_LOW\_SIDE\_SC.csv & 407 & 407 & 14:25:04.696 & 14:25:46.209 & 41,513 & 9,901 & 0,101 & 0,066 & 0,136 & 0 & 0 &  & 0 & 0 & 0 \\
+F4 & HB2\_HIGH\_SIDE\_SC.csv & 341 & 341 & 14:27:43.060 & 14:28:17.815 & 34,755 & 9,901 & 0,101 & 0,068 & 0,136 & 0 & 0 &  & 1 & 13 & 7 \\
+F5 & HB3\_HIGH\_SIDE\_SC.csv & 412 & 412 & 14:31:39.395 & 14:32:21.411 & 42,016 & 9,901 & 0,101 & 0,068 & 0,135 & 0 & 0 &  & 0 & 4 & 2 \\
 \bottomrule
 \end{tabular}
 \end{table}

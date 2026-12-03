@@ -4,9 +4,9 @@ V13 - Pruebas de las tablas y figuras de OE1 (protocolo_v3.md, D-V3-037).
 Ejecucion: python -m pytest tests/test_v13.py -v
 """
 
-import hashlib
 import os
 import sys
+import tempfile
 
 import pandas as pd
 import pytest
@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from config_v3 import OUT_V3, OUT_V3_TABLES  # noqa: E402
+from hash_utils import hash_estable  # noqa: E402
 
 TAB_OE1 = os.path.join(OUT_V3_TABLES, "oe1")
 
@@ -78,6 +79,12 @@ def test_salidas_previas_de_outputs_v3_sin_cambios(manifiesto_previo):
     """V13 solo agrega archivos nuevos (tables/figures/latex/oe1/, RESUMEN_V13.md);
     ningun archivo ya presente en el manifiesto de D-V3-036 debe cambiar de hash.
 
+    Usa hash_estable (D-V3-038) en vez de un SHA-256 crudo: el manifiesto se
+    guardo en Windows (CRLF); en Linux/CI, Git hace checkout de esos mismos
+    archivos de texto con LF, asi que el hash crudo cambiaria sin que el
+    contenido logico haya cambiado. Se acepta coincidencia con cualquiera de
+    las 3 variantes (crudo/lf/crlf) del archivo actual.
+
     tables/v10_manifiesto_resultados.csv se excluye por ser autorreferente: el
     hash que guarda de si mismo es el que tenia ANTES de escribirse esa misma
     fila, asi que nunca puede coincidir con su propio contenido en disco; esto
@@ -92,11 +99,30 @@ def test_salidas_previas_de_outputs_v3_sin_cambios(manifiesto_previo):
         if not os.path.exists(ruta):
             faltantes.append(fila["archivo"])
             continue
-        h = hashlib.sha256()
-        with open(ruta, "rb") as f:
-            for bloque in iter(lambda: f.read(1 << 20), b""):
-                h.update(bloque)
-        if h.hexdigest() != fila["sha256"]:
+        if fila["sha256"] not in hash_estable(ruta).values():
             cambiados.append(fila["archivo"])
     assert not faltantes, f"Archivos del manifiesto previo que ya no existen: {faltantes}"
     assert not cambiados, f"Archivos del manifiesto previo con hash distinto: {cambiados}"
+
+
+def test_hash_estable_mismo_contenido_lf_y_crlf():
+    """hash_estable debe dar el mismo valor para el mismo contenido logico
+    sin importar si el archivo en disco usa LF o CRLF (D-V3-038)."""
+    contenido = "clase,canal,valor\nF0,Ia,1\nF1,Ib,2\n"
+    ruta_lf = tempfile.mktemp(suffix=".csv")
+    ruta_crlf = tempfile.mktemp(suffix=".csv")
+    try:
+        with open(ruta_lf, "wb") as f:
+            f.write(contenido.encode("utf-8"))
+        with open(ruta_crlf, "wb") as f:
+            f.write(contenido.replace("\n", "\r\n").encode("utf-8"))
+
+        h_lf = hash_estable(ruta_lf)
+        h_crlf = hash_estable(ruta_crlf)
+
+        assert h_lf["crudo"] != h_crlf["crudo"], "Los bytes crudos SI deben diferir (LF vs CRLF)"
+        assert h_lf["lf"] == h_crlf["lf"], "El hash normalizado a LF debe coincidir para el mismo contenido"
+        assert h_lf["crlf"] == h_crlf["crlf"], "El hash normalizado a CRLF debe coincidir para el mismo contenido"
+    finally:
+        os.remove(ruta_lf)
+        os.remove(ruta_crlf)

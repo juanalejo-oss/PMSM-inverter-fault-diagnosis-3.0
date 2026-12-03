@@ -153,7 +153,16 @@ def construir_t3(d, calidad):
         g2 = g.assign(_clave=claves)
         tam = g2.groupby("_clave")["timestamp_raw"].transform("size")
         n_ts_distintos = g2.groupby("_clave")["timestamp_raw"].transform("nunique")
-        n_vector_repetido = int(((tam > 1) & (n_ts_distintos > 1)).sum())
+        # Filas que pertenecen a un grupo de >=2 filas con el mismo vector de 8
+        # variables y >=2 marcas de tiempo distintas (incluye la primera
+        # aparicion de cada grupo, por eso puede ser mayor que "sobrantes").
+        n_en_grupos_repetidos = int(((tam > 1) & (n_ts_distintos > 1)).sum())
+        # Filas "sobrantes": cada aparicion de un vector de 8 variables
+        # despues de la primera vez que aparecio en la corrida (pandas
+        # duplicated(keep="first"); no exige marca de tiempo distinta porque
+        # dos filas identicas en las 8 variables con el mismo timestamp_raw
+        # tambien serian una fila sobrante bajo este criterio mas simple).
+        n_sobrantes = int(g.duplicated(subset=PRED_COLS, keep="first").sum())
 
         disc = g[g.discontinuidad == True]  # noqa: E712 (bool explicito, columna puede venir como object)
         max_disc = float(disc.dt_s.max()) if len(disc) else np.nan
@@ -165,7 +174,8 @@ def construir_t3(d, calidad):
             "hora_inicio": ts_ini, "hora_fin": ts_fin,
             "_hora_inicio_s": s_ini, "_hora_fin_s": s_fin,
             "n_filas_repetidas_consecutivas": n_rep_consecutivos,
-            "n_filas_con_vector_repetido_en_la_corrida": n_vector_repetido,
+            "n_filas_en_grupos_repetidos": n_en_grupos_repetidos,
+            "n_filas_repetidas_sobrantes": n_sobrantes,
             "max_discontinuidad_s": max_disc,
         }
         filas.append(fila)
@@ -185,13 +195,16 @@ def construir_t3(d, calidad):
         "filas_retenidas difiere de lineas_archivo_original en al menos una corrida:\n"
         f"{t3[t3.filas_retenidas != t3.lineas_archivo_original][['clase', 'archivo', 'filas_retenidas', 'lineas_archivo_original']]}"
     )
+    assert int(t3.n_filas_repetidas_sobrantes.sum()) == 17, (
+        f"n_filas_repetidas_sobrantes deberia sumar 17, suma {int(t3.n_filas_repetidas_sobrantes.sum())}"
+    )
 
     orden_cols = [
         "clase", "archivo", "lineas_archivo_original", "filas_retenidas",
         "hora_inicio", "hora_fin", "duracion_s", "frecuencia_efectiva_hz",
         "dt_mediana_s", "dt_min_s", "dt_max_s", "n_dt_nulo", "n_discontinuidades",
         "max_discontinuidad_s", "n_filas_repetidas_consecutivas",
-        "n_filas_con_vector_repetido_en_la_corrida",
+        "n_filas_en_grupos_repetidos", "n_filas_repetidas_sobrantes",
     ]
     return t3[orden_cols + ["_hora_inicio_s", "_hora_fin_s"]], t3[orden_cols]
 
@@ -234,29 +247,99 @@ def construir_t4(d, descriptivos):
     return t4, resumen
 
 
+def _n_efectivo_protocolo(x, h_max=200):
+    """Copiado sin cambios de src/v2_acf_neff.py::n_efectivo_protocolo (misma
+    funcion y mismo estimador, para que N_ef_desarrollo sea comparable con
+    N_ef_val_pliegue3 y con cualquier numero de v2_tamano_efectivo.csv):
+    N_ef = N / (1 + 2*sum((1 - h/N) * rho(h))), sumando rho(h) desde h=1 hasta
+    el primer cruce por cero del signo de rho(h) (H_corte) o h_max=200, lo que
+    ocurra primero. Devuelve tambien el N_ef bajo AR(1) (no se usa aqui, solo
+    para paridad con la funcion original)."""
+    x = x - x.mean()
+    n = len(x)
+    var0 = np.dot(x, x) / n
+    if var0 == 0 or n < 5:
+        return np.nan, np.nan
+    rho_prev_sign = None
+    suma = 0.0
+    for h in range(1, min(h_max, n - 1) + 1):
+        rho_h = float(np.dot(x[:-h], x[h:]) / ((n - h) * var0))
+        if h > 1 and ((rho_h >= 0) != (rho_prev_sign >= 0)):
+            break
+        suma += (1 - h / n) * rho_h
+        rho_prev_sign = rho_h
+    denom = 1 + 2 * suma
+    n_ef = n / denom if denom > 0 else n
+    rho1 = float(np.dot(x[:-1], x[1:]) / ((n - 1) * var0))
+    n_ef_ar1 = n * (1 - rho1) / (1 + rho1) if -1 < rho1 < 1 else n
+    return float(n_ef), float(n_ef_ar1)
+
+
 # ---------------------------------------------------------------------------
 # T5 - dependencia temporal (ACF) de las 72 combinaciones canal-clase
 # ---------------------------------------------------------------------------
 
-def construir_t5(acf, tamano_efectivo):
+def construir_t5(acf, tamano_efectivo, d, manifiesto):
     t5 = acf[["clase", "canal", "rho_1", "rho_50", "primer_h_decorrelacion"]].copy()
     t5["decorrelado_en_G50"] = np.where(t5.rho_50.abs() < INV_E, "si", "no")
 
-    # "Region de desarrollo" = particion pliegue_3_val de v2_tamano_efectivo.csv (el
-    # pliegue de validacion mas reciente antes del bloque de prueba; el bloque de
-    # prueba -particion "prueba"- esta congelado y no se usa para decisiones).
-    # Estimador N_ef = n_efectivo (AR(1) de referencia, columna
-    # n_efectivo_AR1_comparacion, no se usa aqui).
-    dev = tamano_efectivo[tamano_efectivo.particion == "pliegue_3_val"][
+    # "Region de desarrollo completa de cada corrida" (a diferencia de la
+    # referencia N_val_pliegue3, que es solo el pliegue de validacion mas
+    # reciente): TODAS las filas de dataset_v3.csv cuyo row_id tiene, en
+    # manifiesto_particiones.csv, algun pliegue distinto de "final" (train,
+    # val o el embargo "gap" de cualquiera de los 3 pliegues de CV; "final"
+    # cubre tanto el embargo previo al bloque de prueba -particion dev_gap-
+    # como el propio bloque de prueba -particion test-, ambos excluidos). Un
+    # mismo row_id puede tener varias filas en el manifiesto (una por
+    # pliegue de validacion cruzada en el que participa); se deduplica por
+    # row_id antes de contar o de armar la serie temporal. N_ef_desarrollo
+    # usa la MISMA funcion y el MISMO estimador que src/v2_acf_neff.py
+    # (n_efectivo_protocolo, copiada como _n_efectivo_protocolo), aplicada a
+    # esa region completa, por canal y clase.
+    manifiesto = manifiesto.copy()
+    manifiesto["pliegue"] = manifiesto["pliegue"].astype(str)
+    dev_ids = manifiesto.loc[manifiesto.pliegue != "final", ["clase", "row_id"]].drop_duplicates()
+
+    filas_desarrollo = []
+    n_desarrollo_por_clase = {}
+    for clase, ids in dev_ids.groupby("clase")["row_id"]:
+        sub = d[(d.FDD == clase) & (d.row_id.isin(ids))].sort_values("row_id")
+        n_desarrollo_por_clase[clase] = len(sub)
+        for canal in PRED_COLS:
+            x = sub[canal].to_numpy(dtype=float)
+            n_ef, _ = _n_efectivo_protocolo(x)
+            filas_desarrollo.append({
+                "clase": clase, "canal": canal, "N_desarrollo": len(sub),
+                "N_ef_desarrollo": round(n_ef, 2) if not np.isnan(n_ef) else np.nan,
+            })
+    dev_df = pd.DataFrame(filas_desarrollo)
+
+    assert set(dev_df.clase.unique()) == set(CLASS_ORDER)
+    for clase, n in n_desarrollo_por_clase.items():
+        n_manifiesto = int((dev_ids.clase == clase).sum())
+        assert n == n_manifiesto, (
+            f"N_desarrollo de {clase} ({n}) no coincide con el numero de filas de "
+            f"desarrollo (row_id unicos con pliegue != 'final') del manifiesto ({n_manifiesto})"
+        )
+
+    t5 = t5.merge(dev_df, on=["clase", "canal"], how="left")
+
+    # N_val_pliegue3 / N_ef_val_pliegue3 (antes "N"/"N_ef"): referencia mas
+    # angosta, solo el pliegue de validacion mas reciente antes del bloque de
+    # prueba (particion "pliegue_3_val" de v2_tamano_efectivo.csv; el bloque
+    # de prueba -particion "prueba"- esta congelado y no se usa para
+    # decisiones). Mismo estimador n_efectivo, ya calculado por v2_acf_neff.py.
+    ref = tamano_efectivo[tamano_efectivo.particion == "pliegue_3_val"][
         ["clase", "canal", "n_bruto", "n_efectivo"]
-    ].rename(columns={"n_bruto": "N", "n_efectivo": "N_ef"})
-    t5 = t5.merge(dev, on=["clase", "canal"], how="left")
+    ].rename(columns={"n_bruto": "N_val_pliegue3", "n_efectivo": "N_ef_val_pliegue3"})
+    t5 = t5.merge(ref, on=["clase", "canal"], how="left")
 
     assert len(t5) == 72, f"oe1_t5 deberia tener 72 filas (9 clases x 8 canales), tiene {len(t5)}"
 
     n_no_decorrelado = int((t5.decorrelado_en_G50 == "no").sum())
     orden_cols = ["clase", "canal", "rho_1", "rho_50", "primer_h_decorrelacion",
-                  "decorrelado_en_G50", "N", "N_ef"]
+                  "decorrelado_en_G50", "N_desarrollo", "N_ef_desarrollo",
+                  "N_val_pliegue3", "N_ef_val_pliegue3"]
     return t5[orden_cols].sort_values(["canal", "clase"]).reset_index(drop=True), n_no_decorrelado
 
 
@@ -314,7 +397,7 @@ def figura_confusion_termica(t5b):
     off = {"T1": -0.2, "T2": 0.0, "T3": 0.2}
     colores = {"T1": C1, "T2": C2, "T3": C3}
 
-    fig, axs = plt.subplots(1, 2, figsize=(7.4, 3.8), gridspec_kw={"wspace": 0.42})
+    fig, axs = plt.subplots(1, 2, figsize=(8.6, 4.2), gridspec_kw={"wspace": 0.38})
     ax = axs[0]
     for ch in ["T1", "T2", "T3"]:
         xi = x + off[ch]
@@ -323,16 +406,15 @@ def figura_confusion_termica(t5b):
         ax.scatter(xi, ini, facecolor="white", edgecolor=colores[ch], s=16, zorder=2)
         ax.scatter(xi, fin, facecolor=colores[ch], edgecolor=colores[ch], s=16, zorder=2)
     ax.set_xticks(x, etiquetas)
+    ax.set_xlim(-0.6, len(t5b) - 0.4)
     ax.set_ylabel("Cuentas ADC")
     ax.set_title("Por rama", fontsize=8)
-    ax.text(0.98, 0.04, "NTC inverso: menos cuentas = mas temperatura", transform=ax.transAxes,
-            fontsize=6, color="#444444", ha="right")
     handles_a = (
         [Line2D([], [], marker="o", ls="", mfc="white", mec="#444444", ms=4, label="Inicio")]
         + [Line2D([], [], marker="o", ls="", mfc="#444444", mec="#444444", ms=4, label="Fin")]
         + [Line2D([], [], marker="o", ls="", mfc=colores[c], mec=colores[c], ms=4, label=c) for c in ["T1", "T2", "T3"]]
     )
-    ax.legend(handles=handles_a, loc="upper center", bbox_to_anchor=(0.5, -0.32), ncol=5, fontsize=6.5)
+    ax.legend(handles=handles_a, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=5, fontsize=6.5)
 
     ax = axs[1]
     pares = [("dif_T1_T2", "T1-T2"), ("dif_T1_T3", "T1-T3"), ("dif_T2_T3", "T2-T3")]
@@ -346,13 +428,18 @@ def figura_confusion_termica(t5b):
         ax.scatter(xi, fin, facecolor=colores2[nom], edgecolor=colores2[nom], s=16, zorder=2)
     ax.axhline(0, color="#999999", lw=0.6, ls=":")
     ax.set_xticks(x, etiquetas)
+    ax.set_xlim(-0.6, len(t5b) - 0.4)
     ax.set_ylabel("Diferencia (cuentas ADC)")
     ax.set_title("Diferencia entre ramas", fontsize=8)
     handles_b = [Line2D([], [], marker="o", ls="", mfc=colores2[n], mec=colores2[n], ms=4, label=n) for n in ["T1-T2", "T1-T3", "T2-T3"]]
-    ax.legend(handles=handles_b, loc="upper center", bbox_to_anchor=(0.5, -0.32), ncol=3, fontsize=6.5)
+    ax.legend(handles=handles_b, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=3, fontsize=6.5)
 
-    letra(axs[0], "a", dx=-0.16)
-    letra(axs[1], "b", dx=-0.16)
+    letra(axs[0], "a", dx=-0.14)
+    letra(axs[1], "b", dx=-0.14)
+    # Nota fuera del area de datos de ambos paneles (pie de figura, debajo de
+    # las leyendas), no superpuesta a ningun marcador.
+    fig.text(0.5, -0.10, "NTC inverso: menos cuentas = más temperatura",
+              ha="center", fontsize=6.5, color="#444444")
     guardar(fig, "oe1_f6_confusion_termica")
 
 
@@ -370,7 +457,7 @@ def figura_intervalos(d, t3):
     ax.axvline(0.3, color=C2, ls="--", lw=1, label="Umbral de discontinuidad (0,3 s)")
     ax.set_yticks(range(1, len(orden) + 1), etiquetas)
     ax.invert_yaxis()
-    ax.set_xlabel("Intervalo entre muestras dt (s), escala log; dt = 0 excluido del grafico")
+    ax.set_xlabel("Intervalo entre muestras dt (s), escala log; dt = 0 excluido del gráfico")
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, p: f"{v:g}".replace(".", ",")))
 
     fila_f6 = t3[t3.clase == "F6"].iloc[0]
@@ -400,11 +487,22 @@ def escribir_resumen(t3, t5b, n_no_decorrelado, discrepancias):
     for ruta in archivos:
         rel = ruta.relative_to(Path(OUT_V3))
         lineas.append(f"- `{str(rel).replace(os.sep, '/')}`: `{_sha256_archivo(ruta)}`")
-    lineas.append("\n## Numeros clave\n")
-    lineas.append("Filas por corrida (orden cronologico), `oe1_t3_auditoria_corridas.csv`:\n")
+    lineas.append("\n## Números clave\n")
+    lineas.append("Filas por corrida (orden cronológico), `oe1_t3_auditoria_corridas.csv`:\n")
     for r in t3.itertuples():
         lineas.append(f"- {r.clase} (`{r.archivo}`, inicio {r.hora_inicio}): {r.filas_retenidas} filas")
     lineas.append(f"\nTotal de filas: {int(t3.filas_retenidas.sum())} (esperado: 10 892).")
+    lineas.append(
+        "\nDos columnas distintas de filas repetidas en `oe1_t3_auditoria_corridas.csv` "
+        "(mismo vector de 8 variables Ia..VD, dentro de la misma corrida): "
+        "`n_filas_en_grupos_repetidos` cuenta TODAS las filas que pertenecen a un grupo "
+        "con ese vector repetido y más de una marca de tiempo distinta (incluye la primera "
+        "aparición de cada grupo); `n_filas_repetidas_sobrantes` cuenta solo las repeticiones "
+        "después de la primera aparición de cada vector en la corrida "
+        "(`DataFrame.duplicated(keep=\"first\")`), que es el número de filas que sobrarían "
+        "si se quedara solo la primera de cada grupo. Suma de `n_filas_repetidas_sobrantes` "
+        f"en las 9 corridas: **{int(t3.n_filas_repetidas_sobrantes.sum())}**."
+    )
     lineas.append(
         f"\nCombinaciones canal-clase que NO decorrelacionan en G = 50 "
         f"(|rho_50| >= 1/e): **{n_no_decorrelado}** de 72 (`oe1_t5_dependencia.csv`)."
@@ -414,7 +512,7 @@ def escribir_resumen(t3, t5b, n_no_decorrelado, discrepancias):
     fila_max = t5b.loc[pausas.idxmax()]
     lineas.append(
         f"\nPausas entre el fin de una corrida y el inicio de la siguiente (orden "
-        f"cronologico, 8 pausas; la primera corrida -{t5b.iloc[0].clase}- no tiene "
+        f"cronológico, 8 pausas; la primera corrida -{t5b.iloc[0].clase}- no tiene "
         f"corrida anterior): entre **{pausas.min():.1f} s** (antes de {fila_min.clase}, "
         f"`{fila_min.archivo}`) y **{pausas.max():.1f} s** (antes de {fila_max.clase}, "
         f"`{fila_max.archivo}`). Detalle en `oe1_t5b_termica_por_corrida.csv`."
@@ -440,10 +538,11 @@ def main():
     acf = pd.read_csv(Path(OUT_V3_TABLES) / "v2_acf_resumen.csv")
     tamano_efectivo = pd.read_csv(Path(OUT_V3_TABLES) / "v2_tamano_efectivo.csv")
     historia = pd.read_csv(Path(OUT_V3_TABLES) / "v6_historia_termica.csv")
+    manifiesto = pd.read_csv(Path(OUT_V3) / "manifiesto_particiones.csv")
 
     t3_interno, t3 = construir_t3(d, calidad)
     _guardar_tabla(t3, "oe1_t3_auditoria_corridas",
-                    "OE1 - Auditoria de las 9 corridas (orden cronologico)")
+                    "OE1 - Auditoría de las 9 corridas (orden cronológico)")
 
     t4, t4_resumen = construir_t4(d, descriptivos)
     _guardar_tabla(t4, "oe1_t4_descriptivos_72",
@@ -451,13 +550,13 @@ def main():
     _guardar_tabla(t4_resumen, "oe1_t4_resumen",
                     "OE1 - Rango de medianas y de IQR entre clases, por canal")
 
-    t5, n_no_decorrelado = construir_t5(acf, tamano_efectivo)
+    t5, n_no_decorrelado = construir_t5(acf, tamano_efectivo, d, manifiesto)
     _guardar_tabla(t5, "oe1_t5_dependencia",
                     "OE1 - Dependencia temporal (ACF) de las 72 combinaciones canal-clase")
 
     t5b = construir_t5b(historia, t3_interno)
     _guardar_tabla(t5b, "oe1_t5b_termica_por_corrida",
-                    "OE1 - Historia termica por corrida (orden cronologico)")
+                    "OE1 - Historia térmica por corrida (orden cronológico)")
 
     figura_confusion_termica(t5b)
     figura_intervalos(d, t3)
@@ -465,15 +564,21 @@ def main():
     discrepancias = []
     if n_no_decorrelado != 25:
         discrepancias.append(
-            f"El numero de combinaciones no decorrelacionadas en G=50 es {n_no_decorrelado}, "
-            "no 25 como se esperaba; no se forzo el valor, se reporta el real."
+            f"El número de combinaciones no decorrelacionadas en G=50 es {n_no_decorrelado}, "
+            "no 25 como se esperaba; no se forzó el valor, se reporta el real."
         )
     fila_f6 = t3[t3.clase == "F6"].iloc[0]
     if int(fila_f6.n_dt_nulo) != 37 or abs(fila_f6.max_discontinuidad_s - 3.921) > 0.01:
         discrepancias.append(
-            f"F6 tiene {int(fila_f6.n_dt_nulo)} intervalos nulos y una discontinuidad maxima de "
+            f"F6 tiene {int(fila_f6.n_dt_nulo)} intervalos nulos y una discontinuidad máxima de "
             f"{fila_f6.max_discontinuidad_s:.3f} s, distinto de lo esperado (37 y 3,92 s); "
             "se reportan los valores reales."
+        )
+    if int(t3.n_filas_repetidas_sobrantes.sum()) != 17:
+        discrepancias.append(
+            f"n_filas_repetidas_sobrantes suma {int(t3.n_filas_repetidas_sobrantes.sum())}, "
+            "no 17 como se esperaba; no se forzó el valor, se reporta el real (el assert ya "
+            "habría detenido el script si esto ocurriera, asi que esta rama es solo defensiva)."
         )
     escribir_resumen(t3, t5b, n_no_decorrelado, discrepancias)
     print("V13 completo.")

@@ -47,7 +47,6 @@ fuerza su coincidencia binaria):
 """
 
 import argparse
-import hashlib
 import os
 import shutil
 import subprocess
@@ -57,6 +56,8 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, SRC)
+from hash_utils import hash_estable  # noqa: E402
 
 # Orden de ejecucion: ingesta -> particiones -> V3 -> V4 -> V5-V9 -> V10.
 PASOS = [
@@ -141,14 +142,6 @@ def ejecutar_pipeline(env):
     return tiempos
 
 
-def _sha256_archivo(ruta):
-    h = hashlib.sha256()
-    with open(ruta, "rb") as f:
-        for bloque in iter(lambda: f.read(1 << 20), b""):
-            h.update(bloque)
-    return h.hexdigest()
-
-
 def _es_figura(nombre_archivo):
     return nombre_archivo.lower().endswith((".pdf", ".png", ".jpg", ".jpeg"))
 
@@ -171,12 +164,17 @@ def comparar_hashes_modelos(out_v3_real, out_v3_nuevo, reporte):
             reporte.append(f"  MODELO FALTANTE en la regeneracion: {nombre}")
             faltante += 1
             continue
-        hash_nuevo = _sha256_archivo(ruta_nueva)
-        if hash_nuevo == str(fila[col_hash]):
+        # hash_estable (D-V3-038): para archivos binarios (modelos .joblib)
+        # las 3 variantes coinciden con el hash crudo, asi que esto se
+        # comporta igual que un SHA-256 simple; para un archivo de texto que
+        # alguna vez se compare aqui, tolera la diferencia de fin de linea
+        # CRLF/LF entre sistemas operativos.
+        variantes_nuevo = hash_estable(ruta_nueva)
+        if str(fila[col_hash]) in variantes_nuevo.values():
             coincide += 1
         else:
             difiere += 1
-            reporte.append(f"  HASH DISTINTO: {nombre} (guardado={fila[col_hash][:16]}..., regenerado={hash_nuevo[:16]}...)")
+            reporte.append(f"  HASH DISTINTO: {nombre} (guardado={fila[col_hash][:16]}..., regenerado={variantes_nuevo['crudo'][:16]}...)")
     reporte.append(f"Modelos: {coincide} con hash identico, {difiere} con hash distinto, {faltante} faltantes (de {len(df)}).")
 
 
