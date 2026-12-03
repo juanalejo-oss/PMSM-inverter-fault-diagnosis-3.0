@@ -87,6 +87,7 @@ PASOS = [
     ("V10 - close_f7 dinamico", "close_f7_v3.py"),
     ("V10 - manifiesto de hashes y exportacion LaTeX", "v10_cierre.py"),
     ("V11 - figuras de la tesis", "v11_figuras_tesis.py"),
+    ("V12 - figuras complementarias de la tesis", "v12_figuras_tesis_complementarias.py"),
 ]
 
 # Columnas que dependen de la maquina/carga, no del algoritmo: se listan en

@@ -1939,3 +1939,25 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 **Autorizado por:** Autor, aportando `src/v11_figuras_tesis.py` y pidiendo integrarlo al repositorio y al pipeline único; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-036 — V12: figuras complementarias de la tesis (sugeridas 4, 6, 7, 11, 12, 15 y 17)
+
+**Decisión:** Se integra `src/v12_figuras_tesis_complementarias.py` (aportado por el autor) al repositorio y al pipeline único, como V11: solo lee resultados ya guardados (`dataset_v3.csv`, `manifiesto_particiones.csv`, `predicciones/*.csv`, `tables/v4_sensibilidad_gap.csv`, `v5_resumen_global.csv`, `v7_comparacion_T1.csv`, `v8_politicas.csv`) y dibuja; no entrena, no predice ni reabre el bloque final. A diferencia de `v11_figuras_tesis.py` original, este script ya construía sus rutas con `config_v3.OUT_V3`/`DATASET_V3_CSV` desde el principio, por lo que no requirió corrección.
+
+**Verificación previa a integrarlo:** se confirmó la existencia y las columnas de cada archivo de entrada antes de ejecutar el script (incluidas las columnas `modelo`, `bloque`, `particion`, `FAR`, `recall_falla` de `v5_resumen_global.csv`/`v7_comparacion_T1.csv`/`v8_politicas.csv`, y `y_true`/`y_pred`/`score_fault` de las predicciones). Se inspeccionaron visualmente 2 de las 7 figuras (`comparacion_modelos_v3.png`, `confusion_B4_v3.png`, `roc_operacion_v3.png`): los valores coinciden con los ya reportados (p. ej. FAR(T1) del elegido ≈0,12 en el panel de comparación y en la curva ROC; matriz de confusión de B4 consistente con un modelo que solo usa variables térmicas).
+
+**Salida:** 7 PNG en `outputs/v3/figures/tesis/` (`series_temporales_v3`, `correlaciones_v3`, `particiones_termicas_v3`, `comparacion_modelos_v3`, `confusion_B4_v3`, `roc_operacion_v3`, `sensibilidad_brecha_v3`) y la tabla `outputs/v3/tables/v12_medianas_termicas_por_particion.csv` (medianas de T1–T3 por clase F0/F1/F2 y partición, derivada solo de `dataset_v3.csv` y `manifiesto_particiones.csv`).
+
+**`run_all_v3.py`:** se agrega `("V12 - figuras complementarias de la tesis", "v12_figuras_tesis_complementarias.py")` como último paso de `PASOS` (28 pasos en total).
+
+**Verificación completa NO repetida en esta entrega:** `run_all_v3.py --verificar` se lanzó con V12 agregado, mediante `V3_OUTPUT_ROOT` (directorio temporal aislado, sin tocar `outputs/v3/` real). La corrida se detuvo en el paso `V4 - busqueda en rejilla y seleccion` tras ~48 minutos sin avanzar más allá de esa cabecera en el log, por lentitud del equipo (confirmado activo, no colgado: el tiempo de CPU del proceso seguía aumentando, +19 s de CPU en 8 s de reloj) — no por un error del pipeline ni del script. El proceso se detuvo al cerrarse la sesión que lo lanzó y no se relanzó. Por lo tanto: **la última verificación completa válida de reproducibilidad (10/10 hashes de modelos y 58/59 tablas idénticas, tolerancia 1e-9) sigue siendo la de D-V3-035** (965,4 s, 27 pasos). V12 no cambia ningún modelo, partición, umbral ni tabla existente — solo agrega 7 figuras y 1 tabla derivada nueva (`v12_medianas_termicas_por_particion.csv`, que no existía antes y por tanto no tiene comparación previa) — así que esta ausencia de reverificación completa no pone en duda la reproducibilidad ya establecida. Se confirmó en su lugar, con `git status`/`git diff --stat`, que no cambió ningún archivo en `outputs/v3/models/`, `outputs/v3/predicciones/` ni ninguna tabla ya existente; los únicos cambios de esta tarea son los 8 archivos nuevos de V12, la línea agregada a `run_all_v3.py` y la regeneración de `v10_manifiesto_resultados.csv`.
+
+**Manifiesto de hashes:** `outputs/v3/tables/v10_manifiesto_resultados.csv` regenerado con `src/v10_cierre.py` tras agregar los 8 archivos de V12: **198 archivos** (190 de D-V3-035 + 7 figuras + 1 tabla nueva).
+
+**Pruebas:** sin pruebas nuevas (V12 no introduce ningún criterio de decisión nuevo, solo visualización de resultados ya calculados y congelados). **55/55 en total, sin cambios.**
+
+**Commit final:** pendiente de registrar tras el push (ver nota de cierre al final de esta entrada).
+
+**Autorizado por:** Autor, aportando `src/v12_figuras_tesis_complementarias.py` y pidiendo integrarlo al repositorio y al pipeline único; ejecutado por Ingeniero de pipeline.
+
+---
