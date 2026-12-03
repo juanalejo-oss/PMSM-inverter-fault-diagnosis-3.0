@@ -1956,7 +1956,7 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 
 **Pruebas:** sin pruebas nuevas (V12 no introduce ningún criterio de decisión nuevo, solo visualización de resultados ya calculados y congelados). **55/55 en total, sin cambios.**
 
-**Commit final:** pendiente de registrar tras el push (ver nota de cierre al final de esta entrada).
+**Commit final:** `43ad5154c33b836756c54c0971e1a82c4aeaca15` (2026-12-02 22:06:20 -0500), en `rev-gm2` y fusionado por fast-forward a `master`. Tag `entrega-v3` eliminado (local y en `origin`, apuntaba al commit `eb02c51` de D-V3-035) y vuelto a crear sobre este mismo commit, empujado a `origin`.
 
 **Autorizado por:** Autor, aportando `src/v12_figuras_tesis_complementarias.py` y pidiendo integrarlo al repositorio y al pipeline único; ejecutado por Ingeniero de pipeline.
 
