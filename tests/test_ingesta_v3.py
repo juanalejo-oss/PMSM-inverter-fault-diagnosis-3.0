@@ -6,7 +6,6 @@ Ejecucion: python -m pytest tests/test_ingesta_v3.py -v
 
 import os
 import sys
-import hashlib
 
 import numpy as np
 import pandas as pd
@@ -18,6 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from config_v3 import (  # noqa: E402
     DATASET_V3_CSV, OUT_V3_TABLES, RAW_DATA_DIR, PRED_COLS, METADATA_COLS, CLASS_ORDER,
 )
+from hash_utils import hash_estable  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -48,11 +48,15 @@ def test_filas_por_clase_coinciden_con_correspondencia(dataset_v3, correspondenc
 
 
 def test_hashes_raw_data_sin_cambios(manifiesto):
+    """hash_estable (D-V3-038/039): los .csv crudos en data/raw/ son texto
+    tambien sujeto a conversion CRLF/LF por Git entre sistemas operativos;
+    se acepta coincidencia con cualquiera de las 3 variantes (crudo/lf/crlf)
+    en vez de un SHA-256 crudo unico."""
     for _, fila in manifiesto.iterrows():
         ruta = os.path.join(RAW_DATA_DIR, fila["archivo"])
-        with open(ruta, "rb") as f:
-            sha256 = hashlib.sha256(f.read()).hexdigest()
-        assert sha256 == fila["sha256"], f"{fila['archivo']}: hash cambio desde el manifiesto"
+        assert fila["sha256"] in hash_estable(ruta).values(), (
+            f"{fila['archivo']}: hash cambio desde el manifiesto"
+        )
 
 
 def test_ningun_metadato_es_predictor():

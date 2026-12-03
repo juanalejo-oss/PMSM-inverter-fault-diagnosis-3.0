@@ -143,21 +143,25 @@ print("\nGuardada: v2_acf_curvas.pdf / .png")
 # prueba, por canal/clase/particion.
 # ══════════════════════════════════════════════════════════════════════════
 def n_efectivo_protocolo(x):
+    """N_ef = N / (1 + 2*sum((1 - h/N) * rho(h))), sumando SOLO mientras
+    rho(h) > 0, empezando en h=1; se detiene en el primer h con rho(h) <= 0
+    (incluido h=1, en cuyo caso la suma es 0 y N_ef = N) o en h=H_MAX=200.
+    Correccion D-V3-039: la version anterior solo detectaba un cambio de
+    signo desde h=2 en adelante, de modo que si rho(1) <= 0 ese primer
+    termino (negativo o nulo) se sumaba igual, pudiendo dar denom < 1 y por
+    lo tanto N_ef > N. Con esta regla todos los terminos sumados son > 0,
+    asi que denom >= 1 y N_ef <= N siempre."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n
     if var0 == 0 or n < 5:
         return np.nan, np.nan
-    rho_prev_sign = None
     suma = 0.0
-    H_corte = n - 1
     for h in range(1, min(H_MAX, n - 1) + 1):
         rho_h = float(np.dot(x[:-h], x[h:]) / ((n - h) * var0))
-        if h > 1 and ((rho_h >= 0) != (rho_prev_sign >= 0)):
-            H_corte = h - 1
+        if rho_h <= 0:
             break
         suma += (1 - h / n) * rho_h
-        rho_prev_sign = rho_h
     denom = 1 + 2 * suma
     n_ef = n / denom if denom > 0 else n
     # AR(1), como comparacion

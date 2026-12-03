@@ -113,6 +113,13 @@ COLUMNAS_RUTA = {"archivo"}
 # gates_v3.md, etc.) que ningun script de este pipeline genera.
 TABLAS_SIN_COMPARACION_DE_FORMA = {"v10_manifiesto_resultados.csv"}
 
+# Tablas historicas que documentan un cambio de codigo puntual (p. ej. el
+# antes/despues de una correccion), no un artefacto que el pipeline
+# reproduzca en cada ejecucion: no tienen "antes" en una corrida nueva, asi
+# que --verificar nunca las encontrara regeneradas. Se listan para no
+# reportarlas como "faltantes" en cada verificacion futura.
+TABLAS_HISTORICAS_SIN_REGENERAR = {"v14_neff_antes_despues.csv"}
+
 TOLERANCIA = 1e-9
 
 
@@ -193,6 +200,10 @@ def comparar_tablas(out_v3_real, out_v3_nuevo, reporte):
         ruta_real = os.path.join(dir_real, nombre)
         ruta_nuevo = os.path.join(dir_nuevo, nombre)
         if not os.path.exists(ruta_nuevo):
+            if nombre in TABLAS_HISTORICAS_SIN_REGENERAR:
+                reporte.append(f"  (historica, no se regenera por el pipeline, ver docstring): {nombre}")
+                n_no_comparable += 1
+                continue
             reporte.append(f"  TABLA FALTANTE en la regeneracion: {nombre}")
             n_faltan += 1
             continue

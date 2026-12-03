@@ -248,26 +248,27 @@ def construir_t4(d, descriptivos):
 
 
 def _n_efectivo_protocolo(x, h_max=200):
-    """Copiado sin cambios de src/v2_acf_neff.py::n_efectivo_protocolo (misma
-    funcion y mismo estimador, para que N_ef_desarrollo sea comparable con
-    N_ef_val_pliegue3 y con cualquier numero de v2_tamano_efectivo.csv):
-    N_ef = N / (1 + 2*sum((1 - h/N) * rho(h))), sumando rho(h) desde h=1 hasta
-    el primer cruce por cero del signo de rho(h) (H_corte) o h_max=200, lo que
-    ocurra primero. Devuelve tambien el N_ef bajo AR(1) (no se usa aqui, solo
-    para paridad con la funcion original)."""
+    """Copiado sin cambios (D-V3-039: corregido junto con el original) de
+    src/v2_acf_neff.py::n_efectivo_protocolo (misma funcion y mismo
+    estimador, para que N_ef_desarrollo sea comparable con N_ef_val_pliegue3
+    y con cualquier numero de v2_tamano_efectivo.csv):
+    N_ef = N / (1 + 2*sum((1 - h/N) * rho(h))), sumando rho(h) SOLO mientras
+    rho(h) > 0, empezando en h=1; se detiene en el primer h con rho(h) <= 0
+    (incluido h=1, caso en que la suma es 0 y N_ef = N) o en h_max=200. Con
+    esta regla todos los terminos sumados son > 0, asi que N_ef <= N siempre.
+    Devuelve tambien el N_ef bajo AR(1) (no se usa aqui, solo para paridad
+    con la funcion original)."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n
     if var0 == 0 or n < 5:
         return np.nan, np.nan
-    rho_prev_sign = None
     suma = 0.0
     for h in range(1, min(h_max, n - 1) + 1):
         rho_h = float(np.dot(x[:-h], x[h:]) / ((n - h) * var0))
-        if h > 1 and ((rho_h >= 0) != (rho_prev_sign >= 0)):
+        if rho_h <= 0:
             break
         suma += (1 - h / n) * rho_h
-        rho_prev_sign = rho_h
     denom = 1 + 2 * suma
     n_ef = n / denom if denom > 0 else n
     rho1 = float(np.dot(x[:-1], x[1:]) / ((n - 1) * var0))

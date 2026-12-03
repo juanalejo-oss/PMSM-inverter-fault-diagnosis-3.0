@@ -2000,8 +2000,30 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 
 **`run_all_v3.py`:** sin cambios en `PASOS` (sigue en 29 pasos); se reemplaza el helper local `_sha256_archivo` por `hash_estable` (importado de `src/hash_utils.py`) dentro de `comparar_hashes_modelos()`.
 
-**Commit final:** pendiente de registrar tras el push (ver nota de cierre al final de esta entrada).
+**Commit final:** `aaa0f5c7561238069d434bf76139f9cb0d79a0da` (2026-12-03), en `master`. Al igual que en D-V3-037, no se creó un commit adicional solo para registrar este SHA; se corrige aquí mismo cuando la tarea siguiente (D-V3-039) vuelve a tocar este archivo.
 
 **Autorizado por:** Autor, con especificación detallada de los 4 ajustes (columnas, estimador, assert, layout de figura, `hash_estable`); ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-039 — Corrección del estimador de tamaño efectivo: la suma se detiene en el primer rezago con autocorrelación no positiva; N_ef <= N
+
+**Decisión:** Se corrige un error en `src/v2_acf_neff.py::n_efectivo_protocolo` (y en su copia exacta `src/v13_oe1_tablas.py::_n_efectivo_protocolo`) detectado por el autor: la implementación sumaba (1 - h/N)·ρ(h) desde h=1, pero solo comprobaba un cambio de signo de ρ(h) a partir de h=2 (`if h > 1 and ...`); si ρ(1) <= 0, ese primer término se sumaba igual sin control, pudiendo producir `denom = 1 + 2·suma < 1` y por lo tanto **N_ef > N** (47 de las 144 filas de `v2_tamano_efectivo.csv`). Regla corregida: sumar (1 - h/N)·ρ(h) SOLO mientras ρ(h) > 0, empezando en h=1; detenerse en el primer h con ρ(h) <= 0 (incluido h=1, caso en que la suma es 0 y N_ef = N exactamente) o en h=200. Con esta regla todos los términos sumados son positivos, así que `denom >= 1` y **N_ef <= N siempre**.
+
+**Verificación del impacto:** tras la corrección, 0 de 144 filas de `v2_tamano_efectivo.csv` violan N_ef <= N (antes 47). En `oe1_t5_dependencia.csv` (V13) cambian 21 de 72 filas en `N_ef_desarrollo` y/o `N_ef_val_pliegue3` (las que tenían ρ(1) <= 0); ninguna otra columna de esa tabla cambia. Comparación completa antes/después, por partición, clase y canal, en `outputs/v3/tables/v14_neff_antes_despues.csv` (144 filas: `particion, clase, canal, N, N_ef_anterior, N_ef_corregido`). Las cifras citadas en el documento de tesis (F0 bloque final, canal Ia, N=859, N_ef≈58,90; F3–F5 bloque final, canal Ia, N_ef entre 5,38 y 6,42) **no cambiaron**: en esos canales/clases ρ(1) ya era positivo, así que el error no se manifestaba ahí. Detalle completo en `outputs/v3/RESUMEN_V14.md`.
+
+**Alcance verificado:** no se tocaron particiones, modelos ni predicciones. `git status` tras regenerar V2 (`python src/v2_acf_neff.py`) y V13 (`python src/v13_oe1_tablas.py`) solo muestra diferencias en `v2_tamano_efectivo.csv`, `v2_acf_curvas.pdf` (metadato de fecha de matplotlib, contenido gráfico idéntico), `oe1_t5_dependencia.csv`/`.tex` y sus figuras derivadas, `v10_manifiesto_resultados.csv` (hashes actualizados tras re-ejecutar `v10_cierre.py`, que solo lee y re-hashea `outputs/v3/` sin reentrenar nada) y `RESUMEN_V13.md`; nada en `outputs/v3/models/`, `outputs/v3/predicciones/` ni `manifiesto_particiones.csv`.
+
+**`run_all_v3.py --verificar`:** pipeline completo de 29 pasos regenerado en un directorio aislado (867,4 s). 10/10 hashes de modelos idénticos; 59/61 tablas CSV idénticas con tolerancia 1e-9; 1 no comparable por diseño (`v10_manifiesto_resultados.csv`, documentado desde D-V3-036); 1 histórica no regenerada por el pipeline (`v14_neff_antes_despues.csv`: es un antes/después de esta corrección puntual, no un artefacto que una corrida nueva reproduzca — se agregó el conjunto `TABLAS_HISTORICAS_SIN_REGENERAR` en `run_all_v3.py` para documentarlo y no reportarlo como "faltante" en verificaciones futuras).
+
+**`hash_estable` en pruebas de ingesta:** se buscó "sha256" en todo `tests/` y `src/`. Además de `tests/test_v13.py` (ya usaba `hash_estable` desde D-V3-038), se encontró `tests/test_ingesta_v3.py::test_hashes_raw_data_sin_cambios`, que comparaba con SHA-256 crudo el hash de los `.csv` originales en `data/raw/` contra `v1_manifiesto_archivos.csv`; se corrige para usar `hash_estable` por el mismo riesgo de conversión CRLF/LF entre sistemas operativos. Se revisó también `tests/test_metricas_v3.py::test_hashes_de_modelos_elegido_y_competidor_coinciden_con_v4_congelado`: compara archivos `.joblib` (binarios), donde `hash_estable` es equivalente a un SHA-256 simple (no hay texto que normalizar); se deja sin cambios porque no hay riesgo de CRLF/LF ahí.
+
+**Prueba nueva:** `tests/test_v14_neff.py` (5 pruebas): N_ef <= N en todas las filas de `v2_tamano_efectivo.csv` y de `oe1_t5_dependencia.csv`; con una serie de ruido blanco (semilla fija) N_ef/N > 0,8; con un AR(1) de φ=0,9 y N=5000, N_ef está entre 0,7 y 1,3 veces la fórmula cerrada N(1-φ)/(1+φ); caso borde ρ(1) <= 0 exacto da N_ef = N exactamente. Se prueba la copia de la función en `v13_oe1_tablas.py` (tiene guarda `if __name__ == "__main__"` y se puede importar sin efectos secundarios; `v2_acf_neff.py` es un script de nivel superior que recalcularía y guardaría tablas completas al importarse).
+
+**Pruebas:** **66/66 en total** (61 anteriores + 5 nuevas de `tests/test_v14_neff.py`).
+
+**Commit final:** pendiente de registrar tras el push (ver nota de cierre al final de esta entrada).
+
+**Autorizado por:** Autor, con diagnóstico exacto del error (regla de corte incorrecta de la suma) y especificación de la verificación requerida; ejecutado por Ingeniero de pipeline.
 
 ---

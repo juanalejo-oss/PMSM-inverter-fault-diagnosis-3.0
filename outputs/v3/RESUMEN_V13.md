@@ -4,19 +4,19 @@ Generado por `src/v13_oe1_tablas.py` a partir de archivos ya guardados (dataset_
 
 ## Archivos generados (SHA-256)
 
-- `figures/oe1/oe1_f5b_intervalos.pdf`: `6b8cf37fa295ecf6dd00a637592286b851b45a3ebb22264797c42a717c91f473`
+- `figures/oe1/oe1_f5b_intervalos.pdf`: `c6a9ac8ec094bbbe02d9a5ce9e5fd6eef2cb5497cdce07a419c81b7932780ad9`
 - `figures/oe1/oe1_f5b_intervalos.png`: `54740b7d2eadb194389c15ceabe3098bef4a7a731d6ca67d074f85dcfb8b4c9c`
-- `figures/oe1/oe1_f6_confusion_termica.pdf`: `eb4435251f16bbc73b475b4699edd2d8d5d7801eea73359ea2a70f692877e040`
+- `figures/oe1/oe1_f6_confusion_termica.pdf`: `599573642c6a7eea3ad0537e0a3798ea823113b52b7223f38fb0d5a7a4485a8d`
 - `figures/oe1/oe1_f6_confusion_termica.png`: `7cb062f7dcabb03ad98f2449a353489bfa4278b53e876ba7ed08a35a87893e96`
 - `latex/oe1/oe1_t3_auditoria_corridas.tex`: `011fb01e423f21a70c70bc2c393f41f886d19c4cca79503443598e861dd13d17`
 - `latex/oe1/oe1_t4_descriptivos_72.tex`: `2a41d2a1e471cec0e5630aa727786d48c7090ae22e127382c5be8ac428068d0a`
 - `latex/oe1/oe1_t4_resumen.tex`: `f4a6313ac874cfc63a31b24ae7d4a0225d9326d6b38d5bc820adde6aea0f21db`
-- `latex/oe1/oe1_t5_dependencia.tex`: `ab711dc8a4a4c77d787a1cd03f08b210e9cc3abc42bed4add121c9e4acf30189`
+- `latex/oe1/oe1_t5_dependencia.tex`: `5b58358a83059baf43861e3d85e861d86d882eda8398e0a10ecbc9ffe73f1855`
 - `latex/oe1/oe1_t5b_termica_por_corrida.tex`: `e994d3a2b4690543908c8f53fef91a359dd698cc1ceefe971b72fe54a467966c`
 - `tables/oe1/oe1_t3_auditoria_corridas.csv`: `083cd4f67e59af72485bcfae62e7dc7bf72642c2b682ae878eb78445ea5a73d6`
 - `tables/oe1/oe1_t4_descriptivos_72.csv`: `df45a99d855638191803711ebd80aa0a078c4a3a6d1d36327690c905eb390dfe`
 - `tables/oe1/oe1_t4_resumen.csv`: `1edd0c8c6bc0438f97ca931ec150fa30a8823538d93b6d2d0e351c115f6b394d`
-- `tables/oe1/oe1_t5_dependencia.csv`: `d2a9ac040f38f54f973118b8d37c173ec58f8e3645b1f9a9a859fdeb51a08ee3`
+- `tables/oe1/oe1_t5_dependencia.csv`: `e5959ab1c218dc1fb386a012404b194d04aef96f3418512c69cb7917869d9be6`
 - `tables/oe1/oe1_t5b_termica_por_corrida.csv`: `41ce2af56ffcf47955d7ccd4230014a42ab0c23c6b2d542ed548fb94e71c6849`
 
 ## Números clave
