@@ -2129,6 +2129,8 @@ Resultado: en 8 de 9 clases, ω_menor ≈ 10,13–10,14 rad/s (+1,27 a +1,43 % v
 
 **Tabla de auditoría:** `outputs/v3/tables/v16_auditoria_antes_despues.csv` (386 filas: tabla, fila, columna, antes, después — cubre `v4_referencias_desarrollo.csv`, `v4_b2_umbral.csv`, `v4_tareas_desarrollo.csv`, `v4_modelos_hashes.csv`, `v5_metricas_t1.csv`, `v5_metricas_por_clase.csv`, `v5_resumen_global.csv`, `v7_comparacion_T1.csv`, `v10_limitations.csv`).
 
+**Commit final (D-V3-042/043/044 juntas):** `eedfe4cfe4758aa7ad474ce5bf59da36a380f83b` (2026-12-04), en `master`.
+
 **Autorizado por:** Autor (auditoría del director: columna "otra" en T4/T5, corrección de F1 en `metricas_t1`); ejecutado por Ingeniero de pipeline.
 
 ---
