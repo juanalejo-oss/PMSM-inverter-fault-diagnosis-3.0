@@ -4,23 +4,23 @@ Generado por `src/v15_oe1_analisis.py` a partir de `dataset_v3.csv`, `manifiesto
 
 ## Archivos generados (SHA-256)
 
-- `figures/oe1/oe1_f2b_tramos.pdf`: `8b4a972b4aeae0fe512a2ba81dbcf7d4a7b9544a21eefef0dece4d78ada824cd`
+- `figures/oe1/oe1_f2b_tramos.pdf`: `ae0ff640e9cdd8dd1d5cab5b50c471a6782dde80ef4d34a98cf6bbec97785682`
 - `figures/oe1/oe1_f2b_tramos.png`: `4af810c21e65f7174ff4462490ab707d51065d1399864a29b57e13a0739d8d66`
-- `figures/oe1/oe1_f3_auc_heatmap.pdf`: `db831951233f1553de43304c82a7bed3776abe354018a45b71989326d3bd998d`
+- `figures/oe1/oe1_f3_auc_heatmap.pdf`: `80fc1475ecadd2fc51ff9bae9a6f8ea22dc6423ccaa4ed0ba58d68aa3820c864`
 - `figures/oe1/oe1_f3_auc_heatmap.png`: `31545eb75d20b2966b1143aabe16b23aca90f83dad519fd8df4843a79bf569b9`
-- `figures/oe1/oe1_f3b_ecdf.pdf`: `644f239ba5c1d6b5c138854e2d6c1556caa7610826b5a26f3a47320b0bc09370`
+- `figures/oe1/oe1_f3b_ecdf.pdf`: `680eea405a742566109d6925ed0c41a756ae7924d91f1b91236075bf4567576c`
 - `figures/oe1/oe1_f3b_ecdf.png`: `ccf977dcb382cd6ea6c329857ccc21c452bd054a2b94eb082d7e22ba8686ae9a`
-- `figures/oe1/oe1_f4_correlaciones.pdf`: `b4e2becd5cb062e8e7c1a9b51a7244b0e9dda6c5d70ae831b7d9575a25f9dc72`
+- `figures/oe1/oe1_f4_correlaciones.pdf`: `00c5d87d9dfb8723895ffcdb0fbac597505a516e0147a5c997c805c52b8c8aa0`
 - `figures/oe1/oe1_f4_correlaciones.png`: `d286cc0274a2ca5888ca2f33f1f4a95359d03d04185d45f4cbf54419821dc166`
-- `figures/oe1/oe1_f4b_correlaciones_por_clase.pdf`: `c71604cff0e3534f93601e3a4f6f361e0f469aab17de0b470c7122517e20fb68`
+- `figures/oe1/oe1_f4b_correlaciones_por_clase.pdf`: `a07393f926f2f4a395fd755c48229253be0d192b650ebeef7127a1be49220c91`
 - `figures/oe1/oe1_f4b_correlaciones_por_clase.png`: `88d013e2bd85e4a6105ae939731f3abcdcef25623e2f2a81ddba130c51f992f9`
-- `figures/oe1/oe1_f5_acf_resumen.pdf`: `2780305007ac7b75d75f4e7e50c0aa96bf9b74c197aeeda50a5750683d4f7bbb`
+- `figures/oe1/oe1_f5_acf_resumen.pdf`: `ddd55c887e87ea70fb2cdaf47281c3cfed061c74af8365466eab44dbfaaf260c`
 - `figures/oe1/oe1_f5_acf_resumen.png`: `944706c7e04fdc373b4e2d701d57476a424e912c48ac7409b3f2edd6ef6e6cbf`
 - `figures/oe1/oe1_f5b_intervalos.pdf`: `c6a9ac8ec094bbbe02d9a5ce9e5fd6eef2cb5497cdce07a419c81b7932780ad9`
 - `figures/oe1/oe1_f5b_intervalos.png`: `54740b7d2eadb194389c15ceabe3098bef4a7a731d6ca67d074f85dcfb8b4c9c`
 - `figures/oe1/oe1_f6_confusion_termica.pdf`: `599573642c6a7eea3ad0537e0a3798ea823113b52b7223f38fb0d5a7a4485a8d`
 - `figures/oe1/oe1_f6_confusion_termica.png`: `7cb062f7dcabb03ad98f2449a353489bfa4278b53e876ba7ed08a35a87893e96`
-- `latex/oe1/oe1_aliasing_mejor_ajuste.tex`: `a3ac29dd57dc48acdd1aa9f1c24d5bd99c7f336dcbfaf9f3f4deaa1667a0d881`
+- `latex/oe1/oe1_aliasing_mejor_ajuste.tex`: `7e26d62644aad0db20081206d8ec87d5ef6ff8a5fe82727e71166064fb51ab32`
 - `latex/oe1/oe1_auc_resumen_por_canal.tex`: `1749e2544c3cacf1f0e6ba77500d53372ff7b56c21d06aca1c398c75f310eec3`
 - `latex/oe1/oe1_redundancia.tex`: `3f9ed8afa083a897c308e95d29b60803c3465eba8b08aa7c872b76f820ff0229`
 - `latex/oe1/oe1_t3_auditoria_corridas.tex`: `011fb01e423f21a70c70bc2c393f41f886d19c4cca79503443598e861dd13d17`
@@ -28,8 +28,8 @@ Generado por `src/v15_oe1_analisis.py` a partir de `dataset_v3.csv`, `manifiesto
 - `latex/oe1/oe1_t4_resumen.tex`: `f4a6313ac874cfc63a31b24ae7d4a0225d9326d6b38d5bc820adde6aea0f21db`
 - `latex/oe1/oe1_t5_dependencia.tex`: `5b58358a83059baf43861e3d85e861d86d882eda8398e0a10ecbc9ffe73f1855`
 - `latex/oe1/oe1_t5b_termica_por_corrida.tex`: `e994d3a2b4690543908c8f53fef91a359dd698cc1ceefe971b72fe54a467966c`
-- `tables/oe1/oe1_aliasing.csv`: `c399e622a3c2a9d601868ea442390dd363bc0d8d43bbc38c725025b976adbe81`
-- `tables/oe1/oe1_aliasing_mejor_ajuste.csv`: `d2dfbfbbd4fdf24f9db5e74dd2ebd4c3ddd5bb6593a85f3ad41975dd90189df1`
+- `tables/oe1/oe1_aliasing.csv`: `994c29fe3cc9a539d77414bca297827f8f33d4d58a23963258ea5945f99dc5a4`
+- `tables/oe1/oe1_aliasing_mejor_ajuste.csv`: `b05bb01859c4b554bf52235c9116ff80c24ae6dcb6fa8cfa68c4c265d16ae608`
 - `tables/oe1/oe1_auc_pares.csv`: `9e32331a9ba122f0f29da49c60d4d124b2a0e0fb3611137371784b8433f5d510`
 - `tables/oe1/oe1_auc_resumen_por_canal.csv`: `f03b28192b9fac5059811aa1a0d7b0bec8b971100e7d02327dcb8c1dd9d4ef91`
 - `tables/oe1/oe1_correlaciones_pearson_spearman.csv`: `a3cceac675ac6a4244c970272186f6117b0d5e20f814a46a0c316d161d1e08ff`
@@ -74,18 +74,20 @@ Filas de la región de desarrollo por clase (deben coincidir con el manifiesto):
 |---|---|---:|---:|
 | Ia | Ib | -0,782 | -0,857 |
 
-### Aliasing: velocidad mecánica que mejor reproduce el periodo medido
+### Aliasing: las dos soluciones analíticas de velocidad (D-V3-041)
 
-| Clase | fs (Hz) | Periodo medido (muestras) | fa (Hz) | ω mejor ajuste (rad/s) | alias (Hz) |
-|---|---:|---:|---:|---:|---:|
-| F0 | 9,901 | 36,00 | 0,275 | 10,65 | 0,269 |
-| F1 | 9,901 | 46,00 | 0,215 | 10,60 | 0,221 |
-| F2 | 9,901 | 45,00 | 0,220 | 10,60 | 0,221 |
-| F3 | 9,901 | 46,00 | 0,215 | 10,60 | 0,221 |
-| F4 | 9,901 | 46,00 | 0,215 | 10,60 | 0,221 |
-| F5 | 9,901 | 46,00 | 0,215 | 10,60 | 0,221 |
-| F6 | 9,901 | 45,00 | 0,220 | 10,60 | 0,221 |
-| F7 | 9,901 | 45,00 | 0,220 | 10,60 | 0,221 |
-| F8 | 9,901 | 43,00 | 0,230 | 10,60 | 0,221 |
+Para cada clase, fa = fs/periodo (periodo medido de Ia/Ib) admite dos soluciones exactas para la frecuencia eléctrica real fe cercana a fs: fe = fs − fa (ω menor) y fe = fs + fa (ω mayor), con ω = 2π·fe/6. Los datos no permiten elegir entre las dos; no se atribuye causa. La tabla de barrido en rejilla (`oe1_aliasing.csv`, 225 filas) se conserva como referencia pero ya no se usa para elegir una velocidad.
 
-Nota: el periodo medido no se pudo estimar con el umbral de significancia 1/e (ver docstring de `_primer_periodo`) para algún canal/clase; en ese caso `fa_hz` y el ajuste de velocidad quedan en NaN para esa clase y NO se fuerza un valor. No se atribuye causa física al periodo medido ni al aliasing; solo se reporta el cálculo.
+| Clase | fs (Hz) | Periodo medido | fa (Hz) | ω menor (rad/s) | % vs 10 | ω mayor (rad/s) | % vs 10 | Nota |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| F0 | 9,901 | 36,00 | 0,275 | 10,080 | 0,80 | 10,656 | 6,56 | periodo no representativo: el primer tercio de F0 no oscila |
+| F1 | 9,901 | 46,00 | 0,215 | 10,143 | 1,43 | 10,594 | 5,94 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F2 | 9,901 | 45,00 | 0,220 | 10,138 | 1,38 | 10,599 | 5,99 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F3 | 9,901 | 46,00 | 0,215 | 10,143 | 1,43 | 10,594 | 5,94 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F4 | 9,901 | 46,00 | 0,215 | 10,143 | 1,43 | 10,594 | 5,94 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F5 | 9,901 | 46,00 | 0,215 | 10,143 | 1,43 | 10,594 | 5,94 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F6 | 9,901 | 45,00 | 0,220 | 10,138 | 1,38 | 10,599 | 5,99 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F7 | 9,901 | 45,00 | 0,220 | 10,138 | 1,38 | 10,599 | 5,99 | los datos no permiten elegir entre las dos; no se atribuye causa |
+| F8 | 9,901 | 43,00 | 0,230 | 10,127 | 1,27 | 10,609 | 6,09 | los datos no permiten elegir entre las dos; no se atribuye causa |
+
+Nota: el periodo medido no se pudo estimar con el umbral de significancia 1/e (ver docstring de `_primer_periodo`) para algún canal/clase; en ese caso `fa_hz` y ambas soluciones quedan en NaN para esa clase y NO se fuerza un valor. No se atribuye causa física al periodo medido ni al aliasing; solo se reporta el cálculo.

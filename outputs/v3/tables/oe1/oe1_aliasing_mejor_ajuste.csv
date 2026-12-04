@@ -1,10 +1,10 @@
-clase,fs_hz,periodo_Ia_muestras,periodo_Ib_muestras,periodo_promedio_muestras,fa_hz,omega_rad_s,fe_hz,alias_hz
-F0,9.901,36,,36.0,0.275,10.65,10.17,0.269
-F1,9.901,46,46.0,46.0,0.2152,10.6,10.1223,0.2213
-F2,9.901,45,45.0,45.0,0.22,10.6,10.1223,0.2213
-F3,9.901,46,46.0,46.0,0.2152,10.6,10.1223,0.2213
-F4,9.901,46,46.0,46.0,0.2152,10.6,10.1223,0.2213
-F5,9.901,46,46.0,46.0,0.2152,10.6,10.1223,0.2213
-F6,9.901,45,45.0,45.0,0.22,10.6,10.1223,0.2213
-F7,9.901,45,45.0,45.0,0.22,10.6,10.1223,0.2213
-F8,9.901,43,43.0,43.0,0.2303,10.6,10.1223,0.2213
+clase,fs_hz,periodo_Ia_muestras,periodo_Ib_muestras,periodo_promedio_muestras,fa_hz,omega_menor_rad_s,fe_menor_hz,pct_omega_menor_respecto_10,omega_mayor_rad_s,fe_mayor_hz,pct_omega_mayor_respecto_10,nota
+F0,9.901,36,,36.0,0.275,10.0803,9.626,0.8,10.6563,10.176,6.56,periodo no representativo: el primer tercio de F0 no oscila
+F1,9.901,46,46.0,46.0,0.2152,10.1429,9.6858,1.43,10.5937,10.1162,5.94,los datos no permiten elegir entre las dos; no se atribuye causa
+F2,9.901,45,45.0,45.0,0.22,10.1379,9.681,1.38,10.5987,10.121,5.99,los datos no permiten elegir entre las dos; no se atribuye causa
+F3,9.901,46,46.0,46.0,0.2152,10.1429,9.6858,1.43,10.5937,10.1162,5.94,los datos no permiten elegir entre las dos; no se atribuye causa
+F4,9.901,46,46.0,46.0,0.2152,10.1429,9.6858,1.43,10.5937,10.1162,5.94,los datos no permiten elegir entre las dos; no se atribuye causa
+F5,9.901,46,46.0,46.0,0.2152,10.1429,9.6858,1.43,10.5937,10.1162,5.94,los datos no permiten elegir entre las dos; no se atribuye causa
+F6,9.901,45,45.0,45.0,0.22,10.1379,9.681,1.38,10.5987,10.121,5.99,los datos no permiten elegir entre las dos; no se atribuye causa
+F7,9.901,45,45.0,45.0,0.22,10.1379,9.681,1.38,10.5987,10.121,5.99,los datos no permiten elegir entre las dos; no se atribuye causa
+F8,9.901,43,43.0,43.0,0.2303,10.1272,9.6707,1.27,10.6094,10.1313,6.09,los datos no permiten elegir entre las dos; no se atribuye causa

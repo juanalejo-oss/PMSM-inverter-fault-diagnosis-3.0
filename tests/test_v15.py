@@ -59,6 +59,11 @@ def aliasing():
     return pd.read_csv(os.path.join(TAB_OE1, "oe1_aliasing.csv"))
 
 
+@pytest.fixture(scope="module")
+def aliasing_mejor():
+    return pd.read_csv(os.path.join(TAB_OE1, "oe1_aliasing_mejor_ajuste.csv"))
+
+
 def test_dev_esperado_coincide_con_manifiesto(dev_por_clase_manifiesto):
     """Comprobacion independiente del diccionario fijo usado por las demas
     pruebas: debe coincidir con lo que el manifiesto dice hoy."""
@@ -120,8 +125,25 @@ def test_tramos_135_filas(tramos):
     assert set(tramos.clase.unique()) == set(CLASS_ORDER)
 
 
-def test_aliasing_225_filas_y_un_mejor_ajuste_por_clase(aliasing):
+def test_aliasing_rejilla_225_filas(aliasing):
+    """oe1_aliasing.csv (rejilla) se conserva solo como referencia desde
+    D-V3-041; ya no elige una 'mejor' velocidad (no tiene es_mejor_ajuste)."""
     assert len(aliasing) == 225, f"oe1_aliasing deberia tener 225 filas (9 clases x 25 omegas), tiene {len(aliasing)}"
-    for clase, g in aliasing.groupby("clase"):
-        n_mejor = int(g.es_mejor_ajuste.sum())
-        assert n_mejor <= 1, f"{clase}: {n_mejor} filas marcadas como mejor ajuste, deberia ser a lo sumo 1"
+    assert "es_mejor_ajuste" not in aliasing.columns
+
+
+def test_aliasing_dos_soluciones_analiticas_por_clase(aliasing_mejor):
+    """D-V3-041: oe1_aliasing_mejor_ajuste.csv reporta las DOS soluciones
+    analiticas (omega_menor, omega_mayor) por clase, sin elegir entre
+    ellas, con una nota explicita; F0 lleva una nota distinta (periodo no
+    representativo)."""
+    assert len(aliasing_mejor) == 9, f"deberia tener 9 filas (una por clase), tiene {len(aliasing_mejor)}"
+    assert set(aliasing_mejor.clase) == set(CLASS_ORDER)
+    con_solucion = aliasing_mejor.dropna(subset=["omega_menor_rad_s", "omega_mayor_rad_s"])
+    assert (con_solucion.omega_mayor_rad_s > con_solucion.omega_menor_rad_s).all(), (
+        "omega_mayor deberia ser siempre mayor que omega_menor donde ambas existen"
+    )
+    nota_f0 = aliasing_mejor.loc[aliasing_mejor.clase == "F0", "nota"].iloc[0]
+    assert "no representativo" in nota_f0
+    otras_notas = aliasing_mejor.loc[aliasing_mejor.clase != "F0", "nota"].unique()
+    assert list(otras_notas) == ["los datos no permiten elegir entre las dos; no se atribuye causa"]

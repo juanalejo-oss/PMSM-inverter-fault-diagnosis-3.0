@@ -498,9 +498,10 @@ def _primer_periodo(rho, umbral=INV_E):
     return np.nan
 
 
-def construir_aliasing(dev_por_clase, calidad):
-    omegas = np.round(np.arange(9.5, 10.7 + 1e-9, 0.05), 2)
-    filas = []
+def _periodo_y_fa_por_clase(dev_por_clase, calidad):
+    """fs, periodo medido (Ia/Ib, promedio) y fa = fs/periodo, por clase.
+    Compartido entre la rejilla de referencia y la solucion analitica."""
+    info = {}
     for clase in CLASS_ORDER:
         fs = float(calidad.loc[calidad.clase == clase, "frecuencia_efectiva_hz"].iloc[0])
         periodos = {}
@@ -510,25 +511,71 @@ def construir_aliasing(dev_por_clase, calidad):
         validos = [v for v in periodos.values() if not np.isnan(v)]
         periodo_prom = float(np.mean(validos)) if validos else np.nan
         fa = fs / periodo_prom if validos else np.nan
+        info[clase] = {"fs": fs, "periodos": periodos, "periodo_prom": periodo_prom, "fa": fa}
+    return info
 
-        calculos = []
+
+def construir_aliasing_rejilla(info):
+    """Tabla de referencia (D-V3-040): barrido de omega en rejilla de 0,05
+    rad/s y su alias correspondiente, por clase. Ya NO se usa para elegir
+    una 'mejor' velocidad (D-V3-041: eso se calcula de forma analitica en
+    construir_aliasing_analitico); se conserva solo como referencia visual
+    de como varia el alias con omega."""
+    omegas = np.round(np.arange(9.5, 10.7 + 1e-9, 0.05), 2)
+    filas = []
+    for clase in CLASS_ORDER:
+        fs, fa = info[clase]["fs"], info[clase]["fa"]
+        periodos, periodo_prom = info[clase]["periodos"], info[clase]["periodo_prom"]
         for omega in omegas:
             fe = 6 * omega / (2 * np.pi)
             alias = abs(fe - round(fe / fs) * fs)
-            calculos.append((omega, fe, alias))
-        mejor_idx = int(np.argmin([abs(al - fa) for _, _, al in calculos])) if not np.isnan(fa) else None
-
-        for idx, (omega, fe, alias) in enumerate(calculos):
             filas.append({
                 "clase": clase, "fs_hz": round(fs, 4),
                 "periodo_Ia_muestras": periodos["Ia"], "periodo_Ib_muestras": periodos["Ib"],
-                "periodo_promedio_muestras": round(periodo_prom, 2) if validos else np.nan,
+                "periodo_promedio_muestras": round(periodo_prom, 2) if not np.isnan(periodo_prom) else np.nan,
                 "fa_hz": round(fa, 4) if not np.isnan(fa) else np.nan,
                 "omega_rad_s": omega, "fe_hz": round(fe, 4), "alias_hz": round(alias, 4),
-                "es_mejor_ajuste": bool(mejor_idx is not None and idx == mejor_idx),
             })
     df = pd.DataFrame(filas)
     assert len(df) == 9 * len(omegas), f"oe1_aliasing deberia tener {9 * len(omegas)} filas, tiene {len(df)}"
+    return df
+
+
+def construir_aliasing_analitico(info):
+    """D-V3-041: en vez de elegir una velocidad por busqueda en rejilla,
+    resuelve analiticamente las DOS soluciones exactas de la ecuacion de
+    aliasing para fe cercano a fs (la banda donde cayo la busqueda en
+    rejilla, D-V3-040): fe = fs - fa y fe = fs + fa (alias(fe) = fa en
+    ambos casos, dentro de esa banda). omega = 2*pi*fe/6 (inversa de
+    fe = 6*omega/(2*pi)). Los datos (fa) no permiten distinguir cual de las
+    dos es la velocidad real; no se elige ninguna ni se atribuye causa."""
+    NOTA_GENERICA = "los datos no permiten elegir entre las dos; no se atribuye causa"
+    NOTA_F0 = "periodo no representativo: el primer tercio de F0 no oscila"
+    filas = []
+    for clase in CLASS_ORDER:
+        fs, fa = info[clase]["fs"], info[clase]["fa"]
+        periodos, periodo_prom = info[clase]["periodos"], info[clase]["periodo_prom"]
+        if np.isnan(fa):
+            fe_menor = fe_mayor = omega_menor = omega_mayor = pct_menor = pct_mayor = np.nan
+        else:
+            fe_menor, fe_mayor = fs - fa, fs + fa
+            omega_menor, omega_mayor = 2 * np.pi * fe_menor / 6, 2 * np.pi * fe_mayor / 6
+            pct_menor, pct_mayor = (omega_menor / 10 - 1) * 100, (omega_mayor / 10 - 1) * 100
+        filas.append({
+            "clase": clase, "fs_hz": round(fs, 4),
+            "periodo_Ia_muestras": periodos["Ia"], "periodo_Ib_muestras": periodos["Ib"],
+            "periodo_promedio_muestras": round(periodo_prom, 2) if not np.isnan(periodo_prom) else np.nan,
+            "fa_hz": round(fa, 4) if not np.isnan(fa) else np.nan,
+            "omega_menor_rad_s": round(omega_menor, 4) if not np.isnan(omega_menor) else np.nan,
+            "fe_menor_hz": round(fe_menor, 4) if not np.isnan(fe_menor) else np.nan,
+            "pct_omega_menor_respecto_10": round(pct_menor, 2) if not np.isnan(pct_menor) else np.nan,
+            "omega_mayor_rad_s": round(omega_mayor, 4) if not np.isnan(omega_mayor) else np.nan,
+            "fe_mayor_hz": round(fe_mayor, 4) if not np.isnan(fe_mayor) else np.nan,
+            "pct_omega_mayor_respecto_10": round(pct_mayor, 2) if not np.isnan(pct_mayor) else np.nan,
+            "nota": NOTA_F0 if clase == "F0" else NOTA_GENERICA,
+        })
+    df = pd.DataFrame(filas)
+    assert len(df) == 9, f"oe1_aliasing_mejor_ajuste deberia tener 9 filas (una por clase), tiene {len(df)}"
     return df
 
 
@@ -579,22 +626,36 @@ def escribir_resumen(auc_resumen, redundancia, aliasing_mejor, n_dev_por_clase):
     else:
         lineas.append("Ningún par de canales supera |r| ≥ 0,7 en Pearson global.")
 
-    lineas.append("\n### Aliasing: velocidad mecánica que mejor reproduce el periodo medido\n")
-    lineas.append("| Clase | fs (Hz) | Periodo medido (muestras) | fa (Hz) | ω mejor ajuste (rad/s) | alias (Hz) |")
-    lineas.append("|---|---:|---:|---:|---:|---:|")
+    lineas.append(
+        "\n### Aliasing: las dos soluciones analíticas de velocidad (D-V3-041)\n"
+    )
+    lineas.append(
+        "Para cada clase, fa = fs/periodo (periodo medido de Ia/Ib) admite dos "
+        "soluciones exactas para la frecuencia eléctrica real fe cercana a fs: "
+        "fe = fs − fa (ω menor) y fe = fs + fa (ω mayor), con ω = 2π·fe/6. Los datos "
+        "no permiten elegir entre las dos; no se atribuye causa. La tabla de barrido "
+        "en rejilla (`oe1_aliasing.csv`, 225 filas) se conserva como referencia pero "
+        "ya no se usa para elegir una velocidad.\n"
+    )
+    lineas.append("| Clase | fs (Hz) | Periodo medido | fa (Hz) | ω menor (rad/s) | % vs 10 | ω mayor (rad/s) | % vs 10 | Nota |")
+    lineas.append("|---|---:|---:|---:|---:|---:|---:|---:|---|")
     for r in aliasing_mejor.itertuples():
         periodo_txt = f"{r.periodo_promedio_muestras:.2f}" if pd.notna(r.periodo_promedio_muestras) else "NaN"
         fa_txt = f"{r.fa_hz:.3f}" if pd.notna(r.fa_hz) else "NaN"
+        om_txt = f"{r.omega_menor_rad_s:.3f}" if pd.notna(r.omega_menor_rad_s) else "NaN"
+        pm_txt = f"{r.pct_omega_menor_respecto_10:.2f}" if pd.notna(r.pct_omega_menor_respecto_10) else "NaN"
+        oM_txt = f"{r.omega_mayor_rad_s:.3f}" if pd.notna(r.omega_mayor_rad_s) else "NaN"
+        pM_txt = f"{r.pct_omega_mayor_respecto_10:.2f}" if pd.notna(r.pct_omega_mayor_respecto_10) else "NaN"
         lineas.append(
             f"| {r.clase} | {r.fs_hz:.3f} | {periodo_txt} | {fa_txt} | "
-            f"{r.omega_rad_s:.2f} | {r.alias_hz:.3f} |".replace(".", ",")
+            f"{om_txt} | {pm_txt} | {oM_txt} | {pM_txt} | {r.nota} |".replace(".", ",")
         )
     lineas.append(
         "\nNota: el periodo medido no se pudo estimar con el umbral de significancia "
         "1/e (ver docstring de `_primer_periodo`) para algún canal/clase; en ese caso "
-        "`fa_hz` y el ajuste de velocidad quedan en NaN para esa clase y NO se fuerza "
-        "un valor. No se atribuye causa física al periodo medido ni al aliasing; "
-        "solo se reporta el cálculo."
+        "`fa_hz` y ambas soluciones quedan en NaN para esa clase y NO se fuerza un "
+        "valor. No se atribuye causa física al periodo medido ni al aliasing; solo se "
+        "reporta el cálculo."
     )
     (Path(OUT_V3) / "RESUMEN_V15.md").write_text("\n".join(lineas) + "\n", encoding="utf-8")
     print("Guardado: outputs/v3/RESUMEN_V15.md")
@@ -636,11 +697,12 @@ def main():
     figura_acf_resumen(dev_por_clase)
 
     # 5. Aliasing (region de desarrollo, calculo sin atribuir causa)
-    aliasing = construir_aliasing(dev_por_clase, calidad)
+    info_aliasing = _periodo_y_fa_por_clase(dev_por_clase, calidad)
+    aliasing = construir_aliasing_rejilla(info_aliasing)
     _guardar_csv(aliasing, "oe1_aliasing")
-    aliasing_mejor = aliasing[aliasing.es_mejor_ajuste].drop(columns=["es_mejor_ajuste"]).reset_index(drop=True)
+    aliasing_mejor = construir_aliasing_analitico(info_aliasing)
     _guardar_tabla(aliasing_mejor, "oe1_aliasing_mejor_ajuste",
-                    "OE1 - Velocidad mecánica que mejor reproduce el periodo medido, por clase")
+                    "OE1 - Las dos soluciones analíticas de velocidad (D-V3-041), por clase")
 
     escribir_resumen(auc_resumen, redundancia, aliasing_mejor, n_dev_por_clase)
     print("V15 completo.")

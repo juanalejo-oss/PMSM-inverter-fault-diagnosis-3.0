@@ -2047,8 +2047,31 @@ Se formula como diferencias de diseño, **sin atribuir cuánto aporta cada una**
 
 **`run_all_v3.py --verificar`:** pipeline completo de 30 pasos regenerado en un directorio aislado (968,2 s). 10/10 hashes de modelos idénticos; **71/73 tablas CSV idénticas con tolerancia 1e-9** (antes de la corrección del punto 6, la comparación solo cubría 61 tablas porque no bajaba a `tables/oe1/`; con la corrección se compararon por primera vez, y con éxito, las 5 tablas de V13 y las 7 de V15); 2 no comparables por diseño (`v10_manifiesto_resultados.csv`, autorreferente; `v14_neff_antes_despues.csv`, histórica); 0 con diferencia, 0 faltantes.
 
-**Commit final:** pendiente de registrar tras el push (ver nota de cierre al final de esta entrada).
+**Commit final:** `3982c54f541d6ae4efe85f8b840b98f2df403439` (2026-12-04), en `master`. Como en D-V3-037/038/039, se corrige aquí mismo cuando la tarea siguiente (D-V3-041) vuelve a tocar este archivo.
 
 **Autorizado por:** Autor, con especificación detallada de las 5 secciones de análisis (columnas, fórmulas, figuras) y de las pruebas requeridas; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-041 — Aliasing: las dos soluciones analíticas de velocidad reemplazan la búsqueda en rejilla
+
+**Decisión:** El autor observó que, para fe cercano a fs, la ecuación de aliasing fa = |fe − round(fe/fs)·fs| tiene DOS soluciones exactas, no una: fe = fs − fa (ω menor) y fe = fs + fa (ω mayor), con ω = 2π·fe/6. La búsqueda en rejilla de D-V3-040 (paso 0,05 rad/s) solo encontraba la que caía más cerca de un punto de la rejilla, dando la falsa impresión de una única "mejor" velocidad.
+
+Se modifica `src/v15_oe1_analisis.py`:
+
+1. `construir_aliasing` se separa en `_periodo_y_fa_por_clase` (fs, periodo medido de Ia/Ib y fa = fs/periodo, por clase, factorizado para reusarse) + `construir_aliasing_rejilla` (el barrido de 225 filas de D-V3-040, **sin** la columna `es_mejor_ajuste`: se conserva solo como referencia visual, ya no para elegir una velocidad) + `construir_aliasing_analitico` (nueva, 9 filas): calcula `omega_menor_rad_s`/`fe_menor_hz` y `omega_mayor_rad_s`/`fe_mayor_hz` de forma cerrada, más `pct_omega_menor_respecto_10` y `pct_omega_mayor_respecto_10` = (ω/10 − 1)·100.
+2. `oe1_aliasing_mejor_ajuste.csv` (9 filas, una por clase) reemplaza la columna de "mejor ajuste" por las dos soluciones y una columna `nota`: `"los datos no permiten elegir entre las dos; no se atribuye causa"` para 8 clases (F1–F8), y para F0 específicamente `"periodo no representativo: el primer tercio de F0 no oscila"` (instrucción explícita del autor, no verificada computacionalmente por este script).
+3. `oe1_aliasing.csv` (225 filas, barrido en rejilla) se conserva sin cambio de contenido salvo la columna `es_mejor_ajuste` eliminada; se documenta en el código que es solo referencia.
+4. `RESUMEN_V15.md`, sección de aliasing reescrita con la tabla de dos soluciones.
+
+Resultado: en 8 de 9 clases, ω_menor ≈ 10,13–10,14 rad/s (+1,27 a +1,43 % vs. 10 rad/s) y ω_mayor ≈ 10,59–10,61 rad/s (+5,94 a +6,09 % vs. 10 rad/s); F0 da ω_menor=10,08 (+0,80 %) y ω_mayor=10,66 (+6,56 %), marcada como no representativa.
+
+**Pruebas:** `tests/test_v15.py` se actualiza: se quita `test_aliasing_225_filas_y_un_mejor_ajuste_por_clase` (dependía de `es_mejor_ajuste`, eliminada) y se agregan `test_aliasing_rejilla_225_filas` (225 filas, sin `es_mejor_ajuste`) y `test_aliasing_dos_soluciones_analiticas_por_clase` (9 filas, ω_mayor > ω_menor donde ambas existen, nota de F0 distinta de las demás). **74/74 en total** (73 anteriores − 1 + 2).
+
+**Alcance verificado:** no se ejecutó `run_all_v3.py --verificar` (no se pidió). Se ejecutaron solo `v15_oe1_analisis.py` y `v10_cierre.py` (para refrescar `v10_manifiesto_resultados.csv` con los hashes nuevos de los archivos de aliasing/figuras/RESUMEN que sí cambiaron). `git status` muestra cambios únicamente en los archivos de aliasing (`oe1_aliasing.csv`, `oe1_aliasing_mejor_ajuste.csv`/`.tex`), las 6 figuras de V15 (metadato de fecha de los PDF; su contenido gráfico no depende del aliasing salvo que ninguna de ellas lo grafica, así que no cambiaron en sustancia), `RESUMEN_V15.md`, `v10_manifiesto_resultados.csv`, `src/v15_oe1_analisis.py` y `tests/test_v15.py`; nada en `outputs/v3/models/`, `outputs/v3/predicciones/`, `manifiesto_particiones.csv` ni en ninguna otra tabla previa.
+
+**Commit final:** pendiente de registrar tras el push (ver nota de cierre al final de esta entrada).
+
+**Autorizado por:** Autor, con el diagnóstico exacto (las dos soluciones de la ecuación de aliasing) y la especificación de las columnas y la nota de F0; ejecutado por Ingeniero de pipeline.
 
 ---
