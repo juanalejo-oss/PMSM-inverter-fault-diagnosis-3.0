@@ -90,6 +90,7 @@ PASOS = [
     ("V11 - figuras de la tesis", "v11_figuras_tesis.py"),
     ("V12 - figuras complementarias de la tesis", "v12_figuras_tesis_complementarias.py"),
     ("V13 - tablas y figuras de OE1", "v13_oe1_tablas.py"),
+    ("V15 - analisis de OE1 (AUC, correlacion, tramos, ACF, aliasing)", "v15_oe1_analisis.py"),
 ]
 
 # Columnas que dependen de la maquina/carga, no del algoritmo: se listan en
@@ -194,7 +195,14 @@ def comparar_tablas(out_v3_real, out_v3_nuevo, reporte):
     if not os.path.isdir(dir_nuevo):
         reporte.append("AVISO: no se genero outputs/v3/tables/ en la ejecucion regenerada.")
         return
-    nombres = sorted(f for f in os.listdir(dir_real) if f.endswith(".csv"))
+    # os.walk (no os.listdir): tables/ tiene subcarpetas (p. ej. oe1/, desde
+    # V13) que un listado de un solo nivel se saltaba por completo -- esas
+    # tablas nunca se comparaban. Corregido junto con D-V3-040 (V15).
+    nombres = sorted(
+        os.path.relpath(os.path.join(raiz, f), dir_real).replace(os.sep, "/")
+        for raiz, _, archivos in os.walk(dir_real)
+        for f in archivos if f.endswith(".csv")
+    )
     n_ok, n_dif, n_faltan, n_no_comparable = 0, 0, 0, 0
     for nombre in nombres:
         ruta_real = os.path.join(dir_real, nombre)
