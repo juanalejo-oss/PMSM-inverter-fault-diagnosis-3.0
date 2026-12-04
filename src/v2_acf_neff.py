@@ -38,13 +38,18 @@ manifiesto["pliegue"] = manifiesto["pliegue"].astype(str)
 
 
 def acf_curva(x, h_max=H_MAX):
+    """D-V3-045: estimador SESGADO estandar (ambas sumas normalizadas por
+    n; equivalente a dividir la suma cruzada entre dot(x, x), ya que las n
+    se cancelan). Antes se dividia la suma cruzada entre (n - h) y dot(x, x)
+    entre n -- normalizacion distinta en numerador y denominador -- lo que
+    podia dar |rho| > 1 (imposible para una correlacion)."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n
     if var0 == 0 or n < 5:
         return np.full(h_max, np.nan)
     hs = np.arange(1, min(h_max, n - 1) + 1)
-    rhos = np.array([np.dot(x[:-h], x[h:]) / ((n - h) * var0) for h in hs])
+    rhos = np.array([np.dot(x[:-h], x[h:]) / (n * var0) for h in hs])
     if len(rhos) < h_max:
         rhos = np.concatenate([rhos, np.full(h_max - len(rhos), np.nan)])
     return rhos
@@ -150,7 +155,10 @@ def n_efectivo_protocolo(x):
     signo desde h=2 en adelante, de modo que si rho(1) <= 0 ese primer
     termino (negativo o nulo) se sumaba igual, pudiendo dar denom < 1 y por
     lo tanto N_ef > N. Con esta regla todos los terminos sumados son > 0,
-    asi que denom >= 1 y N_ef <= N siempre."""
+    asi que denom >= 1 y N_ef <= N siempre.
+    Correccion D-V3-045: rho(h) usa ahora el estimador sesgado estandar
+    (numerador y denominador normalizados por n, no por (n - h) y n por
+    separado -- ver acf_curva), evitando |rho| > 1."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n
@@ -158,14 +166,14 @@ def n_efectivo_protocolo(x):
         return np.nan, np.nan
     suma = 0.0
     for h in range(1, min(H_MAX, n - 1) + 1):
-        rho_h = float(np.dot(x[:-h], x[h:]) / ((n - h) * var0))
+        rho_h = float(np.dot(x[:-h], x[h:]) / (n * var0))
         if rho_h <= 0:
             break
         suma += (1 - h / n) * rho_h
     denom = 1 + 2 * suma
     n_ef = n / denom if denom > 0 else n
     # AR(1), como comparacion
-    rho1 = float(np.dot(x[:-1], x[1:]) / ((n - 1) * var0))
+    rho1 = float(np.dot(x[:-1], x[1:]) / (n * var0))
     n_ef_ar1 = n * (1 - rho1) / (1 + rho1) if -1 < rho1 < 1 else n
     return float(n_ef), float(n_ef_ar1)
 

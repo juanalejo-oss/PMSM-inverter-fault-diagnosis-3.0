@@ -27,15 +27,18 @@ RNG_SEED = 42
 
 
 def acf_h1(x):
+    """D-V3-045: estimador sesgado estandar (numerador y denominador
+    normalizados por n), igual que v2_acf_neff.py::acf_curva."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n if n else 0.0
     if var0 == 0 or n < 3:
         return np.nan
-    return float(np.dot(x[:-1], x[1:]) / ((n - 1) * var0))
+    return float(np.dot(x[:-1], x[1:]) / (n * var0))
 
 
 def longitud_bloque_por_clase(error_indicador, min_l=10, max_l=100):
+    """D-V3-045: rho(h) corregido al estimador sesgado estandar."""
     x = error_indicador.astype(float).to_numpy()
     xc = x - x.mean()
     n = len(x)
@@ -43,7 +46,7 @@ def longitud_bloque_por_clase(error_indicador, min_l=10, max_l=100):
     if var0 == 0 or n < min_l + 1:
         return min_l
     for h in range(1, min(max_l, n - 1) + 1):
-        rho = np.dot(xc[:-h], xc[h:]) / ((n - h) * var0)
+        rho = np.dot(xc[:-h], xc[h:]) / (n * var0)
         if abs(rho) < 1 / np.e:
             return int(np.clip(h, min_l, max_l))
     return max_l

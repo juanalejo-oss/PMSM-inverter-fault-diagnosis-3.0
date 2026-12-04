@@ -2134,3 +2134,74 @@ Resultado: en 8 de 9 clases, ω_menor ≈ 10,13–10,14 rad/s (+1,27 a +1,43 % v
 **Autorizado por:** Autor (auditoría del director: columna "otra" en T4/T5, corrección de F1 en `metricas_t1`); ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-045 — Estimador SESGADO estándar de la ACF (numerador y denominador normalizados por el mismo n)
+
+**Decisión:** El protocolo (`ops/protocolo_v3.md` Sec. 7.1) y el texto de la tesis describen el estimador sesgado estándar de la autocorrelación, ρ(h) = [Σ_{t=1}^{n-h}(x_t−x̄)(x_{t+h}−x̄)] / [Σ_{t=1}^{n}(x_t−x̄)²] — numerador y denominador normalizados por el MISMO n (equivalente a dividir la suma cruzada entre `dot(x, x)`, ya que las n se cancelan; por Cauchy-Schwarz, |ρ(h)| ≤ 1 siempre). El código dividía la suma cruzada entre `(n - h)` y la "varianza" (`dot(x, x)/n`) entre `n` — normalización DISTINTA en numerador y denominador, equivalente a multiplicar el ρ correcto por `n/(n-h)` > 1 — lo que podía dar |ρ| > 1, imposible para una correlación. El efecto crece con `h/n`: para `h` pequeño frente a `n` (p. ej. G=25/50/100 sobre el desarrollo completo, miles de filas por clase) la inflación es mínima; para `h` grande frente a `n` (el bucle de N_ef, que recorre hasta `H_MAX=200` sobre bloques pequeños como el pliegue de validación o el bloque de prueba, con `n` de apenas decenas) la inflación puede ser sustancial.
+
+**Corregido a `ρ(h) = dot(x[:-h], x[h:]) / (n * var0)`** (con `var0 = dot(x, x) / n`, sin cambios; equivalente a dividir entre `dot(x, x)` directamente) en TODAS las funciones que estiman esta ACF:
+- `src/v2_acf_neff.py::acf_curva` y `::n_efectivo_protocolo` (ambas instancias internas de ρ(h), incluyendo ρ(1) del AR(1) comparativo).
+- `src/v2_particiones.py::acf_sesgado` (usada para la elección de G, Paso 3).
+- `src/v13_oe1_tablas.py::_n_efectivo_protocolo` (copia documentada de la función de `v2_acf_neff.py`, corregida junto con el original, mismo patrón que D-V3-039).
+- `src/v15_oe1_analisis.py::acf_curva` (copia documentada de `v2_acf_neff.py::acf_curva`, corregida junto con el original).
+- `src/v5_incertidumbre.py::acf_h1` y `::longitud_bloque_por_clase` (ρ(1) para el resumen de autocorrelación del bootstrap, y la búsqueda de la longitud de bloque por clase).
+
+**Búsqueda exhaustiva** (`grep -rn "var0\|(n - h)\|(n-h)" src/`) encontró además 2 funciones NO corregidas, por decisión explícita documentada aquí (no por omisión):
+- `src/train_models.py::estimate_autocorrelation_and_neff` — es la función "VIEJA" (REV-GM, pre-v3) que `v2_acf_neff.py` importa deliberadamente SIN cambios, únicamente para una comparación cualitativa impresa en consola ("Comparación con estimate_autocorrelation_and_neff(), tope censurado en h=50") que NO se guarda en ningún CSV ni se usa en ningún número reportado; el punto de esa comparación es contrastar el truncamiento a `max_lag=50` de la versión vieja, no su estimador. Corregirla alteraría el propósito de la comparación (deja de ser "la función vieja") sin afectar ningún resultado del repositorio.
+- `src/v2_particiones.py` fue SÍ corregido (ver arriba) — se cita aquí solo para aclarar que es la única excepción deliberada entre los 2 archivos hallados por la búsqueda que no coincidían ya con una de las 5 funciones explícitamente nombradas por el autor.
+
+**Verificación de que particiones/modelos/predicciones NO cambian (requisito explícito de esta tarea):**
+- `outputs/v3/manifiesto_particiones.csv`: hash SHA-256 idéntico antes/después (`5c1ae4bd...dfbda60`). `G_ELEGIDO` sigue siendo 50, por la misma regla de reserva del protocolo ("ningún candidato {25,50,100} decorrelaciona en todos los canales/clases") — esa conclusión no cambia con el estimador corregido. Único cambio en `v2_eleccion_gap.csv`: `n_canales_clase_sin_decorrelar` de G=100 pasó de 20 a 15 (G=100 ya no es viable por soporte de todas formas, `viable_por_soporte_pliegue1_min50=False`, así que esto no afecta la elección); G=25 y G=50 NO cambiaron (24 y 25 combinaciones sin decorrelar, respectivamente, igual que antes).
+- Los 11 modelos congelados (`elegido_RF`, `competidor_HGB`, `B0`, `B1`, `B2`, `B3_centroide`, `B4_LR_termica`, `B4_sin_pesos`, `IsolationForest`, `OneClassSVM`, `PCA_monitoring`) tienen hash SHA-256 idéntico antes/después (no dependen de ninguna función ACF).
+- `outputs/v3/predicciones/` y `outputs/v3/models/`: `git status --short` no reporta ningún cambio en ninguno de los dos directorios.
+
+**Cifras antes/después (lo explícitamente pedido):**
+- Combinaciones canal-clase que NO decorrelocan en G=50: **25 de 72, sin cambio** (igual antes y después; la corrección del sesgo no altera esta conclusión porque, con miles de filas de desarrollo por clase frente a h=50, la inflación `n/(n-h)` es demasiado pequeña para mover algún ρ(50) a través del umbral 1/e).
+- Máximo |ρ| observado: con el estimador VIEJO (recomputado para este reporte, no guardado en ningún artefacto porque nunca se almacenaba ese máximo), hasta 9,61 en el recorrido completo de `acf_curva` sobre bloques pequeños (p. ej. F1/T3 en el bloque de prueba, n=139, h cercano a n) y 1,21 en el recorrido real de `n_efectivo_protocolo` (que se detiene en el primer ρ(h)≤0, p. ej. F5/Ia en validación-pliegue3, n=46). Con el estimador NUEVO, |ρ| ≤ 1 en todos los casos verificados (garantizado matemáticamente por Cauchy-Schwarz; ver `tests/test_v17_acf_sesgada.py`).
+- N_ef de F0/Ia en el bloque final (prueba): **59,19** (antes 58,90). N_ef de F3/Ia: 6,73 (antes 6,42). N_ef de F4/Ia: 5,71 (antes 5,38). N_ef de F5/Ia: 6,31 (antes 5,99). (Ver `outputs/v3/tables/v2_tamano_efectivo.csv` y `v17_auditoria_antes_despues.csv` para las 144 filas completas, los 8 canales × 9 clases × 2 particiones.)
+- Longitudes de bloque del bootstrap (`v5_bootstrap.csv`) e intervalos IC95: **sin cambios** — las 9 clases ya tocaban el piso `min_l=10` con el estimador viejo (decorrelación alcanzada en h≤10 en todas), así que la corrección del sesgo (que solo importa para h grande) no las mueve.
+
+**Pruebas:** `tests/test_v17_acf_sesgada.py` (nuevo, 16 pruebas, 4 omitidas por no tener `statsmodels` instalado): |ρ(h)|≤1 para todo h en series aleatorias y reales (vía las copias con guarda `__main__` de `v13_oe1_tablas.py`/`v15_oe1_analisis.py`/`v5_incertidumbre.py`, y una copia local verbatim de `v2_particiones.py::acf_sesgado`, documentando por qué no se importa directamente — mismo patrón que `tests/test_v14_neff.py`, D-V3-039); coincidencia con la fórmula directa (`dot(x[:-h],x[h:])/dot(x,x)`); coincidencia con `statsmodels.tsa.stattools.acf(adjusted=False)` si está instalado (se omite si no, como se pidió); N_ef sigue acotado por N (invariante de D-V3-039, debe seguir valiendo tras este cambio).
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
+
+### D-V3-046 — Vista filtrada T4/T5 de la ablación (V6) usa `matriz_confusion_con_otra`, igual que V5
+
+**Decisión:** `src/v6_ablacion.py::calcular_fila` calculaba la vista filtrada T4 (F0-F5)/T5 (F6-F8) del modelo de 9 clases reentrenado por conjunto de variables con la función VIEJA `matriz_confusion` (filtra por la clase REAL pero descarta en silencio cualquier predicción fuera del subconjunto — el mismo bug corregido en D-V3-044 para `src/v5_metricas.py`, señalado en esa entrada como "pre-existente, fuera del alcance" y ahora corregido explícitamente). Se cambió a `matriz_confusion_con_otra`/`macro_f1_balanced_acc_con_otra` (ya definidas en `src/v5_metricas.py`, D-V3-044, sin cambios), y se agregaron las columnas `n_filas_fuera_del_subconjunto_T4`/`_T5` a `v6_ablacion.csv`, igual que `v5_resumen_global.csv`.
+
+**Búsqueda de otros scripts con el mismo patrón** (`grep -rn "matriz_confusion(\|T4_CLASES\|T5_CLASES" src/`): además de `v5_metricas.py` (ya corregido en D-V3-044) y `v6_ablacion.py` (corregido aquí), aparecen `src/v4_tareas.py` y `src/v9_perturbaciones.py`. **Ninguno de los dos tiene el bug:** `v4_tareas.py::evaluar_subproblema` reentrena un modelo DESDE CERO filtrando `train`/`val` al subconjunto de clases ANTES de ajustar (`train[train["FDD"].isin(clases_subset)]`), así que ese modelo solo puede predecir clases del subconjunto — no existe una predicción "fuera de rango" que descartar, y de hecho no usa `matriz_confusion` en absoluto (usa `macro_f1`/`balanced_accuracy` de `v4_comun.py` sobre `y_va`/`y_pred`, ambos ya restringidos al subconjunto); `v9_perturbaciones.py` usa `matriz_confusion` solo para T3 (las 9 clases completas, `CLASS_ORDER`), nunca para una vista T4/T5. No se modificó ninguno de los dos.
+
+**Efecto verificado (macro-F1 T4/T5, bloque "prueba", los 12 conjuntos de la ablación):**
+
+| Conjunto | T4 antes | T4 después | T5 antes | T5 después |
+|---|---:|---:|---:|---:|
+| S_RAW | 0,9093 | 0,9082 | 1,0000 | 1,0000 |
+| S_ELEC | 0,7137 | 0,6306 | 0,4092 | 0,3021 |
+| S_CORR | 0,7338 | 0,6247 | 0,4485 | 0,3323 |
+| S_BUS | 0,1346 | 0,1201 | 0,3185 | 0,1457 |
+| S_TABS | 0,8540 | 0,8531 | 1,0000 | 1,0000 |
+| S_T1 | 0,3172 | 0,1904 | 1,0000 | 0,6885 |
+| S_T2 | 0,7364 | 0,7243 | 0,5844 | 0,4453 |
+| S_T3 | 0,6793 | 0,6246 | 0,9546 | 0,9269 |
+| S_TREL | 0,8644 | 0,8642 | 1,0000 | 1,0000 |
+| S_ELEC_TREL | 0,8973 | 0,8971 | 1,0000 | 1,0000 |
+| S_HIST | 0,9197 | 0,9186 | 1,0000 | 1,0000 |
+| S_CTRL | 0,1613 | 0,1613 | 0,0000 | 0,0000 |
+
+El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC, S_CORR, S_T1-S_T3), donde el modelo reentrenado de 9 clases predice más frecuentemente familias térmicas fuera del subconjunto cuando la clase real es eléctrica (y viceversa) — esas predicciones ya no se descartan, cuentan como error. S_RAW, S_TREL, S_ELEC_TREL, S_HIST (conjuntos con información eléctrica y/o térmica completa) casi no cambian porque casi no tienen predicciones fuera de rango.
+
+**Consecuencia textual corregida (no pedida explícitamente, necesaria para no dejar una cifra desactualizada):** `src/close_f7_v3.py` calcula dinámicamente la limitación `L7-v3` ("retención de macro-F1(T4) sin variables térmicas") desde `v6_ablacion.csv` (S_ELEC/S_RAW, bloque prueba); al cambiar esos valores (D-V3-046), la retención pasó de 78,5% a **69,4%**. Se reejecutó `close_f7_v3.py` (lee los números de archivo, no hay texto escrito a mano que corregir aparte) y `v10_cierre.py` (reexporta las 7 tablas LaTeX y refresca `v10_manifiesto_resultados.csv`, 243 archivos).
+
+**Pruebas:** no se agregaron pruebas nuevas para este punto — el patrón (`matriz_confusion_con_otra` cuenta una predicción fuera de subconjunto como FN) ya está cubierto por `tests/test_v16_auditoria.py::test_matriz_confusion_con_otra_cuenta_prediccion_fuera_de_subconjunto_como_fn` y `test_macro_f1_con_otra_penaliza_frente_al_descarte_silencioso` (D-V3-044), que prueban las mismas funciones que ahora también usa `v6_ablacion.py`.
+
+**Regeneración completa (orden del pipeline, D-V3-045/046 juntas):** `v2_particiones.py` → `v2_acf_neff.py` → `v13_oe1_tablas.py` → `v15_oe1_analisis.py` → `v5_incertidumbre.py` (sin cambios en sus salidas, ver arriba) → `v6_ablacion.py` → `v11_figuras_tesis.py` (lee `v6_ablacion.csv`) → `close_f7_v3.py` (L7-v3) → `v10_cierre.py`. **NO se ejecutó `v12_figuras_tesis_complementarias.py`** (verificado que no lee ninguna tabla afectada por D-V3-045/046). **NO se ejecutó `run_all_v3.py --verificar`** (instrucción explícita de esta tarea).
+
+**Tabla de auditoría:** `outputs/v3/tables/v17_auditoria_antes_despues.csv` (1007 filas: tabla, fila, columna, antes, después — cubre `v2_acf_resumen.csv`, `v2_eleccion_gap.csv`, `v2_tamano_efectivo.csv`, `v6_ablacion.csv`, `v6_ablacion_por_familia.csv`, `oe1/oe1_t5_dependencia.csv`, `v10_limitations.csv`; no incluye `v10_manifiesto_resultados.csv`, que por construcción cambia su hash en cada archivo tocado y no es una "cifra" comparable fila a fila).
+
+**Commit final:** pendiente (se completa tras el commit de esta tarea).
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---

@@ -184,14 +184,16 @@ def orden_cronologico(d):
 
 
 def acf_curva(x, h_max=H_MAX):
-    """Copiada sin cambios de src/v2_acf_neff.py::acf_curva."""
+    """Copiada de src/v2_acf_neff.py::acf_curva (D-V3-045: corregida junto
+    con el original al estimador sesgado estandar, numerador y denominador
+    normalizados por n)."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n
     if var0 == 0 or n < 5:
         return np.full(h_max, np.nan)
     hs = np.arange(1, min(h_max, n - 1) + 1)
-    rhos = np.array([np.dot(x[:-h], x[h:]) / ((n - h) * var0) for h in hs])
+    rhos = np.array([np.dot(x[:-h], x[h:]) / (n * var0) for h in hs])
     if len(rhos) < h_max:
         rhos = np.concatenate([rhos, np.full(h_max - len(rhos), np.nan)])
     return rhos

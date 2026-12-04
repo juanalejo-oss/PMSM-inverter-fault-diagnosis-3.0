@@ -257,7 +257,9 @@ def _n_efectivo_protocolo(x, h_max=200):
     (incluido h=1, caso en que la suma es 0 y N_ef = N) o en h_max=200. Con
     esta regla todos los terminos sumados son > 0, asi que N_ef <= N siempre.
     Devuelve tambien el N_ef bajo AR(1) (no se usa aqui, solo para paridad
-    con la funcion original)."""
+    con la funcion original).
+    D-V3-045: rho(h) corregido al estimador sesgado estandar (numerador y
+    denominador normalizados por n), igual que en v2_acf_neff.py."""
     x = x - x.mean()
     n = len(x)
     var0 = np.dot(x, x) / n
@@ -265,13 +267,13 @@ def _n_efectivo_protocolo(x, h_max=200):
         return np.nan, np.nan
     suma = 0.0
     for h in range(1, min(h_max, n - 1) + 1):
-        rho_h = float(np.dot(x[:-h], x[h:]) / ((n - h) * var0))
+        rho_h = float(np.dot(x[:-h], x[h:]) / (n * var0))
         if rho_h <= 0:
             break
         suma += (1 - h / n) * rho_h
     denom = 1 + 2 * suma
     n_ef = n / denom if denom > 0 else n
-    rho1 = float(np.dot(x[:-1], x[1:]) / ((n - 1) * var0))
+    rho1 = float(np.dot(x[:-1], x[1:]) / (n * var0))
     n_ef_ar1 = n * (1 - rho1) / (1 + rho1) if -1 < rho1 < 1 else n
     return float(n_ef), float(n_ef_ar1)
 

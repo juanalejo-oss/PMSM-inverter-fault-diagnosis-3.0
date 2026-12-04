@@ -40,6 +40,7 @@ from v4_comun import filas_de, pesos_clase, obtener_factory, FAMILIA, FAMILIA_OR
 from features_v3 import CONJUNTOS
 from v5_metricas import (matriz_confusion, metricas_por_clase_desde_matriz,
                           macro_f1_balanced_acc, metricas_t1_desde_matriz_binaria,
+                          matriz_confusion_con_otra, macro_f1_balanced_acc_con_otra,
                           T4_CLASES, T5_CLASES)
 
 OUT_MATRICES = os.path.join(OUT_V3, "v6_matrices")
@@ -69,15 +70,19 @@ def calcular_fila(y_true, y_pred, conjunto, bloque):
 
     t1 = metricas_t1_desde_matriz_binaria(y_true, y_pred)
 
+    # D-V3-046: vista filtrada T4/T5 con matriz_confusion_con_otra, igual
+    # que en V5 (v5_metricas.py) -- una prediccion fuera del subconjunto ya
+    # no se descarta en silencio, cuenta como FN de la clase real.
     mf1_4 = bacc_4 = mf1_5 = bacc_5 = np.nan
+    n_otra_4 = n_otra_5 = 0
     mask4 = y_true.isin(T4_CLASES)
     if mask4.any():
-        m4 = matriz_confusion(y_true[mask4], y_pred[mask4], T4_CLASES)
-        mf1_4, bacc_4 = macro_f1_balanced_acc(m4, T4_CLASES)
+        m4 = matriz_confusion_con_otra(y_true[mask4], y_pred[mask4], T4_CLASES)
+        mf1_4, bacc_4, n_otra_4 = macro_f1_balanced_acc_con_otra(m4, T4_CLASES)
     mask5 = y_true.isin(T5_CLASES)
     if mask5.any():
-        m5 = matriz_confusion(y_true[mask5], y_pred[mask5], T5_CLASES)
-        mf1_5, bacc_5 = macro_f1_balanced_acc(m5, T5_CLASES)
+        m5 = matriz_confusion_con_otra(y_true[mask5], y_pred[mask5], T5_CLASES)
+        mf1_5, bacc_5, n_otra_5 = macro_f1_balanced_acc_con_otra(m5, T5_CLASES)
 
     fila = {
         "conjunto": conjunto, "bloque": bloque, "n": len(y_true),
@@ -90,6 +95,7 @@ def calcular_fila(y_true, y_pred, conjunto, bloque):
         "FNR_T1": t1["FNR"], "F1_T1": t1["F1"],
         "macro_f1_T4": mf1_4, "balanced_accuracy_T4": bacc_4,
         "macro_f1_T5": mf1_5, "balanced_accuracy_T5": bacc_5,
+        "n_filas_fuera_del_subconjunto_T4": n_otra_4, "n_filas_fuera_del_subconjunto_T5": n_otra_5,
     }
     return fila, m3, pc3
 

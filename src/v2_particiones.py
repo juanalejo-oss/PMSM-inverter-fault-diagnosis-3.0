@@ -97,6 +97,10 @@ print(f"\n(verificacion: n_test_version_anterior_revgm debe coincidir con "
 # PASO 3 - Eleccion de G (regla exacta del protocolo, Sec. 3.3)
 # ══════════════════════════════════════════════════════════════════════════
 def acf_sesgado(x, h):
+    """D-V3-045: estimador sesgado estandar (numerador y denominador
+    normalizados por n; ver v2_acf_neff.py::acf_curva). Antes dividia la
+    suma cruzada entre (n - h) y dot(x, x) entre n, lo que podia dar
+    |rho| > 1."""
     x = x - x.mean()
     n = len(x)
     if h >= n:
@@ -104,7 +108,7 @@ def acf_sesgado(x, h):
     var0 = np.dot(x, x) / n
     if var0 == 0:
         return np.nan
-    return float(np.dot(x[:-h], x[h:]) / ((n - h) * var0))
+    return float(np.dot(x[:-h], x[h:]) / (n * var0))
 
 
 G_CANDIDATOS = [25, 50, 100]
