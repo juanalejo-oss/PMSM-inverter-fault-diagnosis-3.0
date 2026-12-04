@@ -2200,7 +2200,7 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 
 **Tabla de auditoría:** `outputs/v3/tables/v17_auditoria_antes_despues.csv` (1007 filas: tabla, fila, columna, antes, después — cubre `v2_acf_resumen.csv`, `v2_eleccion_gap.csv`, `v2_tamano_efectivo.csv`, `v6_ablacion.csv`, `v6_ablacion_por_familia.csv`, `oe1/oe1_t5_dependencia.csv`, `v10_limitations.csv`; no incluye `v10_manifiesto_resultados.csv`, que por construcción cambia su hash en cada archivo tocado y no es una "cifra" comparable fila a fila).
 
-**Commit final:** pendiente (se completa tras el commit de esta tarea).
+**Commit final (D-V3-045/046 juntas):** `250bb0f6776b9da058b5545ae348448e6ff4458f` (2026-12-04), en `master`.
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
