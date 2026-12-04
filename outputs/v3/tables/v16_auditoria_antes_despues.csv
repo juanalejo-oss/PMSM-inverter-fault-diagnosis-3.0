@@ -1,0 +1,387 @@
+tabla,fila,columna,antes,despues
+v4_referencias_desarrollo.csv,B2|1,macro_f1_T3,0.2301661157884275,0.227059442331641
+v4_referencias_desarrollo.csv,B2|1,macro_f1_T2,0.4223479262763418,0.4194244998156002
+v4_referencias_desarrollo.csv,B2|1,FAR_T1,0.0684684684684684,0.0726950354609929
+v4_referencias_desarrollo.csv,B2|1,recall_falla_T1,0.9986431478968792,0.9987639060568604
+v4_referencias_desarrollo.csv,B2|1,cobertura,0.941005098324836,1.0
+v4_referencias_desarrollo.csv,B2|1,cobertura_antigua_con_ventana,,0.941005098324836
+v4_referencias_desarrollo.csv,B2|2,macro_f1_T3,0.2331053005609853,0.2368001032983774
+v4_referencias_desarrollo.csv,B2|2,macro_f1_T2,0.4196600852149669,0.4233437573254729
+v4_referencias_desarrollo.csv,B2|2,FAR_T1,0.081081081081081,0.0443262411347517
+v4_referencias_desarrollo.csv,B2|2,recall_falla_T1,0.9972862957937584,0.9876390605686032
+v4_referencias_desarrollo.csv,B2|2,cobertura,0.941005098324836,1.0
+v4_referencias_desarrollo.csv,B2|2,cobertura_antigua_con_ventana,,0.941005098324836
+v4_referencias_desarrollo.csv,B2|3,macro_f1_T3,0.231605175815446,0.2505609923185805
+v4_referencias_desarrollo.csv,B2|3,macro_f1_T2,0.419996716879559,0.4216506720293249
+v4_referencias_desarrollo.csv,B2|3,FAR_T1,0.0774774774774774,0.0248226950354609
+v4_referencias_desarrollo.csv,B2|3,recall_falla_T1,0.9972862957937584,0.7935723114956736
+v4_referencias_desarrollo.csv,B2|3,cobertura,0.941005098324836,1.0
+v4_referencias_desarrollo.csv,B2|3,cobertura_antigua_con_ventana,,0.941005098324836
+v4_referencias_desarrollo.csv,B4_LR_termica|1,(fila completa),(no existia),nueva
+v4_referencias_desarrollo.csv,B4_LR_termica|2,(fila completa),(no existia),nueva
+v4_referencias_desarrollo.csv,B4_LR_termica|3,(fila completa),(no existia),nueva
+v4_referencias_desarrollo.csv,B4_sin_pesos|1,(fila completa),(no existia),nueva
+v4_referencias_desarrollo.csv,B4_sin_pesos|2,(fila completa),(no existia),nueva
+v4_referencias_desarrollo.csv,B4_sin_pesos|3,(fila completa),(no existia),nueva
+v4_b2_umbral.csv,1,umbral,2.0,1.8333333333333015
+v4_b2_umbral.csv,1,N0_F0_calibracion,555,1644
+v4_b2_umbral.csv,1,m_max_falsas_alarmas,27,82
+v4_b2_umbral.csv,1,FAR_calibracion,0.0486486486486486,0.0492700729927007
+v4_b2_umbral.csv,2,N0_F0_calibracion,555,2208
+v4_b2_umbral.csv,2,m_max_falsas_alarmas,27,110
+v4_b2_umbral.csv,2,FAR_calibracion,0.045045045045045,0.0448369565217391
+v4_b2_umbral.csv,3,umbral,1.3333333333333015,1.920577817398063
+v4_b2_umbral.csv,3,N0_F0_calibracion,555,2772
+v4_b2_umbral.csv,3,m_max_falsas_alarmas,27,138
+v4_b2_umbral.csv,3,FAR_calibracion,0.045045045045045,0.0497835497835497
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_LR_termica|1,macro_f1,0.91594778198385,0.9161621585226136
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_LR_termica|1,balanced_accuracy,0.9295874572342144,0.9389874301371354
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_LR_termica|2,macro_f1,0.9189683548441382,0.9179976153785802
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_LR_termica|2,balanced_accuracy,0.923439460993934,0.9345519577511374
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_LR_termica|3,macro_f1,0.8845136931608363,0.9128133154630724
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_LR_termica|3,balanced_accuracy,0.8939347453513276,0.9385577331396688
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_sin_pesos|1,(fila completa),(no existia),nueva
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_sin_pesos|2,(fila completa),(no existia),nueva
+v4_tareas_desarrollo.csv,T4_electrico_F0_F5|B4_sin_pesos|3,(fila completa),(no existia),nueva
+v4_tareas_desarrollo.csv,T5_termico_F6_F8|B4_sin_pesos|1,(fila completa),(no existia),nueva
+v4_tareas_desarrollo.csv,T5_termico_F6_F8|B4_sin_pesos|2,(fila completa),(no existia),nueva
+v4_tareas_desarrollo.csv,T5_termico_F6_F8|B4_sin_pesos|3,(fila completa),(no existia),nueva
+v4_modelos_hashes.csv,B4_LR_termica,sha256,995fa96e024b24d477a4c95512e17196c6f15a50f9b756e97c26424e0e93a006,9d76cec429b1aec4e8c41d192eb909e8de340eb02a5ab296fb924597081a952a
+v4_modelos_hashes.csv,B4_sin_pesos,(fila completa),(no existia),nueva
+v5_metricas_t1.csv,prueba|B2,TP,1248,1232
+v5_metricas_t1.csv,prueba|B2,FP,110,63
+v5_metricas_t1.csv,prueba|B2,FN,3,91
+v5_metricas_t1.csv,prueba|B2,TN,740,796
+v5_metricas_t1.csv,prueba|B2,precision,0.91899852724595,0.9513513513513514
+v5_metricas_t1.csv,prueba|B2,recall,0.9976019184652278,0.9312169312169312
+v5_metricas_t1.csv,prueba|B2,especificidad,0.8705882352941177,0.9266589057043072
+v5_metricas_t1.csv,prueba|B2,FAR,0.1294117647058823,0.0733410942956926
+v5_metricas_t1.csv,prueba|B2,FNR,0.0023980815347721,0.0687830687830687
+v5_metricas_t1.csv,prueba|B2,F1,0.9566883863549251,0.9411764705882354
+v5_metricas_t1.csv,prueba|B4_LR_termica,TP,1313,1320
+v5_metricas_t1.csv,prueba|B4_LR_termica,FP,59,425
+v5_metricas_t1.csv,prueba|B4_LR_termica,FN,10,3
+v5_metricas_t1.csv,prueba|B4_LR_termica,TN,800,434
+v5_metricas_t1.csv,prueba|B4_LR_termica,precision,0.956997084548105,0.7564469914040115
+v5_metricas_t1.csv,prueba|B4_LR_termica,recall,0.9924414210128496,0.9977324263038548
+v5_metricas_t1.csv,prueba|B4_LR_termica,especificidad,0.9313154831199068,0.5052386495925495
+v5_metricas_t1.csv,prueba|B4_LR_termica,FAR,0.0686845168800931,0.4947613504074505
+v5_metricas_t1.csv,prueba|B4_LR_termica,FNR,0.0075585789871504,0.0022675736961451
+v5_metricas_t1.csv,prueba|B4_LR_termica,F1,0.9743970315398888,0.8604954367666233
+v5_metricas_t1.csv,prueba|B4_sin_pesos,(fila completa),(no existia),nueva
+v5_metricas_t1.csv,validation_pliegue3|B2,TP,735,791
+v5_metricas_t1.csv,validation_pliegue3|B2,FP,43,25
+v5_metricas_t1.csv,validation_pliegue3|B2,FN,2,18
+v5_metricas_t1.csv,validation_pliegue3|B2,TN,512,539
+v5_metricas_t1.csv,validation_pliegue3|B2,precision,0.9447300771208226,0.9693627450980392
+v5_metricas_t1.csv,validation_pliegue3|B2,recall,0.9972862957937584,0.9777503090234858
+v5_metricas_t1.csv,validation_pliegue3|B2,especificidad,0.9225225225225224,0.9556737588652482
+v5_metricas_t1.csv,validation_pliegue3|B2,FAR,0.0774774774774774,0.0443262411347517
+v5_metricas_t1.csv,validation_pliegue3|B2,FNR,0.0027137042062415,0.0222496909765142
+v5_metricas_t1.csv,validation_pliegue3|B2,F1,0.9702970297029704,0.9735384615384616
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,TP,804,808
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,FP,22,62
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,FN,5,1
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,TN,542,502
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,precision,0.973365617433414,0.928735632183908
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,recall,0.9938195302843016,0.9987639060568604
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,especificidad,0.9609929078014184,0.8900709219858156
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,FAR,0.0390070921985815,0.1099290780141844
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,FNR,0.0061804697156983,0.0012360939431396
+v5_metricas_t1.csv,validation_pliegue3|B4_LR_termica,F1,0.9834862385321104,0.9624776652769506
+v5_metricas_t1.csv,validation_pliegue3|B4_sin_pesos,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,soporte,850,859
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,TP,740,796
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,FP,3,91
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,FN,110,63
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,TN,1248,1232
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,precision,0.9959623149394348,0.8974069898534386
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,recall,0.8705882352941177,0.9266589057043072
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,especificidad,0.9976019184652278,0.9312169312169312
+v5_metricas_por_clase.csv,T3|prueba|B2|F0,f1,0.9290646578782172,0.9117983963344788
+v5_metricas_por_clase.csv,T3|prueba|B2|F1,soporte,130,139
+v5_metricas_por_clase.csv,T3|prueba|B2|F1,FN,130,139
+v5_metricas_por_clase.csv,T3|prueba|B2|F1,TN,1971,2043
+v5_metricas_por_clase.csv,T3|prueba|B2|F2,soporte,216,225
+v5_metricas_por_clase.csv,T3|prueba|B2|F2,FN,216,225
+v5_metricas_por_clase.csv,T3|prueba|B2|F2,TN,1840,1912
+v5_metricas_por_clase.csv,T3|prueba|B2|F2,especificidad,0.9761273209549072,0.977005620848237
+v5_metricas_por_clase.csv,T3|prueba|B2|F3,soporte,73,82
+v5_metricas_por_clase.csv,T3|prueba|B2|F3,FN,73,82
+v5_metricas_por_clase.csv,T3|prueba|B2|F3,TN,2028,2100
+v5_metricas_por_clase.csv,T3|prueba|B2|F4,soporte,60,69
+v5_metricas_por_clase.csv,T3|prueba|B2|F4,FN,60,69
+v5_metricas_por_clase.csv,T3|prueba|B2|F4,TN,2041,2113
+v5_metricas_por_clase.csv,T3|prueba|B2|F5,soporte,74,83
+v5_metricas_por_clase.csv,T3|prueba|B2|F5,FN,74,83
+v5_metricas_por_clase.csv,T3|prueba|B2|F5,TN,2027,2099
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,soporte,162,171
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,TP,157,166
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,FP,399,286
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,TN,1540,1725
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,precision,0.2823741007194245,0.3672566371681416
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,recall,0.9691358024691358,0.9707602339181286
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,especificidad,0.7942238267148014,0.8577821979114868
+v5_metricas_por_clase.csv,T3|prueba|B2|F6,f1,0.4373259052924791,0.5329052969502407
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,soporte,338,347
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,TP,338,347
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,FP,412,448
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,TN,1351,1387
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,precision,0.4506666666666666,0.4364779874213836
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,especificidad,0.7663074305161657,0.755858310626703
+v5_metricas_por_clase.csv,T3|prueba|B2|F7,f1,0.6213235294117646,0.6077057793345009
+v5_metricas_por_clase.csv,T3|prueba|B2|F8,soporte,198,207
+v5_metricas_por_clase.csv,T3|prueba|B2|F8,FP,7,3
+v5_metricas_por_clase.csv,T3|prueba|B2|F8,FN,198,207
+v5_metricas_por_clase.csv,T3|prueba|B2|F8,TN,1896,1972
+v5_metricas_por_clase.csv,T3|prueba|B2|F8,especificidad,0.9963215974776668,0.998481012658228
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,TP,800,434
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,FP,10,3
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,FN,59,425
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,TN,1313,1320
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,precision,0.9876543209876544,0.9931350114416476
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,recall,0.9313154831199068,0.5052386495925495
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,especificidad,0.9924414210128496,0.9977324263038548
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F0,f1,0.9586578789694428,0.6697530864197531
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,TP,19,114
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,FP,8,28
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,FN,120,25
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,TN,2035,2015
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,precision,0.7037037037037037,0.8028169014084507
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,recall,0.1366906474820144,0.8201438848920863
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,especificidad,0.996084189916789,0.9862946647087616
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F1,f1,0.2289156626506024,0.8113879003558719
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,TP,209,199
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,FP,160,420
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,FN,16,26
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,TN,1797,1537
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,precision,0.5663956639566395,0.3214862681744749
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,recall,0.9288888888888888,0.8844444444444445
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,especificidad,0.9182422074603984,0.7853857945835463
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F2,f1,0.7037037037037038,0.471563981042654
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,TP,75,53
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,FP,13,180
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,FN,7,29
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,TN,2087,1920
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,precision,0.8522727272727273,0.2274678111587982
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,recall,0.9146341463414634,0.6463414634146342
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,especificidad,0.9938095238095238,0.9142857142857144
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F3,f1,0.8823529411764706,0.3365079365079365
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,TP,4,66
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,FP,6,28
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,FN,65,3
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,TN,2107,2085
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,precision,0.4,0.7021276595744681
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,recall,0.0579710144927536,0.9565217391304348
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,especificidad,0.9971604353999054,0.9867486985328916
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F4,f1,0.1012658227848101,0.8098159509202454
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F5,FP,71,16
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F5,TN,2028,2083
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F5,precision,0.538961038961039,0.8383838383838383
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F5,especificidad,0.9661743687470224,0.9923773225345404
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F5,f1,0.7004219409282701,0.912087912087912
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F7,TP,345,177
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F7,FN,2,170
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F7,recall,0.9942363112391932,0.5100864553314121
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F7,f1,0.9971098265895956,0.6755725190839694
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F8,FP,1,3
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F8,TN,1974,1972
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F8,precision,0.9951923076923076,0.9857142857142858
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F8,especificidad,0.999493670886076,0.998481012658228
+v5_metricas_por_clase.csv,T3|prueba|B4_LR_termica|F8,f1,0.9975903614457832,0.9928057553956836
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F0,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F1,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F2,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F3,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F4,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F5,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F6,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F7,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|prueba|B4_sin_pesos|F8,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,soporte,555,564
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,TP,512,539
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,FP,2,18
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,FN,43,25
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,TN,735,791
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,precision,0.9961089494163424,0.9676840215439856
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,recall,0.9225225225225224,0.9556737588652482
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,especificidad,0.9972862957937584,0.9777503090234858
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F0,f1,0.9579045837231058,0.9616413916146296
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F1,soporte,74,83
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F1,FN,74,83
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F1,TN,1218,1290
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F2,soporte,132,141
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F2,FN,132,141
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F2,TN,1143,1215
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F2,especificidad,0.9853448275862068,0.9862012987012988
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F3,soporte,36,45
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F3,FN,36,45
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F3,TN,1256,1328
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F4,soporte,28,37
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F4,FN,28,37
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F4,TN,1264,1336
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F5,soporte,37,46
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F5,FN,37,46
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F5,TN,1255,1327
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,soporte,96,105
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,TP,90,98
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,FP,223,212
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,FN,6,7
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,TN,973,1056
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,precision,0.2875399361022364,0.3161290322580645
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,recall,0.9375,0.9333333333333332
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,especificidad,0.8135451505016722,0.832807570977918
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F6,f1,0.4400977995110025,0.472289156626506
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,soporte,214,223
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,TP,214,223
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,FP,225,262
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,TN,853,888
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,precision,0.4874715261958998,0.4597938144329896
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,especificidad,0.7912801484230055,0.7721739130434783
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F7,f1,0.655436447166922,0.6299435028248588
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,soporte,120,129
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,FP,7,2
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,FN,118,127
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,TN,1165,1242
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,precision,0.2222222222222222,0.5
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,recall,0.0166666666666666,0.0155038759689922
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,especificidad,0.9940273037542662,0.9983922829581994
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B2|F8,f1,0.0310077519379844,0.0300751879699248
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,TP,542,502
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,FP,5,1
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,FN,22,62
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,TN,804,808
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,precision,0.9908592321755028,0.9980119284294234
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,recall,0.9609929078014184,0.8900709219858156
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,especificidad,0.9938195302843016,0.9987639060568604
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F0,f1,0.9756975697569756,0.9409559512652296
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,TP,11,72
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,FP,8,20
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,FN,72,11
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,TN,1282,1270
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,precision,0.5789473684210527,0.782608695652174
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,recall,0.1325301204819277,0.8674698795180723
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,especificidad,0.993798449612403,0.9844961240310076
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F1,f1,0.2156862745098039,0.822857142857143
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,TP,129,123
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,FP,85,56
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,FN,12,18
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,TN,1147,1176
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,precision,0.602803738317757,0.6871508379888268
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,recall,0.9148936170212766,0.8723404255319149
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,especificidad,0.9310064935064936,0.9545454545454546
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F2,f1,0.7267605633802816,0.76875
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,TP,45,43
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,FP,6,11
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,FN,0,2
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,TN,1322,1317
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,precision,0.8823529411764706,0.7962962962962963
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,recall,1.0,0.9555555555555556
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,especificidad,0.9954819277108434,0.9917168674698796
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F3,f1,0.9375,0.8686868686868687
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,TP,4,36
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,FP,0,4
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,FN,33,1
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,TN,1336,1332
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,precision,1.0,0.9
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,recall,0.1081081081081081,0.972972972972973
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,especificidad,1.0,0.997005988023952
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F4,f1,0.1951219512195122,0.935064935064935
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,TP,46,44
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,FP,35,7
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,FN,0,2
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,TN,1292,1320
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,precision,0.5679012345679012,0.8627450980392157
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,recall,1.0,0.9565217391304348
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,especificidad,0.9736247174076864,0.9947249434815372
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F5,f1,0.7244094488188977,0.9072164948453608
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F7,TP,223,216
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F7,FN,0,7
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F7,recall,1.0,0.968609865470852
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F7,f1,1.0,0.9840546697038725
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F8,FP,0,4
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F8,TN,1244,1240
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F8,precision,1.0,0.9699248120300752
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F8,especificidad,1.0,0.9967845659163987
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_LR_termica|F8,f1,1.0,0.9847328244274808
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F0,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F1,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F2,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F3,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F4,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F5,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F6,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F7,(fila completa),(no existia),nueva
+v5_metricas_por_clase.csv,T3|validation_pliegue3|B4_sin_pesos|F8,(fila completa),(no existia),nueva
+v5_resumen_global.csv,prueba|B0,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,prueba|B0,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,prueba|B1,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,prueba|B1,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,prueba|B2,macro_f1_T3,0.2208571213980512,0.2280454969576911
+v5_resumen_global.csv,prueba|B2,balanced_accuracy_T3,0.3155248930848059,0.3219354599580484
+v5_resumen_global.csv,prueba|B2,macro_f1_T2,0.4058116642209218,0.411493902881088
+v5_resumen_global.csv,prueba|B2,balanced_accuracy_T2,0.4676470588235294,0.4816647264260768
+v5_resumen_global.csv,prueba|B2,FAR_T1,0.1294117647058823,0.0733410942956926
+v5_resumen_global.csv,prueba|B2,recall_falla_T1,0.9976019184652278,0.9312169312169312
+v5_resumen_global.csv,prueba|B2,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,prueba|B2,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,prueba|B2,n_filas_validas,2101,2182
+v5_resumen_global.csv,prueba|B2,n_filas_no_disponible,81,0
+v5_resumen_global.csv,prueba|B3_centroide,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,prueba|B3_centroide,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,prueba|B4_LR_termica,macro_f1_T3,0.7300020153609643,0.742166115757114
+v5_resumen_global.csv,prueba|B4_LR_termica,balanced_accuracy_T3,0.773748499062691,0.8136418485339513
+v5_resumen_global.csv,prueba|B4_LR_termica,macro_f1_T2,0.9564064555442244,0.7171541049185892
+v5_resumen_global.csv,prueba|B4_LR_termica,balanced_accuracy_T2,0.9686318896002368,0.8086869307236816
+v5_resumen_global.csv,prueba|B4_LR_termica,FAR_T1,0.0686845168800931,0.4947613504074505
+v5_resumen_global.csv,prueba|B4_LR_termica,recall_falla_T1,0.9924414210128496,0.9977324263038548
+v5_resumen_global.csv,prueba|B4_LR_termica,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,prueba|B4_LR_termica,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,prueba|B4_sin_pesos,(fila completa),(no existia),nueva
+v5_resumen_global.csv,prueba|competidor,macro_f1_T4_vista_filtrada,0.8710141943443136,0.8697461576227735
+v5_resumen_global.csv,prueba|competidor,n_filas_fuera_del_subconjunto_T4,,4
+v5_resumen_global.csv,prueba|competidor,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,prueba|elegido,macro_f1_T4_vista_filtrada,0.9092583963184482,0.9081893247101472
+v5_resumen_global.csv,prueba|elegido,n_filas_fuera_del_subconjunto_T4,,2
+v5_resumen_global.csv,prueba|elegido,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|B0,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|B0,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|B1,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|B1,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|B2,macro_f1_T3,0.2316051758154461,0.2326610265595466
+v5_resumen_global.csv,validation_pliegue3|B2,balanced_accuracy_T3,0.3196321321321321,0.3227234409075082
+v5_resumen_global.csv,validation_pliegue3|B2,macro_f1_T2,0.419996716879559,0.4223370994960141
+v5_resumen_global.csv,validation_pliegue3|B2,balanced_accuracy_T2,0.4806306306306306,0.488918439716312
+v5_resumen_global.csv,validation_pliegue3|B2,FAR_T1,0.0774774774774774,0.0443262411347517
+v5_resumen_global.csv,validation_pliegue3|B2,recall_falla_T1,0.9972862957937584,0.9777503090234858
+v5_resumen_global.csv,validation_pliegue3|B2,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|B2,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|B2,n_filas_validas,1292,1373
+v5_resumen_global.csv,validation_pliegue3|B2,n_filas_no_disponible,81,0
+v5_resumen_global.csv,validation_pliegue3|B3_centroide,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|B3_centroide,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,macro_f1_T3,0.7527973119650524,0.9124798763167656
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,balanced_accuracy_T3,0.7907249726014145,0.9426157066850688
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,macro_f1_T2,0.971872638576768,0.9400600723300374
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,balanced_accuracy_T2,0.9804826019503546,0.9652962354980168
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,FAR_T1,0.0390070921985815,0.1099290780141844
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,recall_falla_T1,0.9938195302843016,0.9987639060568604
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|B4_LR_termica,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|B4_sin_pesos,(fila completa),(no existia),nueva
+v5_resumen_global.csv,validation_pliegue3|competidor,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|competidor,n_filas_fuera_del_subconjunto_T5,,0
+v5_resumen_global.csv,validation_pliegue3|elegido,n_filas_fuera_del_subconjunto_T4,,0
+v5_resumen_global.csv,validation_pliegue3|elegido,n_filas_fuera_del_subconjunto_T5,,0
+v7_comparacion_T1.csv,B2|prueba,FAR,0.1294117647058823,0.0733410942956926
+v7_comparacion_T1.csv,B2|prueba,recall_falla,0.9976019184652278,0.9312169312169312
+v7_comparacion_T1.csv,B2|validation_pliegue3,FAR,0.0774774774774774,0.0443262411347517
+v7_comparacion_T1.csv,B2|validation_pliegue3,recall_falla,0.9972862957937584,0.9777503090234858
+v7_comparacion_T1.csv,B4_LR_termica|prueba,FAR,0.0686845168800931,0.4947613504074505
+v7_comparacion_T1.csv,B4_LR_termica|prueba,recall_falla,0.9924414210128496,0.9977324263038548
+v7_comparacion_T1.csv,B4_LR_termica|validation_pliegue3,FAR,0.0390070921985815,0.1099290780141844
+v7_comparacion_T1.csv,B4_LR_termica|validation_pliegue3,recall_falla,0.9938195302843016,0.9987639060568604
+v7_comparacion_T1.csv,B4_sin_pesos|prueba,(fila completa),(no existia),nueva
+v7_comparacion_T1.csv,B4_sin_pesos|validation_pliegue3,(fila completa),(no existia),nueva
+v10_limitations.csv,L11-v3,limitacion,"En la tarea binaria T1 el modelo elegido no domina en FAR frente a todas las referencias físicas: B4 (LR solo térmica) tiene FAR menor en prueba (6.87% frente a 11.76% del elegido, con recall 99.24% frente a 99.85%).","En la tarea binaria T1 el modelo elegido no domina en FAR frente a todas las referencias físicas: B2 (referencia física por ventanas, D-V3-042) tiene FAR menor en prueba (7.33% frente a 11.76% del elegido, con recall 93.12% frente a 99.85%). Al entrenar B4 (LR solo térmica) CON los mismos pesos de clase que el elegido/competidor (D-V3-043, para una comparación equivalente), su FAR en prueba sube a 49.48% (frente a 6.87% sin pesos, y muy por encima del 11.76% del elegido): ponderar por clase mejora su macro-F1 en desarrollo pero empeora notablemente su FAR fuera de calibración."
+v10_limitations.csv,L11-v3,efecto_sobre_conclusiones,"La ventaja del modelo elegido está en la discriminación entre las 9 clases (macro-F1 T3), no en la detección binaria; no se afirma que supere a toda referencia física en FAR(T1).","La ventaja del modelo elegido está en la discriminación entre las 9 clases (macro-F1 T3), no en la detección binaria; no se afirma que supere a toda referencia física en FAR(T1), ni que ponderar por clase mejore siempre la generalización de una referencia fuera de calibración."

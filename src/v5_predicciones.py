@@ -1,9 +1,10 @@
 """
 V5 PASO 2 - Predicciones sobre el bloque de prueba (APERTURA UNICA bajo el
 protocolo v3) y sobre la validacion del pliegue 3 (para la tabla lado a
-lado), con los 10 modelos CONGELADOS en V4 (D-V3-023). Politicas P1
-(argmax) y P2 (score=1-P(F0), umbral empirico) donde aplica; persistencia
-k=1 (ya elegida en V4: equivale a no aplicar persistencia).
+lado), con los 11 modelos CONGELADOS en V4 (D-V3-023, D-V3-042/043: ahora
+incluye B4_sin_pesos). Politicas P1 (argmax) y P2 (score=1-P(F0), umbral
+empirico) donde aplica; persistencia k=1 (ya elegida en V4: equivale a no
+aplicar persistencia).
 
 NADA de lo congelado en V4 se modifica. Esta es la reevaluacion
 exploratoria v3 (protocolo Sec. 3.1), no una prueba ciega.
@@ -29,13 +30,16 @@ os.makedirs(OUT_PRED, exist_ok=True)
 OUT_MODELS = os.path.join(OUT_V3, "models")
 
 
-def guardar(df_part, y_pred, score_fault, modelo, politica, particion):
-    out = pd.DataFrame({
+def guardar(df_part, y_pred, score_fault, modelo, politica, particion, extra_cols=None):
+    datos = {
         "FDD": df_part["FDD"].to_numpy(), "row_id": df_part["row_id"].to_numpy(),
         "run_id": df_part["run_id"].to_numpy(), "y_true": df_part["FDD"].to_numpy(),
         "y_pred": y_pred,
         "score_fault": score_fault if score_fault is not None else np.nan,
-    })
+    }
+    if extra_cols:
+        datos.update(extra_cols)
+    out = pd.DataFrame(datos)
     ruta = os.path.join(OUT_PRED, f"{modelo}_{politica}_{particion}.csv")
     out.to_csv(ruta, index=False, float_format="%.17g")
     return ruta
@@ -103,13 +107,17 @@ def main():
         y_pred = b1_predict(df_part, b1)
         guardar(df_part, y_pred, None, "B1", "P1", particion)
 
-        # -- B2 --
+        # -- B2 (D-V3-042: b2_predict ahora devuelve tambien la bandera de
+        #    filas sin ventana electrica completa, que se guarda como
+        #    columna adicional -- esas filas ya no son 'no_disponible') --
         b2 = joblib.load(os.path.join(OUT_MODELS, "B2.joblib"))
-        y_pred = b2_predict(df_part, b2, b2["umbral"])
-        guardar(df_part, y_pred, None, "B2", "P1", particion)
+        y_pred, sin_ventana_electrica = b2_predict(df_part, b2, b2["umbral"])
+        guardar(df_part, y_pred, None, "B2", "P1", particion,
+                extra_cols={"sin_ventana_electrica": sin_ventana_electrica})
 
-        # -- B3, B4 --
-        for nombre_b, feats in [("B3_centroide", PRED_COLS), ("B4_LR_termica", THERMAL_COLS)]:
+        # -- B3, B4, B4_sin_pesos (D-V3-043) --
+        for nombre_b, feats in [("B3_centroide", PRED_COLS), ("B4_LR_termica", THERMAL_COLS),
+                                 ("B4_sin_pesos", THERMAL_COLS)]:
             pipe_b = joblib.load(os.path.join(OUT_MODELS, f"{nombre_b}.joblib"))
             y_pred = pipe_b.predict(df_part[feats])
             guardar(df_part, y_pred, None, nombre_b, "P1", particion)
@@ -131,7 +139,7 @@ def main():
             y_pred = np.where(es_falla, "falla", "F0")
             guardar(df_part, y_pred, score, nombre_det, "binario", particion)
 
-        print(f"Particion '{particion}': predicciones guardadas para 10 modelos en outputs/v3/predicciones/")
+        print(f"Particion '{particion}': predicciones guardadas para 11 modelos en outputs/v3/predicciones/")
 
 
 if __name__ == "__main__":

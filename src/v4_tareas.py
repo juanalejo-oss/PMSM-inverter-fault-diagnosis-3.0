@@ -7,6 +7,11 @@ T1/T2 del modelo elegido ya estan en v4_busqueda_completa.csv (se
 reconsolidan aqui); T4 (F0-F5) y T5 (F6-F8) requieren reentrenar SOLO con
 ese subconjunto de clases, por pliegue.
 
+D-V3-043: B4 (LR solo termica) se entrena CON los mismos pesos de clase que
+el modelo elegido/competidor (w_c=N/(K*n_c)); se agrega B4_sin_pesos para
+mostrar el efecto. B3 (NearestCentroid) sigue sin pesos porque su .fit no
+acepta sample_weight.
+
 Outputs:
   outputs/v3/tables/v4_tareas_desarrollo.csv
 """
@@ -59,8 +64,12 @@ def evaluar_subproblema(clases_subset, nombre_tarea):
         modelos = {
             "elegido": (obtener_factory(MODELO_ELEGIDO, PARAMS_ELEGIDOS), ESTANDARIZAR_ELEGIDO, PRED_COLS, True),
             "B0": (None, None, None, None),
+            # D-V3-043: B3 (NearestCentroid) NO acepta sample_weight (no
+            # tiene ese parametro en su .fit de scikit-learn) -- con_peso
+            # queda en False para B3 por esa razon, no por simetria con B4.
             "B3_centroide": (_b3_factory, True, PRED_COLS, False),
-            "B4_LR_termica": (_b4_factory, True, THERMAL_COLS, False),
+            "B4_LR_termica": (_b4_factory, True, THERMAL_COLS, True),
+            "B4_sin_pesos": (_b4_factory, True, THERMAL_COLS, False),
         }
         for nombre, (factory, estandarizar, feats, con_peso) in modelos.items():
             if nombre == "B0":

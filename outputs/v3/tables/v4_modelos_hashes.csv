@@ -5,7 +5,8 @@ B0,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-
 B1,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\B1.joblib,40374c6d708d8052911008a570150ad80dce2f4c2bcb3de8dbfdff838928bb07
 B2,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\B2.joblib,0fc037c0c41f4cc2ce9d29bf83e61490b8f0a41425cf588c627829fe122bad16
 B3_centroide,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\B3_centroide.joblib,a12537f933cf96ad24d55e916d9d77091bb9fc15fa4be44e8063d39ea4027bac
-B4_LR_termica,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\B4_LR_termica.joblib,995fa96e024b24d477a4c95512e17196c6f15a50f9b756e97c26424e0e93a006
+B4_LR_termica,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\B4_LR_termica.joblib,9d76cec429b1aec4e8c41d192eb909e8de340eb02a5ab296fb924597081a952a
+B4_sin_pesos,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\B4_sin_pesos.joblib,995fa96e024b24d477a4c95512e17196c6f15a50f9b756e97c26424e0e93a006
 IsolationForest,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\IsolationForest.joblib,a0caa3ad77aaf34f1d942984db52e4bc61f7367a1eadc218f23213a9249a63e0
 OneClassSVM,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\OneClassSVM.joblib,400b98731af9b87f46239d13af2d4ebe31125669885494abb86210c4ca48bafe
 PCA_monitoring,C:\Users\JUAN PABLO ALEJO\Documents\UNIVALLE\proyecto de grado\PMSM-inverter-fault-diagnosis-3.0\outputs\v3\models\PCA_monitoring.joblib,47a0acb264ac6379f56decc6c194208d5c3d1cfa3c091916cc9535d3e87d7639

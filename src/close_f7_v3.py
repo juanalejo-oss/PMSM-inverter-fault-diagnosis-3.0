@@ -58,7 +58,9 @@ def main():
     v7_comp = _leer_csv("v7_comparacion_T1.csv")
     detectores_recall = v7_comp[(v7_comp.tipo == "una_clase") & (v7_comp.bloque == "prueba")]
     elegido_t1_prueba = v7_comp[(v7_comp.modelo == "elegido") & (v7_comp.bloque == "prueba")].iloc[0]
+    b2_t1_prueba = v7_comp[(v7_comp.modelo == "B2") & (v7_comp.bloque == "prueba")].iloc[0]
     b4_t1_prueba = v7_comp[(v7_comp.modelo == "B4_LR_termica") & (v7_comp.bloque == "prueba")].iloc[0]
+    b4_sin_pesos_t1_prueba = v7_comp[(v7_comp.modelo == "B4_sin_pesos") & (v7_comp.bloque == "prueba")].iloc[0]
 
     v9 = _leer_csv("v9_perturbaciones.csv")
     peor_v9 = v9[(v9.modelo == "S_RAW") & (v9.bloque == "prueba")].sort_values("macro_f1_T3_peor_caso").iloc[0]
@@ -146,14 +148,21 @@ def main():
                                        "fase C ni como forma de onda trifásica fiel."},
         {"id": "L11-v3", "limitacion":
             f"En la tarea binaria T1 el modelo elegido no domina en FAR frente a todas las "
-            f"referencias físicas: B4 (LR solo térmica) tiene FAR menor en prueba "
-            f"({b4_t1_prueba['FAR']:.2%} frente a {elegido_t1_prueba['FAR']:.2%} del elegido, con "
-            f"recall {b4_t1_prueba['recall_falla']:.2%} frente a {elegido_t1_prueba['recall_falla']:.2%}).",
+            f"referencias físicas: B2 (referencia física por ventanas, D-V3-042) tiene FAR menor "
+            f"en prueba ({b2_t1_prueba['FAR']:.2%} frente a {elegido_t1_prueba['FAR']:.2%} del "
+            f"elegido, con recall {b2_t1_prueba['recall_falla']:.2%} frente a "
+            f"{elegido_t1_prueba['recall_falla']:.2%}). Al entrenar B4 (LR solo térmica) CON los "
+            f"mismos pesos de clase que el elegido/competidor (D-V3-043, para una comparación "
+            f"equivalente), su FAR en prueba sube a {b4_t1_prueba['FAR']:.2%} (frente a "
+            f"{b4_sin_pesos_t1_prueba['FAR']:.2%} sin pesos, y muy por encima del "
+            f"{elegido_t1_prueba['FAR']:.2%} del elegido): ponderar por clase mejora su macro-F1 "
+            f"en desarrollo pero empeora notablemente su FAR fuera de calibración.",
          "evidencia": "outputs/v3/tables/v7_comparacion_T1.csv",
          "efecto_sobre_conclusiones": "La ventaja del modelo elegido está en la discriminación "
                                        "entre las 9 clases (macro-F1 T3), no en la detección "
                                        "binaria; no se afirma que supere a toda referencia física "
-                                       "en FAR(T1)."},
+                                       "en FAR(T1), ni que ponderar por clase mejore siempre la "
+                                       "generalización de una referencia fuera de calibración."},
     ]
     df_lim = pd.DataFrame(limitaciones)
     df_lim.to_csv(os.path.join(OUT_V3_TABLES, "v10_limitations.csv"), index=False)

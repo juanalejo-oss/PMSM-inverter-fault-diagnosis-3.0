@@ -61,7 +61,15 @@ def metricas_t1(y_true, y_pred):
     especificidad = tn / (tn + fp) if (tn + fp) > 0 else np.nan
     precision = tp / (tp + fp) if (tp + fp) > 0 else np.nan
     fnr = fn / (fn + tp) if (fn + tp) > 0 else np.nan
-    f1 = 2 * precision * recall / (precision + recall) if (precision and recall and not np.isnan(precision) and not np.isnan(recall) and (precision + recall) > 0) else np.nan
+    # D-V3-042: si TP=0 pero precision y recall estan definidos (FP+TN>0 y
+    # FN+TP>0), F1=0 (TP=0 nunca indefine F1); antes "precision and recall"
+    # trataba precision=0.0 como falsy y daba NaN por error.
+    if np.isnan(precision) or np.isnan(recall):
+        f1 = np.nan
+    elif (precision + recall) > 0:
+        f1 = 2 * precision * recall / (precision + recall)
+    else:
+        f1 = 0.0
     return {"TP": tp, "FP": fp, "FN": fn, "TN": tn, "recall_falla": recall,
             "FAR": far, "especificidad": especificidad, "precision": precision,
             "FNR": fnr, "F1": f1}

@@ -19,22 +19,22 @@ Validación externa de consistencia: macro-F1(T3) de B1 en v3 (≈0,22) coincide
 
 ## B2 — Referencia física por ventanas (L=10)
 
-**Implementación (el protocolo no fija la combinación exacta de las 3 señales eléctricas en un solo criterio; se documenta la interpretación adoptada):**
+**Implementación (el protocolo no fija la combinación exacta de las 3 señales eléctricas en un solo criterio; se documenta la interpretación adoptada). D-V3-042 corrigió 3 problemas de la versión original (auditoría del director):**
 
-- **Rama térmica:** igual que B1 (percentil 1 de T1/T2/T3 en F0-train), misma precedencia y mismo patrón de ramas (F6/F7/F8).
-- **Rama eléctrica (ventana L=10, `CausalWindow`):** score = `max(|std(Ia,L10) − mediana_F0train| / IQR_F0train, |std(Ib,L10) − mediana_F0train| / IQR_F0train, |media(IDC,L10) − mediana_F0train| / IQR_F0train)`. Si el score supera el umbral, se asigna `electrical_mode` (igual que B1).
-- **Umbral único combinado** = `max(exceso_térmico_normalizado, exceso_eléctrico_normalizado)`, calibrado con la regla de umbral empírico de la sección 6.2 (menor t con FAR≤5% en F0 de la **calibración**, validation del pliegue 3) — así se interpreta "percentiles ajustados para una FAR común ≤5%".
-- **Cobertura:** ~94,1% de las filas de cada partición (las primeras L−1=9 filas de cada corrida/partición no tienen ventana completa y quedan `no_disponible`, no se inventa una predicción).
-- **Casos ambiguos:** si tanto la rama térmica como la eléctrica disparan, la térmica tiene precedencia (igual que B1); una fila sin ventana completa nunca se clasifica.
-- **Resultado:** FAR en calibración ≈4,5–4,9% (dentro del objetivo); macro-F1(T3) ligeramente mejor que B1 (≈0,23 vs 0,22), con FAR menor (~7-8% vs ~17-18%) — consistente con que la regla eléctrica por ventana filtra mejor que el umbral fijo de B1.
+- **Puntaje combinado (sin cambios en la fórmula):** `score = max(exceso_térmico_normalizado, exceso_eléctrico_normalizado)`, con `exceso_térmico = max_j (percentil1_F0train[Tj] − Tj) / IQR_F0train[Tj]` (j∈{T1,T2,T3}) y `exceso_eléctrico = max(|std(Ia,L10) − mediana_F0train| / IQR_F0train, |std(Ib,L10) − mediana_F0train| / IQR_F0train, |media(IDC,L10) − mediana_F0train| / IQR_F0train)` (ventana `CausalWindow`, L=10).
+- **Calibración del umbral, SIN fuga (D-V3-042a):** en desarrollo (`v4_referencias.py`), el umbral de cada pliegue se calibra con F0 del **entrenamiento del mismo pliegue** (menor t con FAR≤5%), no con la validación con la que luego se evalúa. En el modelo **congelado** (`v4_final.py`) se mantiene la calibración con F0 de la validación del pliegue 3, igual que los detectores de una clase (D-V3-023) — ahí la calibración y la evaluación usan particiones distintas (val-pliegue3 vs. bloque de prueba), así que no hay fuga.
+- **Una fila es falla solo si `score > umbral` (D-V3-042b):** antes, la rama térmica (T1/T2/T3 bajo su percentil 1 de F0-train) se asignaba a CUALQUIER fila que cumpliera el patrón térmico, sin pasar por el umbral — eso hacía que la FAR real superara el 5% declarado (6,8–8,1% observado). Ahora, entre las filas con `score > umbral`, la familia se asigna por el patrón de rama (T1/T2 bajo → F6; T1/T2 bajo → F7; T3 bajo → F8; si ninguno, `electrical_mode`); las filas con `score ≤ umbral` son F0, sin excepción.
+- **Cobertura completa (D-V3-042c):** las filas sin ventana L=10 completa (las primeras L−1=9 de cada corrida/partición) ya NO quedan `no_disponible`: se evalúan con solo el exceso térmico (el eléctrico no existe sin ventana); se marcan con la columna `sin_ventana_electrica=True` en las predicciones guardadas. B2 se evalúa así sobre las mismas filas que los demás modelos.
+- **Asignación de clase eléctrica:** `electrical_mode` = clase eléctrica más frecuente (moda) de F1–F5 en el entrenamiento del modelo (no resuelve el subtipo exacto, solo 2 sensores de corriente) — sin cambios respecto a la versión original.
+- **Casos ambiguos:** ninguno adicional a los de B1 — la rama se decide por el primer patrón que coincide (T1∧¬T2 → F6; T1∧T2 → F7; ¬T1∧T3 → F8; si ninguno, `electrical_mode`).
 
 ## B3 — Centroide más cercano
 
-`NearestCentroid()` de scikit-learn sobre `S_RAW` **estandarizado** (ajustado solo con train). Aplicable a T1–T5 (se relabela `y` según la tarea).
+`NearestCentroid()` de scikit-learn sobre `S_RAW` **estandarizado** (ajustado solo con train). Aplicable a T1–T5 (se relabela `y` según la tarea). **No acepta `sample_weight`** (su `.fit` de scikit-learn no tiene ese parámetro) — se entrena siempre sin ponderar, a diferencia de RF/HGB/B4.
 
 ## B4 — Regresión logística solo térmica
 
-`LogisticRegression` sobre `S_TABS` (T1, T2, T3) **estandarizado**. Aplicable a T1–T5.
+`LogisticRegression` sobre `S_TABS` (T1, T2, T3) **estandarizado**. Aplicable a T1–T5. **D-V3-043:** se entrena CON los mismos pesos de clase `w_c = N/(K·n_c)` que usan RF/HGB (antes se entrenaba sin pesos, lo que hacía la comparación con el elegido/competidor no equivalente). Se conserva también `B4_sin_pesos` (misma arquitectura, sin `sample_weight`) como artefacto congelado adicional, solo para mostrar el efecto de la ponderación — no es la referencia B4 de comparación.
 
 ## Resultados en desarrollo (promedio de los 3 pliegues)
 

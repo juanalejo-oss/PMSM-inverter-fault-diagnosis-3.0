@@ -7,6 +7,11 @@ filtrada del mismo modelo congelado (no hay modelo T4/T5 separado
 congelado en V4). El redondeo se hace en UN SOLO lugar (al formatear para
 CSV/Markdown), nunca sobre los valores usados para recalcular.
 
+D-V3-044: en la vista filtrada T4/T5, una prediccion fuera del subconjunto
+de clases ya no se descarta en silencio -- se cuenta como error (columna
+"otra" de matriz_confusion_con_otra, FN de la clase real). D-V3-043:
+modelos_p1 incluye B4_sin_pesos (comparacion con/sin pesos de clase).
+
 Outputs:
   outputs/v3/tables/v5_matrices_confusion.csv (formato largo: real,pred,conteo)
   outputs/v3/tables/v5_metricas_por_clase.csv
@@ -96,10 +101,62 @@ def macro_f1_balanced_acc(m, labels):
     return macro_f1, balanced_acc
 
 
+def matriz_confusion_con_otra(y_true, y_pred, labels):
+    """D-V3-044: como matriz_confusion, pero para la VISTA FILTRADA T4/T5
+    (el modelo congelado de 9 clases, evaluado solo sobre un subconjunto de
+    clases reales). Antes, una prediccion fuera de 'labels' (p. ej. F6
+    cuando y_true esta en T4=F0-F5) se descartaba en silencio (ni contaba
+    como error ni entraba en ningun denominador); ahora se cuenta en una
+    columna adicional 'otra' (ultima columna), que contribuye a FN de la
+    clase real -- igual que cualquier otro error de esa fila."""
+    idx = {c: i for i, c in enumerate(labels)}
+    m = np.zeros((len(labels), len(labels) + 1), dtype=int)
+    for yt, yp in zip(y_true, y_pred):
+        if yt not in idx:
+            continue
+        j = idx.get(yp, len(labels))
+        m[idx[yt], j] += 1
+    return m
+
+
+def metricas_por_clase_con_otra(m, labels):
+    """m es K x (K+1): la ultima columna ('otra') son las predicciones
+    fuera de 'labels'. TP/FP se calculan solo entre las K columnas reales;
+    FN incluye la columna 'otra' (D-V3-044)."""
+    filas = []
+    K = len(labels)
+    N = m.sum()
+    for i, c in enumerate(labels):
+        tp = int(m[i, i])
+        fn = int(m[i, :].sum() - tp)
+        fp = int(m[:, i].sum() - tp)
+        tn = int(N - tp - fn - fp)
+        soporte = int(m[i, :].sum())
+        precision = tp / (tp + fp) if (tp + fp) > 0 else np.nan
+        recall = tp / (tp + fn) if (tp + fn) > 0 else np.nan
+        especificidad = tn / (tn + fp) if (tn + fp) > 0 else np.nan
+        f1 = (2 * precision * recall / (precision + recall)
+              if (not np.isnan(precision) and not np.isnan(recall) and (precision + recall) > 0) else np.nan)
+        filas.append({"clase": c, "soporte": soporte, "TP": tp, "FP": fp, "FN": fn, "TN": tn,
+                      "precision": precision, "recall": recall, "especificidad": especificidad, "f1": f1,
+                      "denominador_nulo": bool(np.isnan(precision) or np.isnan(recall))})
+    n_otra = int(m[:, K].sum())
+    return pd.DataFrame(filas), n_otra
+
+
+def macro_f1_balanced_acc_con_otra(m, labels):
+    """macro-F1/balanced-accuracy sobre las K clases del subconjunto,
+    contando las predicciones 'otra' como error (D-V3-044)."""
+    por_clase, n_otra = metricas_por_clase_con_otra(m, labels)
+    macro_f1 = float(por_clase["f1"].fillna(0.0).mean())
+    balanced_acc = float(por_clase["recall"].fillna(0.0).mean())
+    return macro_f1, balanced_acc, n_otra
+
+
 def main():
     matrices_rows, por_clase_rows, t1_rows, resumen_rows, verif_rows = [], [], [], [], []
 
-    modelos_p1 = ["elegido", "competidor", "B0", "B1", "B2", "B3_centroide", "B4_LR_termica"]
+    modelos_p1 = ["elegido", "competidor", "B0", "B1", "B2", "B3_centroide", "B4_LR_termica", "B4_sin_pesos"]
     for particion_etq, particion_archivo in [("validation_pliegue3", "val_pliegue3"), ("prueba", "prueba")]:
         for modelo in modelos_p1:
             df = cargar(modelo, "P1", particion_archivo)
@@ -146,17 +203,22 @@ def main():
             t1 = metricas_t1_desde_matriz_binaria(y_true, y_pred)
             t1_rows.append({"particion": particion_etq, "modelo": modelo, **t1})
 
-            # T4 (F0-F5) y T5 (F6-F8): vista filtrada del MISMO modelo congelado
+            # T4 (F0-F5) y T5 (F6-F8): vista filtrada del MISMO modelo
+            # congelado. D-V3-044: una prediccion fuera del subconjunto
+            # (p. ej. F6-F8 cuando y_true esta en T4) ya NO se descarta en
+            # silencio -- cuenta como error (FN de la clase real) via la
+            # columna 'otra' de matriz_confusion_con_otra.
             resumen_t4 = resumen_t5 = np.nan
+            n_otra_t4 = n_otra_t5 = 0
             if modelo in ("elegido", "competidor"):
                 sub4 = df_v[df_v["y_true"].isin(T4_CLASES)]
                 if len(sub4):
-                    m4 = matriz_confusion(sub4["y_true"], sub4["y_pred"], T4_CLASES)
-                    resumen_t4, _ = macro_f1_balanced_acc(m4, T4_CLASES)
+                    m4 = matriz_confusion_con_otra(sub4["y_true"], sub4["y_pred"], T4_CLASES)
+                    resumen_t4, _, n_otra_t4 = macro_f1_balanced_acc_con_otra(m4, T4_CLASES)
                 sub5 = df_v[df_v["y_true"].isin(T5_CLASES)]
                 if len(sub5):
-                    m5 = matriz_confusion(sub5["y_true"], sub5["y_pred"], T5_CLASES)
-                    resumen_t5, _ = macro_f1_balanced_acc(m5, T5_CLASES)
+                    m5 = matriz_confusion_con_otra(sub5["y_true"], sub5["y_pred"], T5_CLASES)
+                    resumen_t5, _, n_otra_t5 = macro_f1_balanced_acc_con_otra(m5, T5_CLASES)
 
             resumen_rows.append({
                 "particion": particion_etq, "modelo": modelo,
@@ -164,6 +226,7 @@ def main():
                 "macro_f1_T2": mf1_2, "balanced_accuracy_T2": bacc_2,
                 "FAR_T1": t1["FAR"], "recall_falla_T1": t1["recall"],
                 "macro_f1_T4_vista_filtrada": resumen_t4, "macro_f1_T5_vista_filtrada": resumen_t5,
+                "n_filas_fuera_del_subconjunto_T4": n_otra_t4, "n_filas_fuera_del_subconjunto_T5": n_otra_t5,
                 "n_filas_validas": len(df_v), "n_filas_no_disponible": int((~valido).sum()),
             })
 

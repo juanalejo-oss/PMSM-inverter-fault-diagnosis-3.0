@@ -78,7 +78,12 @@ def main():
     hashes_rows.append({"modelo": "B1", "archivo": ruta, "sha256": h})
 
     params_b2 = b2_fit(train3)
-    umbral_b2, N0_b2, m_b2, far_b2 = b2_calibrar_umbral(params_b2, train3, val3)
+    # D-V3-042: el modelo congelado mantiene la calibracion con la
+    # validation del pliegue 3 (como los detectores, D-V3-023); la fuga
+    # corregida en desarrollo (v4_referencias.py) es calibrar con train, no
+    # con la particion con la que luego se evalua -- aqui val3 nunca se usa
+    # para evaluar B2 (eso ocurre en V5, sobre el bloque de prueba).
+    umbral_b2, N0_b2, m_b2, far_b2 = b2_calibrar_umbral(params_b2, val3)
     ruta, h = guardar_y_hashear({**params_b2, "umbral": umbral_b2}, "B2")
     hashes_rows.append({"modelo": "B2", "archivo": ruta, "sha256": h})
 
@@ -91,10 +96,20 @@ def main():
     ruta, h = guardar_y_hashear(pipe_b3, "B3_centroide")
     hashes_rows.append({"modelo": "B3_centroide", "archivo": ruta, "sha256": h})
 
+    # D-V3-043: B4 se entrena CON los mismos pesos de clase w_c=N/(K*n_c)
+    # que RF/HGB (antes se entrenaba sin pesos); se conserva tambien la
+    # version sin pesos (B4_sin_pesos) como artefacto congelado adicional,
+    # solo para comparar el efecto -- no es el B4 de referencia.
     pipe_b4 = construir_pipeline(LogisticRegression(solver="lbfgs", max_iter=5000, random_state=RANDOM_STATE), True)
-    pipe_b4.fit(train3[THERMAL_COLS], y_tr3)
+    pipe_b4.fit(train3[THERMAL_COLS], y_tr3, clf__sample_weight=sw3)
     ruta, h = guardar_y_hashear(pipe_b4, "B4_LR_termica")
     hashes_rows.append({"modelo": "B4_LR_termica", "archivo": ruta, "sha256": h})
+
+    pipe_b4_sin_pesos = construir_pipeline(
+        LogisticRegression(solver="lbfgs", max_iter=5000, random_state=RANDOM_STATE), True)
+    pipe_b4_sin_pesos.fit(train3[THERMAL_COLS], y_tr3)
+    ruta, h = guardar_y_hashear(pipe_b4_sin_pesos, "B4_sin_pesos")
+    hashes_rows.append({"modelo": "B4_sin_pesos", "archivo": ruta, "sha256": h})
 
     # -- Detectores de una clase (ya ajustados/calibrados en v4_detectores.py,
     #    se reconstruyen aqui identicos -- misma semilla, mismo F0-train) --

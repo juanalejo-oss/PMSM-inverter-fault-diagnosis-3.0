@@ -4,6 +4,14 @@ HEURISTICAS (no modelos fisicos validados). B1 es la heuristica historica
 SIN CAMBIOS (copia fit_baseline_fisico/predict_baseline_fisico de
 train_models.py). El bloque de prueba NO se usa.
 
+D-V3-042 (B2): el umbral se calibra con F0 del TRAIN del mismo pliegue (no
+con la validation con la que se evalua, para evitar fuga); una fila es
+falla solo si score>umbral (la rama termica ya no bypasea el umbral); las
+filas sin ventana L=10 completa ya no quedan 'no_disponible' (se evaluan
+con solo el exceso termico). D-V3-043 (B4): se entrena con y sin pesos de
+clase w_c=N/(K*n_c) (B4_LR_termica / B4_sin_pesos), para que la comparacion
+con RF/HGB (que si usan pesos) sea equivalente.
+
 Outputs:
   outputs/v3/tables/v4_referencias_desarrollo.csv
   outputs/v3/tables/v4_b2_umbral.csv
@@ -13,9 +21,13 @@ import os
 import sys
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
 
 from config_v3 import OUT_V3_TABLES, PRED_COLS, THERMAL_COLS, CLASS_ORDER
-from v4_comun import filas_de, macro_f1, familia_de, FAMILIA_ORDER, metricas_t1
+from v4_comun import (
+    filas_de, macro_f1, familia_de, FAMILIA_ORDER, metricas_t1,
+    pesos_clase, construir_pipeline, RANDOM_STATE,
+)
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
@@ -104,22 +116,29 @@ def b2_fit(train_df):
 
 
 def b2_score(df_part, params):
+    """D-V3-042: el exceso electrico (ventana L=10) solo existe en filas con
+    ventana completa; en las primeras L-1=9 filas de cada corrida/particion
+    (con_ventana=False) se usa solo el exceso termico -- esas filas YA NO
+    quedan 'no_disponible', se evaluan igual que las demas."""
     ref, cw = params["ref"], params["cw"]
     win = cw.transform(df_part)
+    con_ventana = filas_validas(win[[f"{c}_media_L10" for c in PRED_COLS]])
     exc_t = _excesos_termicos(df_part, ref)
-    exc_e = _excesos_electricos(win.rename(columns={"Ia_std_L10": "Ia_std_L10", "Ib_std_L10": "Ib_std_L10",
-                                                      "IDC_media_L10": "IDC_media_L10"}), ref)
+    exc_e = _excesos_electricos(win, ref)
+    exc_e = exc_e.where(con_ventana, 0.0)
     score = pd.concat([exc_t, exc_e], axis=1).max(axis=1)
-    valido = filas_validas(win[[f"{c}_media_L10" for c in PRED_COLS]])
-    return score, valido, exc_t, exc_e
+    return score, con_ventana, exc_t, exc_e
 
 
-def b2_calibrar_umbral(params, train_df, val_cal_df):
-    """Umbral empirico (Sec 6.2): menor t con FAR<=5% en F0 de la
-    CALIBRACION (val pliegue 3), evaluando el score sobre F0-train para
-    fijar el score y F0-val-pliegue3 para el umbral final."""
-    score_cal, valido_cal, _, _ = b2_score(val_cal_df, params)
-    f0_mask = (val_cal_df["FDD"] == "F0") & valido_cal
+def b2_calibrar_umbral(params, calib_df):
+    """Umbral empirico (Sec 6.2): menor t con FAR<=5% en F0 de calib_df.
+    D-V3-042: en DESARROLLO (main(), abajo) calib_df es el TRAIN del MISMO
+    pliegue (antes se calibraba con la misma validacion con la que se
+    evaluaba -- fuga); en el modelo CONGELADO (src/v4_final.py) calib_df
+    sigue siendo la validacion del pliegue 3, igual que los detectores
+    (D-V3-023)."""
+    score_cal, _, _, _ = b2_score(calib_df, params)
+    f0_mask = calib_df["FDD"] == "F0"
     s_f0 = score_cal[f0_mask].to_numpy()
     N0 = len(s_f0)
     m = int(np.floor(0.05 * N0))
@@ -130,35 +149,42 @@ def b2_calibrar_umbral(params, train_df, val_cal_df):
 
 
 def b2_predict(df_part, params, umbral):
-    """Regla termica (igual precedencia que B1, D-F2-002) tiene prioridad
-    sobre la electrica; filas sin ventana L=10 completa quedan
-    'no_disponible' (no se inventa una prediccion sin datos)."""
-    score, valido, _, _ = b2_score(df_part, params)
-    es_falla = (score > umbral) & valido
+    """D-V3-042: una fila es falla SOLO si score > umbral (la rama termica
+    ya no bypasea el umbral); entre las filas declaradas falla, la familia
+    (termica F6/F7/F8 o electrica = electrical_mode) se asigna despues, por
+    el patron de rama. Ninguna fila queda 'no_disponible' (ver b2_score).
+    Devuelve (predicciones, sin_ventana_electrica)."""
+    score, con_ventana, _, _ = b2_score(df_part, params)
+    es_falla = score > umbral
 
     t1_low = df_part["T1"] < params["ref"]["p1_T1"]
     t2_low = df_part["T2"] < params["ref"]["p1_T2"]
     t3_low = df_part["T3"] < params["ref"]["p1_T3"]
 
+    rama = pd.Series(params["electrical_mode"], index=df_part.index, dtype=object)
+    rama[(t1_low & ~t2_low)] = "F6"
+    rama[(t1_low & t2_low)] = "F7"
+    rama[(~t1_low & t3_low)] = "F8"
+
     pred = pd.Series("F0", index=df_part.index, dtype=object)
-    pred[es_falla] = params["electrical_mode"]
-    pred[(t1_low & ~t2_low)] = "F6"
-    pred[(t1_low & t2_low)] = "F7"
-    pred[(~t1_low & t3_low)] = "F8"
-    pred[~valido] = "no_disponible"
-    return pred.to_numpy()
+    pred[es_falla] = rama[es_falla]
+    return pred.to_numpy(), (~con_ventana).to_numpy()
 
 
 def evaluar_b2_en(df_part, params, umbral):
-    pred = b2_predict(df_part, params, umbral)
-    valido = pred != "no_disponible"
-    y_true = df_part.loc[valido, "FDD"]
-    y_pred = pred[valido]
+    """D-V3-042: ya no hay filas 'no_disponible' -> cobertura_nueva=1.0
+    siempre; cobertura_antigua reporta que fraccion de filas SI tenia
+    ventana electrica completa (lo que antes se exigia para no descartar
+    la fila)."""
+    pred, sin_ventana = b2_predict(df_part, params, umbral)
+    y_true = df_part["FDD"]
+    y_pred = pred
     mf1_t3 = macro_f1(y_true, y_pred, CLASS_ORDER)
     fam_true, fam_pred = familia_de(y_true), familia_de(pd.Series(y_pred, index=y_true.index))
     mf1_t2 = macro_f1(fam_true, fam_pred, FAMILIA_ORDER)
     m1 = metricas_t1(y_true, y_pred)
-    return mf1_t3, mf1_t2, m1["FAR"], m1["recall_falla"], float(valido.mean())
+    cobertura_antigua = float((~sin_ventana).mean())
+    return mf1_t3, mf1_t2, m1["FAR"], m1["recall_falla"], 1.0, cobertura_antigua
 
 
 def main():
@@ -188,14 +214,35 @@ def main():
         filas_resultado.append({"modelo": "B1", "pliegue": p, "macro_f1_T3": mf1_t3, "macro_f1_T2": mf1_t2,
                                  "FAR_T1": m1["FAR"], "recall_falla_T1": m1["recall_falla"], "cobertura": 1.0})
 
-        # -- B2 (calibrado en la propia validation del pliegue, documentado) --
+        # -- B2 (D-V3-042: calibrado con F0 del TRAIN del mismo pliegue, no
+        #    con la validation con la que se evalua -- evita la fuga) --
         params_b2 = b2_fit(train)
-        umbral, N0, m, far_cal = b2_calibrar_umbral(params_b2, train, val)
+        umbral, N0, m, far_cal = b2_calibrar_umbral(params_b2, train)
         b2_umbral_rows.append({"pliegue": p, "umbral": umbral, "N0_F0_calibracion": N0,
                                 "m_max_falsas_alarmas": m, "FAR_calibracion": far_cal})
-        mf1_t3, mf1_t2, far, recall, cobertura = evaluar_b2_en(val, params_b2, umbral)
+        mf1_t3, mf1_t2, far, recall, cobertura, cobertura_antigua = evaluar_b2_en(val, params_b2, umbral)
         filas_resultado.append({"modelo": "B2", "pliegue": p, "macro_f1_T3": mf1_t3, "macro_f1_T2": mf1_t2,
-                                 "FAR_T1": far, "recall_falla_T1": recall, "cobertura": cobertura})
+                                 "FAR_T1": far, "recall_falla_T1": recall, "cobertura": cobertura,
+                                 "cobertura_antigua_con_ventana": cobertura_antigua})
+
+        # -- B4 (D-V3-043: LR solo termica, con y sin pesos de clase
+        #    w_c = N/(K*n_c), para mostrar el efecto de la ponderacion) --
+        for etiqueta, con_peso in [("B4_LR_termica", True), ("B4_sin_pesos", False)]:
+            pipe_b4 = construir_pipeline(
+                LogisticRegression(solver="lbfgs", max_iter=5000, random_state=RANDOM_STATE), True)
+            if con_peso:
+                w = pesos_clase(train["FDD"])
+                sw = train["FDD"].map(w).to_numpy()
+                pipe_b4.fit(train[THERMAL_COLS], train["FDD"], clf__sample_weight=sw)
+            else:
+                pipe_b4.fit(train[THERMAL_COLS], train["FDD"])
+            pred_b4 = pipe_b4.predict(val[THERMAL_COLS])
+            mf1_t3 = macro_f1(val["FDD"], pred_b4, CLASS_ORDER)
+            fam_true, fam_pred = familia_de(val["FDD"]), familia_de(pd.Series(pred_b4, index=val.index))
+            mf1_t2 = macro_f1(fam_true, fam_pred, FAMILIA_ORDER)
+            m1 = metricas_t1(val["FDD"], pred_b4)
+            filas_resultado.append({"modelo": etiqueta, "pliegue": p, "macro_f1_T3": mf1_t3, "macro_f1_T2": mf1_t2,
+                                     "FAR_T1": m1["FAR"], "recall_falla_T1": m1["recall_falla"], "cobertura": 1.0})
 
     pd.DataFrame(filas_resultado).to_csv(os.path.join(OUT_V3_TABLES, "v4_referencias_desarrollo.csv"), index=False)
     pd.DataFrame(b2_umbral_rows).to_csv(os.path.join(OUT_V3_TABLES, "v4_b2_umbral.csv"), index=False)
