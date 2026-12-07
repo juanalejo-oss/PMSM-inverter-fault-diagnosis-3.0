@@ -2258,7 +2258,7 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 
 **Salidas:** `outputs/v3/tables/oe1/{oe1_firmas_electricas,oe1_regimen_F0}.csv`, `outputs/v3/figures/oe1/oe1_f7_firmas.{png,pdf}`.
 
-**Commit final:** pendiente.
+**Commit final:** `0247f846c8ee22e07ff3f52e1242f6fc88a16066` (2026-12-06), en `master`.
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
