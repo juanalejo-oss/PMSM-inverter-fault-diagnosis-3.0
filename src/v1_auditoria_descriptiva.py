@@ -113,7 +113,7 @@ print("Guardada: v1_series_temporales.pdf / .png")
 # ══════════════════════════════════════════════════════════════════════════
 # Figura 2: perfiles termicos T1-T3 vs t_s, 9 corridas, inicio/fin marcados
 # ══════════════════════════════════════════════════════════════════════════
-fig, axes = plt.subplots(3, 3, figsize=(13, 10), sharey=False)
+fig, axes = plt.subplots(3, 3, figsize=(6.9, 7.0), sharey=False)
 for ax, cls in zip(axes.flat, CLASS_ORDER):
     sub = df[df["FDD"] == cls]
     t_ini, t_fin = sub["t_s"].iloc[0], sub["t_s"].iloc[-1]
@@ -128,31 +128,32 @@ for ax, cls in zip(axes.flat, CLASS_ORDER):
     ax.axvline(t_ini, color="black", lw=0.8, ls="--")
     ax.axvline(t_fin, color="black", lw=0.8, ls="--")
     ax.set_title(cls, fontsize=10)
+    ax.tick_params(labelsize=7)
     ax.spines[["top", "right"]].set_visible(False)
-axes[0, 0].legend(fontsize=8, loc="lower left")
+handles, labels = axes[0, 0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.04), ncol=3, fontsize=7, frameon=False)
 fig.supxlabel("Tiempo transcurrido en la corrida, t_s (s)", fontsize=10)
 fig.supylabel("Temperatura (cuentas ADC, NTC inverso)", fontsize=10)
-fig.suptitle("Perfiles térmicos T1–T3 por corrida (▶ inicio y ■ fin, sobre cada curva, color de la curva)", fontsize=11)
-plt.tight_layout()
+plt.tight_layout(rect=[0, 0.03, 1, 1])
 fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_perfiles_termicos.pdf"), bbox_inches="tight")
-fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_perfiles_termicos.png"), dpi=150, bbox_inches="tight")
+fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_perfiles_termicos.png"), dpi=300, bbox_inches="tight")
 plt.close(fig)
 print("Guardada: v1_perfiles_termicos.pdf / .png")
 
 # ══════════════════════════════════════════════════════════════════════════
 # Figura 3: distribuciones por clase (boxplots) de las 8 variables
 # ══════════════════════════════════════════════════════════════════════════
-fig, axes = plt.subplots(4, 2, figsize=(13, 16))
+fig, axes = plt.subplots(4, 2, figsize=(6.9, 8.5))
 for ax, var in zip(axes.flat, PRED_COLS):
     data = [df[df["FDD"] == cls][var].to_numpy() for cls in CLASS_ORDER]
     ax.boxplot(data, tick_labels=CLASS_ORDER, showfliers=True, flierprops={"markersize": 2})
-    ax.set_title(var, fontsize=10)
+    ax.set_title(var, fontsize=8)
     ax.set_ylabel("cuentas ADC", fontsize=9)
+    ax.tick_params(labelsize=7)
     ax.spines[["top", "right"]].set_visible(False)
-fig.suptitle("Distribución de cada variable por clase (boxplots, cuentas ADC crudas)", fontsize=12)
 plt.tight_layout()
 fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_distribuciones_por_clase.pdf"), bbox_inches="tight")
-fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_distribuciones_por_clase.png"), dpi=150, bbox_inches="tight")
+fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_distribuciones_por_clase.png"), dpi=300, bbox_inches="tight")
 plt.close(fig)
 print("Guardada: v1_distribuciones_por_clase.pdf / .png")
 
@@ -180,25 +181,25 @@ cronologia_df = pd.DataFrame(cronologia_rows).sort_values("tod_inicio_s").reset_
 orden_real = cronologia_df["clase"].tolist()
 print(f"\nOrden real de los ensayos (por hora de inicio): {' -> '.join(orden_real)}")
 
-fig, ax = plt.subplots(figsize=(11, 5))
+fig, ax = plt.subplots(figsize=(6.9, 3.0))
 for i, row in cronologia_df.iloc[::-1].reset_index(drop=True).iterrows():
     ax.barh(i, row["duracion_s"], left=row["tod_inicio_s"], height=0.6, color="#4C72B0")
     ax.text(row["tod_inicio_s"] + row["duracion_s"] + 60, i, f"{row['clase']}  n={row['n']}",
-            va="center", fontsize=8)
+            va="center", fontsize=7)
 ax.set_yticks(range(len(cronologia_df)))
-ax.set_yticklabels(cronologia_df["clase"].iloc[::-1])
+ax.set_yticklabels(cronologia_df["clase"].iloc[::-1], fontsize=7)
 t_min = cronologia_df["tod_inicio_s"].min() - 120
 t_max = cronologia_df["tod_fin_s"].max() + 900
 tick_vals = np.arange(np.floor(t_min / 300) * 300, t_max, 300)
 ax.set_xticks(tick_vals)
-ax.set_xticklabels([f"{int(t // 3600):02d}:{int((t % 3600) // 60):02d}" for t in tick_vals], rotation=45, ha="right")
+ax.set_xticklabels([f"{int(t // 3600):02d}:{int((t % 3600) // 60):02d}" for t in tick_vals], rotation=45, ha="right",
+                    fontsize=7)
 ax.set_xlim(t_min, t_max)
-ax.set_xlabel("Hora del día (reloj del equipo de adquisición)", fontsize=10)
-ax.set_title(f"Cronología real de los ensayos, ordenada por hora de inicio: {' → '.join(orden_real)}", fontsize=11)
+ax.set_xlabel("Hora del día (reloj del equipo de adquisición)", fontsize=8)
 ax.spines[["top", "right"]].set_visible(False)
 plt.tight_layout()
 fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_cronologia_corridas.pdf"), bbox_inches="tight")
-fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_cronologia_corridas.png"), dpi=150, bbox_inches="tight")
+fig.savefig(os.path.join(OUT_V3_FIGURES, "v1_cronologia_corridas.png"), dpi=300, bbox_inches="tight")
 plt.close(fig)
 print("Guardada: v1_cronologia_corridas.pdf / .png")
 print(cronologia_df.to_string(index=False))

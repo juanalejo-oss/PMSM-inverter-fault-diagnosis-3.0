@@ -64,7 +64,7 @@ plt.rcParams.update({
     "savefig.dpi": 300, "savefig.bbox": "tight", "xtick.direction": "out", "ytick.direction": "out",
 })
 COMA = FuncFormatter(lambda v, p: f"{v:g}".replace(".", ","))
-W = 6.3
+W = 6.9
 C1, C2, C3 = "#1f4e79", "#c55a11", "#7f7f7f"
 INV_E = 1 / np.e
 H_MAX = 200
@@ -246,45 +246,43 @@ def figura_auc_heatmap(auc_df):
     piv.index = [f"{ci}-{cj}" for ci, cj in piv.index]
     piv = piv.reindex(index=etiquetas_pares, columns=PRED_COLS)
 
-    fig, ax = plt.subplots(figsize=(7.2, 10.2))
+    fig, ax = plt.subplots(figsize=(6.9, 9.0))
     im = ax.imshow(piv.to_numpy(), aspect="auto", cmap="YlGnBu", vmin=0.5, vmax=1.0)
     for i in range(piv.shape[0]):
         for j in range(piv.shape[1]):
-            v = piv.iat[i, j]
-            ax.text(j, i, f"{v:.2f}".replace(".", ","), ha="center", va="center", fontsize=4.5,
-                    color="white" if v > 0.82 else "black")
-    ax.set_xticks(range(len(PRED_COLS)), PRED_COLS)
-    ax.set_yticks(range(len(etiquetas_pares)), etiquetas_pares, fontsize=5)
-    ax.set_xlabel("Canal")
+            if piv.iat[i, j] >= 0.9:
+                ax.scatter(j, i, color="black", s=8, zorder=3)
+    ax.set_xticks(range(len(PRED_COLS)), PRED_COLS, fontsize=7)
+    ax.set_yticks(range(len(etiquetas_pares)), etiquetas_pares, fontsize=7)
+    ax.set_xlabel("Canal", fontsize=7)
     for s in ax.spines.values():
         s.set_visible(False)
     cb = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
-    cb.set_label("AUC simetrizado = max(AUC, 1-AUC)")
+    cb.set_label("AUC simetrizado = max(AUC, 1-AUC) (• = AUC simetrizado >= 0,9)", fontsize=7)
+    cb.ax.tick_params(labelsize=7)
     cb.ax.yaxis.set_major_formatter(COMA)
     guardar(fig, "oe1_f3_auc_heatmap")
 
 
 def figura_ecdf(dev_por_clase):
-    pares = [("F0", "F1"), ("F0", "F2"), ("F1", "F2"), ("F3", "F4"), ("F3", "F5"), ("F4", "F5")]
-    canales = ["Ia", "Ib", "T1", "T2", "T3"]
-    fig, axs = plt.subplots(len(canales), len(pares), figsize=(10.5, 8.6), sharex=False, sharey=True)
+    pares = [("F0", "F1"), ("F0", "F2"), ("F1", "F2"), ("F3", "F4")]
+    canales = ["Ia", "Ib", "T1"]
+    fig, axs = plt.subplots(len(canales), len(pares), figsize=(6.9, 6.0), sharex=False, sharey=True)
     for i, canal in enumerate(canales):
         for j, (ci, cj) in enumerate(pares):
             ax = axs[i, j]
             for clase, color in [(ci, C1), (cj, C2)]:
                 x = np.sort(dev_por_clase[clase][canal].to_numpy(dtype=float))
                 y = np.arange(1, len(x) + 1) / len(x)
-                ax.step(x, y, where="post", color=color, lw=0.9)
-            ax.tick_params(labelsize=5)
+                ax.step(x, y, where="post", color=color, lw=0.9, label=clase)
+            ax.tick_params(labelsize=7)
             if i == 0:
                 ax.set_title(f"{ci}-{cj}", fontsize=7)
+                ax.legend(fontsize=7, loc="lower right", handlelength=1.2, borderaxespad=0.2)
             if j == 0:
                 ax.set_ylabel(canal, fontsize=7)
-    fig.supxlabel("Valor del canal (unidades crudas; región de desarrollo)", fontsize=8)
-    fig.supylabel("Proporción acumulada (ECDF)", fontsize=8)
-    fig.text(0.5, -0.02,
-              "Azul: primera clase del par (según el título de la columna); naranja: segunda clase.",
-              ha="center", fontsize=6.5, color="#444444")
+    fig.supxlabel("Valor del canal (unidades crudas; región de desarrollo)", fontsize=7)
+    fig.supylabel("Proporción acumulada (ECDF)", fontsize=7)
     guardar(fig, "oe1_f3b_ecdf")
 
 
@@ -346,37 +344,39 @@ def figura_correlaciones(matrices):
         ("Pearson, promedio intraclase", prom_pearson),
         ("Spearman, promedio intraclase", prom_spearman),
     ]
-    fig, axs = plt.subplots(2, 2, figsize=(7.2, 7.2))
+    fig, axs = plt.subplots(2, 2, figsize=(6.9, 6.9))
     for ax, (titulo, mat) in zip(axs.flat, paneles):
         im = ax.imshow(mat.loc[PRED_COLS, PRED_COLS].to_numpy(), cmap="RdBu_r", vmin=-1, vmax=1)
         for i in range(len(PRED_COLS)):
             for j in range(len(PRED_COLS)):
                 v = mat.loc[PRED_COLS[i], PRED_COLS[j]]
-                ax.text(j, i, f"{v:.2f}".replace(".", ","), ha="center", va="center", fontsize=5,
+                ax.text(j, i, f"{v:.2f}".replace(".", ","), ha="center", va="center", fontsize=7,
                         color="white" if abs(v) > 0.6 else "black")
-        ax.set_xticks(range(len(PRED_COLS)), PRED_COLS, fontsize=6)
-        ax.set_yticks(range(len(PRED_COLS)), PRED_COLS, fontsize=6)
+        ax.set_xticks(range(len(PRED_COLS)), PRED_COLS, fontsize=7)
+        ax.set_yticks(range(len(PRED_COLS)), PRED_COLS, fontsize=7)
         ax.set_title(titulo, fontsize=8)
         for s in ax.spines.values():
             s.set_visible(False)
     cb = fig.colorbar(im, ax=axs, fraction=0.025, pad=0.02)
-    cb.set_label("Coeficiente de correlación")
+    cb.set_label("Coeficiente de correlación", fontsize=7)
+    cb.ax.tick_params(labelsize=7)
     cb.ax.yaxis.set_major_formatter(COMA)
     guardar(fig, "oe1_f4_correlaciones")
 
 
 def figura_correlaciones_por_clase(matrices):
-    fig, axs = plt.subplots(3, 3, figsize=(8.6, 8.6))
+    fig, axs = plt.subplots(3, 3, figsize=(6.9, 7.6))
     for ax, clase in zip(axs.flat, CLASS_ORDER):
         mat = matrices[("spearman", clase)].loc[PRED_COLS, PRED_COLS]
         im = ax.imshow(mat.to_numpy(), cmap="RdBu_r", vmin=-1, vmax=1)
-        ax.set_xticks(range(len(PRED_COLS)), PRED_COLS, fontsize=5)
-        ax.set_yticks(range(len(PRED_COLS)), PRED_COLS, fontsize=5)
+        ax.set_xticks(range(len(PRED_COLS)), PRED_COLS, fontsize=7)
+        ax.set_yticks(range(len(PRED_COLS)), PRED_COLS, fontsize=7)
         ax.set_title(clase, fontsize=8)
         for s in ax.spines.values():
             s.set_visible(False)
     cb = fig.colorbar(im, ax=axs, fraction=0.025, pad=0.02)
-    cb.set_label("Spearman (región de desarrollo)")
+    cb.set_label("Spearman (región de desarrollo)", fontsize=7)
+    cb.ax.tick_params(labelsize=7)
     cb.ax.yaxis.set_major_formatter(COMA)
     guardar(fig, "oe1_f4b_correlaciones_por_clase")
 
@@ -428,7 +428,7 @@ def figura_tramos(tramos, orden):
     off = {"inicial": -0.25, "intermedio": 0.0, "final": 0.25}
     colores = {"inicial": C1, "intermedio": C2, "final": C3}
 
-    fig, axs = plt.subplots(len(canales), 1, figsize=(W, 2.1 * len(canales)), sharex=True)
+    fig, axs = plt.subplots(len(canales), 1, figsize=(W, 8.0), sharex=True)
     for ax, canal in zip(axs, canales):
         sub_canal = tramos[tramos.canal == canal].set_index(["clase", "tercio"])
         for tercio in ["inicial", "intermedio", "final"]:
@@ -443,7 +443,7 @@ def figura_tramos(tramos, orden):
             ax.scatter(xi, med, color=colores[tercio], s=10, zorder=2, label=tercio)
         ax.set_ylabel(canal, fontsize=8)
     axs[0].legend(loc="upper center", bbox_to_anchor=(0.5, 1.45), ncol=3, fontsize=7)
-    axs[-1].set_xticks(x, etiquetas, fontsize=6)
+    axs[-1].set_xticks(x, etiquetas, fontsize=7)
     axs[-1].set_xlabel("Corrida (orden cronológico); mediana y barra de IQR por tercio")
     guardar(fig, "oe1_f2b_tramos")
 
@@ -457,12 +457,12 @@ def figura_acf_resumen(dev_por_clase):
     mat = np.array([np.abs(acf_curva(dev_por_clase[clase][canal].to_numpy(dtype=float))) for canal, clase in orden])
     etiquetas = [f"{canal}-{clase}" for canal, clase in orden]
 
-    fig, ax = plt.subplots(figsize=(W, 9.8))
+    fig, ax = plt.subplots(figsize=(W, 8.0))
     im = ax.imshow(mat, aspect="auto", cmap="viridis", vmin=0, vmax=1,
                     extent=[0.5, H_MAX + 0.5, len(orden) - 0.5, -0.5])
     ax.axvline(46, color="white", ls="--", lw=0.8)
     ax.axvline(50, color="white", ls=":", lw=0.8)
-    ax.set_yticks(range(len(orden)), etiquetas, fontsize=3.6)
+    ax.set_yticks(range(len(orden)), etiquetas, fontsize=7)
     ax.set_xlabel("Rezago h (muestras)")
     ax.set_title("Líneas verticales: h = 46 (discontinua), h = 50 = G (punteada)", fontsize=7)
     cb = fig.colorbar(im, ax=ax, fraction=0.025, pad=0.02)

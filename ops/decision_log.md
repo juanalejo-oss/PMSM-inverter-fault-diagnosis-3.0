@@ -2205,3 +2205,37 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-047 — Legibilidad impresa de las figuras del capítulo 3 (OE1): solo tamaño, letra, número de paneles y anotaciones
+
+**Decisión:** El autor pidió que las figuras del capítulo 3 (objetivo específico 1) sean legibles impresas: ancho de página completo (6,9 pulgadas), ningún texto por debajo de 7 pt, sin `suptitle` dentro de la figura (la tesis ya tiene pie de figura), PNG a dpi=300. **Sin cambiar ningún cálculo, dato, tabla CSV ni nombre de archivo de figura** — verificado con `git diff --name-only -- '*.csv'` (sin salida) tras regenerar.
+
+**`src/v1_auditoria_descriptiva.py`:**
+- `v1_cronologia_corridas`: `figsize=(6.9, 3.0)`; se quitó `ax.set_title(...)` (la cronología ya no lleva título dentro de la figura); `xlabel` a 8 pt, ticks de ambos ejes a 7 pt.
+- `v1_distribuciones_por_clase`: `figsize=(6.9, 8.5)`, 4×2 paneles (sin cambio); se quitó `fig.suptitle(...)`; títulos de panel de 10→8 pt; marcas (`tick_params`) a 7 pt.
+- `v1_perfiles_termicos`: `figsize=(6.9, 7.0)`, 3×3 paneles (sin cambio); se quitó `fig.suptitle(...)`; marcas a 7 pt; la leyenda de T1/T2/T3 (antes en el panel `[0,0]`) se movió a `fig.legend(...)` una sola vez, debajo de la figura.
+- Las 3 figuras: PNG guardado con `dpi=300` (antes 150). `v1_series_temporales` (NO pedida) no se tocó.
+
+**`src/v15_oe1_analisis.py`:** se subió la constante de ancho `W` de 6,3 a 6,9 pulgadas (usada por `figura_tramos` y `figura_acf_resumen`).
+- `figura_tramos` (`oe1_f2b_tramos`): `figsize=(6.9, 8.0)`; ticks del eje x (clase y hora) de 6→7 pt; leyenda ya estaba en 7 pt.
+- `figura_auc_heatmap` (`oe1_f3_auc_heatmap`): `figsize=(6.9, 9.0)`; se quitaron los números dentro de las celdas (ya están en `oe1_auc_pares.csv`) y se reemplazaron por un punto negro en las celdas con AUC simetrizado ≥ 0,9 (anotación añadida a la etiqueta de la barra de color, para no perder esa información); ticks y `xlabel` a 7 pt.
+- `figura_ecdf` (`oe1_f3b_ecdf`): reducida a 4 pares (F0-F1, F0-F2, F1-F2, F3-F4) y 3 canales (Ia, Ib, T1) → 3×4 paneles, `figsize=(6.9, 6.0)`; se quitó el texto «Azul: primera clase...; naranja: segunda clase.» y se reemplazó por una leyenda (`ax.legend`) con el nombre real de las 2 clases de cada par, puesta una vez por columna (fila superior) en lugar de repetirla en los 12 paneles; marcas y leyenda a 7 pt.
+- `figura_correlaciones` (`oe1_f4_correlaciones`): `figsize=(6.9, 6.9)`; números en celdas de 5→7 pt; ticks de 6→7 pt; etiqueta de la barra de color a 7 pt.
+- `figura_correlaciones_por_clase` (`oe1_f4b_correlaciones_por_clase`): `figsize=(6.9, 7.6)` (esta figura nunca tuvo números en las celdas, solo color + barra de color, así que no había nada que quitar); ticks de 5→7 pt; etiqueta de la barra de color a 7 pt.
+- `figura_acf_resumen` (`oe1_f5_acf_resumen`): `figsize=(6.9, 8.0)`; etiquetas del eje y (72 combinaciones canal-clase) de 3,6→7 pt, como se pidió explícitamente.
+
+**`src/v13_oe1_tablas.py`:** constante `W` de 6,3 a 6,9 pulgadas.
+- `figura_confusion_termica` (`oe1_f6_confusion_termica`): `figsize=(6.9, 4.2)` (antes 8,6 de ancho); leyendas de 6,5→7 pt; nota a pie de figura de 6,5→7 pt.
+- `figura_intervalos` (`oe1_f5b_intervalos`): ancho a 6,9 pulgadas (vía `W`); nota (`ax.text`) de 6,5→7 pt; leyenda ya estaba en 7 pt.
+
+**Interpretación necesaria, no especificada literalmente (judgment call, documentado):** la instrucción pedía "leyenda única con el nombre de las clases" para `figura_ecdf`, pero cada panel de la cuadrícula reducida corresponde a un par de clases distinto (los colores C1/C2 codifican "primera/segunda clase del par", no una clase fija) — una sola leyenda global no puede nombrar clases específicas sin ser incorrecta en algún panel. Se optó por una leyenda por columna (4 en total, una por par, en la fila superior) con los 2 nombres reales de clase de ese par, en vez de 12 leyendas repetidas o de un texto genérico "primera/segunda clase". Se deja constancia por si el autor prefiere otra solución.
+
+**Regeneración:** `v1_auditoria_descriptiva.py` → `v13_oe1_tablas.py` → `v15_oe1_analisis.py`, en ese orden, como se pidió. `v10_cierre.py` (no pedido explícitamente, pero necesario: refresca `v10_manifiesto_resultados.csv`, que es solo un hash de archivos, no un resultado científico) para que `tests/test_v13.py::test_salidas_previas_de_outputs_v3_sin_cambios` no fallara contra el manifiesto anterior a este cambio deliberado de figuras.
+
+**Verificación:** `git diff --name-only -- '*.csv'` sin salida (ningún CSV cambió); ningún nombre de archivo de figura cambió; `v1_series_temporales.pdf` cambió de hash sin que se tocara su código — metadato de fecha embebido por matplotlib al reejecutar el script (su `.png`, sin esa metadata variable, no cambió), no determinismo ya documentado (`outputs/v3/gates_v3.md`, G4). pytest: 95/95 (74 + 12 nuevas de D-V3-045, 4 omitidas por falta de `statsmodels`; sin pruebas nuevas en esta tarea, es un cambio puramente visual).
+
+**Commit final:** pendiente (se completa tras el commit de esta tarea).
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---

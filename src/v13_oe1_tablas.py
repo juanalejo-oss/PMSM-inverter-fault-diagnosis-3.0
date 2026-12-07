@@ -49,7 +49,7 @@ plt.rcParams.update({
     "savefig.dpi": 300, "savefig.bbox": "tight", "xtick.direction": "out", "ytick.direction": "out",
 })
 COMA = FuncFormatter(lambda v, p: f"{v:g}".replace(".", ","))
-W = 6.3
+W = 6.9
 C1, C2, C3 = "#1f4e79", "#c55a11", "#7f7f7f"
 INV_E = 1 / np.e
 
@@ -400,7 +400,7 @@ def figura_confusion_termica(t5b):
     off = {"T1": -0.2, "T2": 0.0, "T3": 0.2}
     colores = {"T1": C1, "T2": C2, "T3": C3}
 
-    fig, axs = plt.subplots(1, 2, figsize=(8.6, 4.2), gridspec_kw={"wspace": 0.38})
+    fig, axs = plt.subplots(1, 2, figsize=(6.9, 4.2), gridspec_kw={"wspace": 0.38})
     ax = axs[0]
     for ch in ["T1", "T2", "T3"]:
         xi = x + off[ch]
@@ -417,7 +417,7 @@ def figura_confusion_termica(t5b):
         + [Line2D([], [], marker="o", ls="", mfc="#444444", mec="#444444", ms=4, label="Fin")]
         + [Line2D([], [], marker="o", ls="", mfc=colores[c], mec=colores[c], ms=4, label=c) for c in ["T1", "T2", "T3"]]
     )
-    ax.legend(handles=handles_a, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=5, fontsize=6.5)
+    ax.legend(handles=handles_a, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=5, fontsize=7)
 
     ax = axs[1]
     pares = [("dif_T1_T2", "T1-T2"), ("dif_T1_T3", "T1-T3"), ("dif_T2_T3", "T2-T3")]
@@ -435,14 +435,14 @@ def figura_confusion_termica(t5b):
     ax.set_ylabel("Diferencia (cuentas ADC)")
     ax.set_title("Diferencia entre ramas", fontsize=8)
     handles_b = [Line2D([], [], marker="o", ls="", mfc=colores2[n], mec=colores2[n], ms=4, label=n) for n in ["T1-T2", "T1-T3", "T2-T3"]]
-    ax.legend(handles=handles_b, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=3, fontsize=6.5)
+    ax.legend(handles=handles_b, loc="upper center", bbox_to_anchor=(0.5, -0.30), ncol=3, fontsize=7)
 
     letra(axs[0], "a", dx=-0.14)
     letra(axs[1], "b", dx=-0.14)
     # Nota fuera del area de datos de ambos paneles (pie de figura, debajo de
     # las leyendas), no superpuesta a ningun marcador.
     fig.text(0.5, -0.10, "NTC inverso: menos cuentas = más temperatura",
-              ha="center", fontsize=6.5, color="#444444")
+              ha="center", fontsize=7, color="#444444")
     guardar(fig, "oe1_f6_confusion_termica")
 
 
@@ -467,7 +467,7 @@ def figura_intervalos(d, t3):
     ax.text(0.99, 0.02,
             f"F6: {int(fila_f6.n_dt_nulo)} intervalos nulos (dt=0, no graficados) y "
             f"una discontinuidad de {fila_f6.max_discontinuidad_s:.2f} s".replace(".", ","),
-            transform=ax.transAxes, fontsize=6.5, ha="right", color="#444444")
+            transform=ax.transAxes, fontsize=7, ha="right", color="#444444")
     ax.legend(loc="lower right", bbox_to_anchor=(1.0, 0.1), fontsize=7)
     guardar(fig, "oe1_f5b_intervalos")
 
