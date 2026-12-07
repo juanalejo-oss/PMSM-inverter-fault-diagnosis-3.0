@@ -2239,3 +2239,27 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-048 — Cuantificación de la firma eléctrica por falla (observación 6) y banda de control para el régimen no estacionario de F0 (observación 7), solo en la región de desarrollo
+
+**Decisión:** Responder a las observaciones 6 ("firmas eléctricas sin cuantificar") y 7 ("no estacionariedad") del director con un análisis descriptivo nuevo (`src/v18_oe1_firmas.py`), sin tocar ningún resultado ni modelo existente. Reutiliza `region_desarrollo` de `src/v15_oe1_analisis.py` sobre el mismo `dataset_v3.csv` y `manifiesto_particiones.csv`.
+
+**Qué se midió:** para cada canal eléctrico (Ia, Ib, IDC, VDC, VD), "amplitud" = desviación estándar móvil CAUSAL en una ventana W=46 filas (un periodo del patrón aliasado reportado en `oe1_aliasing_mejor_ajuste`), con `ddof=1`, calculada dentro de cada segmento contiguo de row_id de la región de desarrollo (la ventana nunca cruza un salto de row_id); las primeras 45 filas de cada segmento quedan sin valor y se excluyen de medianas y AUC. Es una envolvente de la señal submuestreada, no un valor eficaz (RMS).
+
+**Regla del régimen de F0:** F0 arranca con una rampa de velocidad (transitorio) y luego entra en un régimen estable. `t_reg` = primer `t_s` de la región de desarrollo de F0 en el que la amplitud de Ia supera 20 cuentas (111,4 s); `F0_en_régimen` = filas de F0 con `t_s >= t_reg` (1090 filas antes, 2296 después; mediana de amplitud de Ia de 1,4 antes y 85,2 después). Esa parte estable es la referencia "sin falla eléctrica" del resto del análisis.
+
+**Banda de control y por qué F6–F8 son control:** la banda por canal se forma con las medianas de amplitud de seis bloques sin falla eléctrica conocida: los tres tercios de `F0_en_régimen` (por orden de row_id, partidos con `np.array_split` DESPUÉS de calcular la amplitud sobre la región contigua, sin reiniciar la ventana en cada tercio: 766/765/765 filas) y las regiones de desarrollo completas de F6, F7 y F8, que son corridas con falla térmica o mecánica pero SIN falla eléctrica — por eso sirven de control para esta cuantificación, igual que F0 en régimen. `banda_min`/`banda_max` = mínimo/máximo de esas seis medianas: Ia 77,0–89,2; Ib 77,5–93,0. (Nota: el valor de verificación original para `banda_max` de Ia era 89,4; se confirmó que ese número se había calculado reiniciando la ventana de amplitud dentro de cada tercio en vez de calcularla sobre la región contigua y luego partir en tercios — lo segundo, 89,2, es lo que corresponde al protocolo y es el valor usado aquí.)
+
+**Criterio de 1 cuenta:** para F1–F8 y cada canal, `firma_concluyente` = True si la mediana de amplitud de la falla cae fuera de la banda con un margen de 1 cuenta ADC (`< banda_min-1` o `> banda_max+1`); para F6–F8 se escribe la cadena `"control"` en vez de True/False, porque esas corridas son el propio control, no fallas a clasificar.
+
+**Resultado:** firma eléctrica concluyente en Ia e Ib para F1, F3 y F4 (reducción de amplitud) y F5; F2 no se distingue de la variación normal entre corridas (su amplitud cae dentro de la banda de control en Ia e Ib); los canales de continua (IDC, VDC, VD) no muestran firma por encima del margen de 1 cuenta en ninguna falla F1–F5.
+
+**Alcance:** todo el cálculo se hace sobre la región de desarrollo; no cambia ningún resultado, tabla, figura ni modelo anterior del repositorio.
+
+**Salidas:** `outputs/v3/tables/oe1/{oe1_firmas_electricas,oe1_regimen_F0}.csv`, `outputs/v3/figures/oe1/oe1_f7_firmas.{png,pdf}`.
+
+**Commit final:** pendiente.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
