@@ -2234,7 +2234,7 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 
 **Verificación:** `git diff --name-only -- '*.csv'` sin salida (ningún CSV cambió); ningún nombre de archivo de figura cambió; `v1_series_temporales.pdf` cambió de hash sin que se tocara su código — metadato de fecha embebido por matplotlib al reejecutar el script (su `.png`, sin esa metadata variable, no cambió), no determinismo ya documentado (`outputs/v3/gates_v3.md`, G4). pytest: 95/95 (74 + 12 nuevas de D-V3-045, 4 omitidas por falta de `statsmodels`; sin pruebas nuevas en esta tarea, es un cambio puramente visual).
 
-**Commit final:** pendiente (se completa tras el commit de esta tarea).
+**Commit final:** `c51e3de4bae0031cb675bafb98ce80266da74e4f` (2026-12-06), en `master`.
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
