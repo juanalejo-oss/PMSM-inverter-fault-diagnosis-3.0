@@ -37,12 +37,29 @@ automaticamente:
     abajo) el texto debe coincidir exactamente;
   - las tablas CSV que existen en la regeneracion pero no en
     outputs/v3/tables/ ("TABLA NUEVA no versionada");
+  - cada figura PNG/PDF regenerada (recorriendo subcarpetas de
+    outputs/v3/figures/) contra la ya guardada con el mismo nombre
+    (D-V3-054): un PNG se compara por su arreglo de pixeles RGBA (via
+    Pillow, metadatos embebidos ignorados); un PDF, por el SHA-256 de sus
+    bytes. Las figuras que faltan en la regeneracion o que existen en la
+    regeneracion pero no estan versionadas tambien cuentan como
+    discrepancia;
   - data/processed/dataset_v3.csv regenerado contra el guardado, con las
     mismas reglas.
 Las columnas de texto (no solo COLUMNAS_RUTA) se normalizan antes de
 comparar: se sustituye el directorio temporal de la regeneracion por la
 raiz del repositorio y "\\" por "/", para que una ruta absoluta que cambia
 solo por V3_OUTPUT_ROOT no cuente como diferencia.
+
+Cada subproceso se ejecuta con SOURCE_DATE_EPOCH=0 en su entorno (D-V3-054):
+matplotlib usa esa variable, cuando esta definida, para la fecha de creacion
+embebida en el PDF en vez de la hora real, de modo que una figura con el
+mismo contenido grafico produce el mismo archivo PDF en cualquier momento
+en que se regenere (reproducible builds, ver
+https://reproducible-builds.org/specs/source-date-epoch/). Los PNG que
+generan los scripts de este pipeline no embeben una fecha, asi que no
+necesitan esta variable para ser reproducibles bit a bit (metadatos de
+texto como "Software" se ignoran en la comparacion por pixeles).
 
 No se sobreescribe nada en outputs/v3/ en este modo: el reporte completo se
 escribe SIEMPRE en el archivo --reporte (por defecto
@@ -55,12 +72,6 @@ completo, termina con codigo 0.
 
 Pasos no deterministas conocidos, documentados explicitamente (no se
 fuerza su coincidencia binaria):
-  - Figuras (PDF/PNG): matplotlib incrusta metadatos de fecha de creacion
-    en el PDF salvo que se fije `metadata={"CreationDate": None}`; dos
-    ejecuciones en instantes distintos producen archivos PDF con hash
-    distinto aunque el contenido grafico sea identico. No se comparan
-    bytes de figuras; solo se comparan los CSV/JSON numericos de los que
-    se derivan.
   - Orden de recorrido de sistema de archivos / nombres de archivo
     temporales: no afecta ningun valor reportado, solo rutas (normalizadas,
     ver arriba).
@@ -178,6 +189,11 @@ def ejecutar_paso(nombre, script, env):
 
 
 def ejecutar_pipeline(env):
+    """D-V3-054: SOURCE_DATE_EPOCH=0 en el entorno de cada subproceso, para
+    que matplotlib incruste una fecha de creacion fija en los PDF (misma
+    figura -> mismo archivo, ver docstring del modulo)."""
+    env = dict(env)
+    env["SOURCE_DATE_EPOCH"] = "0"
     tiempos = []
     for nombre, script in PASOS:
         dt = ejecutar_paso(nombre, script, env)
@@ -370,6 +386,85 @@ def comparar_tablas(out_v3_real, out_v3_nuevo, reporte, tmp_root=None):
     return contadores
 
 
+def _sha256_archivo(ruta):
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(65536), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def comparar_figuras(out_v3_real, out_v3_nuevo, reporte):
+    """D-V3-054: compara outputs/v3/figures/ (recorriendo subcarpetas, igual
+    que comparar_tablas). PNG: arreglo de pixeles RGBA via Pillow (ignora
+    metadatos de texto embebidos, p. ej. "Software"). PDF: SHA-256 de los
+    bytes (reproducible gracias a SOURCE_DATE_EPOCH, ver ejecutar_pipeline).
+    Figuras faltantes en la regeneracion o nuevas no versionadas tambien
+    cuentan como discrepancia."""
+    import numpy as np
+    from PIL import Image
+
+    dir_real = os.path.join(out_v3_real, "figures")
+    dir_nuevo = os.path.join(out_v3_nuevo, "figures")
+    contadores = {"ok": 0, "dif": 0, "faltan": 0, "nuevas": 0}
+    if not os.path.isdir(dir_nuevo):
+        reporte.append("AVISO: no se genero outputs/v3/figures/ en la ejecucion regenerada.")
+        return contadores
+
+    nombres_real = sorted(
+        os.path.relpath(os.path.join(raiz, f), dir_real).replace(os.sep, "/")
+        for raiz, _, archivos in os.walk(dir_real)
+        for f in archivos if f.lower().endswith((".png", ".pdf"))
+    )
+    nombres_nuevo = sorted(
+        os.path.relpath(os.path.join(raiz, f), dir_nuevo).replace(os.sep, "/")
+        for raiz, _, archivos in os.walk(dir_nuevo)
+        for f in archivos if f.lower().endswith((".png", ".pdf"))
+    )
+
+    for nombre in nombres_nuevo:
+        if nombre not in nombres_real:
+            reporte.append(f"  FIGURA NUEVA no versionada: {nombre}")
+            contadores["nuevas"] += 1
+
+    for nombre in nombres_real:
+        ruta_real = os.path.join(dir_real, nombre)
+        ruta_nuevo = os.path.join(dir_nuevo, nombre)
+        if not os.path.exists(ruta_nuevo):
+            reporte.append(f"  FIGURA FALTANTE en la regeneracion: {nombre}")
+            contadores["faltan"] += 1
+            continue
+        if nombre.lower().endswith(".png"):
+            with Image.open(ruta_real) as im_real, Image.open(ruta_nuevo) as im_nuevo:
+                a = np.asarray(im_real.convert("RGBA"))
+                b = np.asarray(im_nuevo.convert("RGBA"))
+            if a.shape != b.shape:
+                reporte.append(f"  FIGURA DISTINTA (dimensiones {a.shape} vs {b.shape}): {nombre}")
+                contadores["dif"] += 1
+                continue
+            n_dif = int(np.sum(np.any(a != b, axis=-1)))
+            if n_dif > 0:
+                reporte.append(f"  FIGURA DISTINTA ({n_dif} pixeles distintos): {nombre}")
+                contadores["dif"] += 1
+            else:
+                contadores["ok"] += 1
+        else:
+            if _sha256_archivo(ruta_real) != _sha256_archivo(ruta_nuevo):
+                reporte.append(f"  PDF DISTINTO: {nombre}")
+                contadores["dif"] += 1
+            else:
+                contadores["ok"] += 1
+
+    reporte.append(
+        f"Figuras: {contadores['ok']} identicas (PNG por pixeles, PDF por SHA-256), "
+        f"{contadores['dif']} con diferencia, {contadores['faltan']} faltantes, "
+        f"{contadores['nuevas']} nuevas (de {len(nombres_real)} ya versionadas)."
+    )
+    return contadores
+
+
 def comparar_dataset(tmp_root, reporte):
     """D-V3-051 (punto 6): compara data/processed/dataset_v3.csv regenerado
     contra el guardado, con las mismas reglas de comparar_tablas (columnas,
@@ -442,18 +537,21 @@ def verificar(ruta_reporte):
     reporte.append(f"## Tablas CSV (tolerancia {TOLERANCIA:g} en columnas numericas)")
     tablas = comparar_tablas(out_v3_real, out_v3_nuevo, reporte, tmp_root)
     reporte.append("")
+    reporte.append("## Figuras (PNG por pixeles, PDF por SHA-256)")
+    figuras = comparar_figuras(out_v3_real, out_v3_nuevo, reporte)
+    reporte.append("")
     reporte.append("## Conjunto de datos procesado (D-V3-051)")
     dataset_dif = comparar_dataset(tmp_root, reporte)
     reporte.append("")
     reporte.append(
         "## Pasos no deterministas documentados (no se comparan bit a bit)\n"
-        "- Figuras PDF/PNG: metadatos de fecha de creacion embebidos por matplotlib.\n"
         "- Columnas de tiempo de entrenamiento / duracion: dependen de la maquina.\n"
     )
 
     n_total = (
         modelos["difiere"] + modelos["faltante"]
         + tablas["dif"] + tablas["faltan"] + tablas["nuevas"] + tablas["no_legible"]
+        + figuras["dif"] + figuras["faltan"] + figuras["nuevas"]
         + dataset_dif
     )
     if n_total == 0:

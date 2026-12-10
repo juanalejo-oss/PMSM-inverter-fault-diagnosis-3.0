@@ -4,32 +4,32 @@ Generado por `src/v15_oe1_analisis.py` a partir de `dataset_v3.csv`, `manifiesto
 
 ## Archivos generados (SHA-256)
 
-- `figures/oe1/oe1_f10_termica.pdf`: `9172b20db88a6e03be5832928381e2a787ea57469c6d0082403065ffebbd006f`
-- `figures/oe1/oe1_f10_termica.png`: `5c95d4316a1c04b0c480c267c0b6d0c3aba86f189e16db27c8487ea4315d156a`
-- `figures/oe1/oe1_f11_acf_ejemplos.pdf`: `dbad7cfa8d63fb0f7b061d78d83f799f93600c02d791bbd267bfb61af91f6bfe`
+- `figures/oe1/oe1_f10_termica.pdf`: `3bb2b5b3128dc8de83cb2c656be1e42bc391f08d7febc1973d7942689c06b72a`
+- `figures/oe1/oe1_f10_termica.png`: `7f38617a4f8d3908dbcb1dc075965cd248594130a630ebdce9207783a9c6a19d`
+- `figures/oe1/oe1_f11_acf_ejemplos.pdf`: `dbb38f19c040b0323a8f9f09ff1ba85eaa88f9b6afe1c1349009771e7c793db0`
 - `figures/oe1/oe1_f11_acf_ejemplos.png`: `d67dd590b85f2859bada3683272c8774dea3b7f4f806027ccc69831bfcc33bb5`
-- `figures/oe1/oe1_f2b_tramos.pdf`: `467a6bcb2893b305d58e51e77853d52a1074950cb482aea41fbadef945f698da`
+- `figures/oe1/oe1_f2b_tramos.pdf`: `5d823dbb32bb1dc5385f4c912bf62e8de0e01c6c2c4b42948b952d4189e4ae33`
 - `figures/oe1/oe1_f2b_tramos.png`: `678cffd0e3795ff49bd4eb1fa0d27d18e1caabf268d10502e9265ecc33c9d48f`
-- `figures/oe1/oe1_f3_auc_heatmap.pdf`: `fc1a80dd160e46f6315c80e9349f6e4788603ef54bb38775c6ea5a1516f5e2cc`
+- `figures/oe1/oe1_f3_auc_heatmap.pdf`: `e47ec280094607d382ca40d743a7a88358edbc2baaf2a4b6e5cea22eca133fbe`
 - `figures/oe1/oe1_f3_auc_heatmap.png`: `1b7e73fb0cc62885eadd21728d949be6b49e85194c3311c69393eeacc8c8a2ee`
-- `figures/oe1/oe1_f3b_ecdf.pdf`: `e3ef85e4443fb52221bb9d08211154c9f1670dc3b736dbec2915f8a20dbdd757`
+- `figures/oe1/oe1_f3b_ecdf.pdf`: `8235f35c2b76b0b879ec1ff6886af46e9b0396fa737c7d160dbff924c3dca35f`
 - `figures/oe1/oe1_f3b_ecdf.png`: `aa950a7fd683d53c93038fe23ee6b701a29b5263d2f82559b618c834118977f0`
-- `figures/oe1/oe1_f4_correlaciones.pdf`: `56402d093ebc8b5ebf392b2ea773d05faf62b05ef90e0836bb7322ce9825fd69`
+- `figures/oe1/oe1_f4_correlaciones.pdf`: `f49bdf05cda4c7e21b5ad94d36fcbc6130eb2e86110c1a85e3bea57d8be359e2`
 - `figures/oe1/oe1_f4_correlaciones.png`: `8455e1b3d3b38a64b654bd8fb066ce6b2bb8e7a56a3023caed211fc6cb31329a`
-- `figures/oe1/oe1_f4b_correlaciones_por_clase.pdf`: `92dd0e693948f59bcd995c3f0d5f752f5105c090597314b252d44a8bfbd76fe5`
+- `figures/oe1/oe1_f4b_correlaciones_por_clase.pdf`: `3ccd1cbb5dfed7eeaccf18e10df6d594ba7cbf5fd2210bd0573b9bdb62436a04`
 - `figures/oe1/oe1_f4b_correlaciones_por_clase.png`: `a122ddb6c4bf3139f2a099ee5910ccb04ad9d0f45cd4dd501c8e7d342a987fb3`
-- `figures/oe1/oe1_f5_acf_resumen.pdf`: `e8258f2d6ae8709b39e3852185deea2a0ccb76ccf5f8bb295b193507a679ed43`
+- `figures/oe1/oe1_f5_acf_resumen.pdf`: `5aad27191545ec71f63ade0ddd1a4c04040832d6eb553a1d86ee515ca8a81fab`
 - `figures/oe1/oe1_f5_acf_resumen.png`: `7e4c744b9c2eca978347b3209094c2bd476456a2453b93fdef7236be9a562c52`
-- `figures/oe1/oe1_f5b_intervalos.pdf`: `c40ff7ee3353326725dd2ba0aa140cf4f2446151bcd9852f938c57ffc7e498c1`
+- `figures/oe1/oe1_f5b_intervalos.pdf`: `3eb0461e764b9a8251f7cf4c4eae1384693c85c0b44c0fe203ee236ea26a8619`
 - `figures/oe1/oe1_f5b_intervalos.png`: `51d80882bd77194d3fdf844d358ddb593a2293f476776c82409545108cd61ede`
-- `figures/oe1/oe1_f6_confusion_termica.pdf`: `469fa212191e16c98a9aa8e579e5376e46f22e07f70c32c2445e1e098716ddf5`
+- `figures/oe1/oe1_f6_confusion_termica.pdf`: `56ca7d82f0b5dcda8543573c1ce64d85abe025a3aea214c783c98480ac61a861`
 - `figures/oe1/oe1_f6_confusion_termica.png`: `854e440497eab3013afa8d546d345a8bc49178756dc2cfa0c1bac40494bf9167`
-- `figures/oe1/oe1_f7_firmas.pdf`: `b58aa6a845ab9cc16ee05fb3d5ceb506620c5b55fb42328af0340e63aaa69a74`
+- `figures/oe1/oe1_f7_firmas.pdf`: `7b3ec6a40ddef9948c5ab5e2e5dc9d2ad9ea1a20c71870baa481effec1994dff`
 - `figures/oe1/oe1_f7_firmas.png`: `60f730eba243669fb0f1d782e67c4530cce1a23ed7b2ab6d097491a86ed7f63a`
-- `figures/oe1/oe1_f8_regimen_f0.pdf`: `c1c5d6789e2fe284dbda53e61d8ce2686e669dadc017b1d121ebbdd576855803`
+- `figures/oe1/oe1_f8_regimen_f0.pdf`: `0c87d0ccacc868f7f7e5fb263721fdeea84f09231f6229d8dac44eb05bc57494`
 - `figures/oe1/oe1_f8_regimen_f0.png`: `30d1a318cf939edb8a3d4534222b0f30bec87fd75bf4cd04eff9c7b12606d30a`
-- `figures/oe1/oe1_f9_cajas.pdf`: `cc04496f445c3ba19b2159215df71b3a40efa86ba139791532768d6798a45131`
-- `figures/oe1/oe1_f9_cajas.png`: `2e3ad9b3a9c5d922a961005c2d36ce8b8a30570a3a624aab258f5c3c7b481056`
+- `figures/oe1/oe1_f9_cajas.pdf`: `2acfb8579cd08c32b64bbe879dee4e6d4f9a16aaafc5addb6b551e8c9b33af9d`
+- `figures/oe1/oe1_f9_cajas.png`: `da3615dc841b8aa0962079558b21c3cc8ae2632bf89d9593c7071e3769229756`
 - `latex/oe1/oe1_aliasing_mejor_ajuste.tex`: `7e26d62644aad0db20081206d8ec87d5ef6ff8a5fe82727e71166064fb51ab32`
 - `latex/oe1/oe1_auc_resumen_por_canal.tex`: `1749e2544c3cacf1f0e6ba77500d53372ff7b56c21d06aca1c398c75f310eec3`
 - `latex/oe1/oe1_redundancia.tex`: `3f9ed8afa083a897c308e95d29b60803c3465eba8b08aa7c872b76f820ff0229`

@@ -1,8 +1,8 @@
 Verificacion de reproducibilidad - run_all_v3.py --verificar
 Interprete: C:\Users\JUANPA~1\AppData\Local\Temp\claude\cee6c8892fee5fc4\23465b65-55f9-439c-911d-3d70c8981ebe\scratchpad\venv_v51\Scripts\python.exe
-Directorio temporal (regeneracion aislada, no se sube a git): C:\Users\JUANPA~1\AppData\Local\Temp\pmsm_v3_verificacion_eucoi476
+Directorio temporal (regeneracion aislada, no se sube a git): C:\Users\JUANPA~1\AppData\Local\Temp\pmsm_v3_verificacion_z1_w613d
 
-Pipeline completo regenerado en 1036.1 s (33 pasos).
+Pipeline completo regenerado en 819.3 s (33 pasos).
 
 ## Hashes de modelos (D-V3-023)
 Modelos: 11 con hash identico, 0 con hash distinto, 0 faltantes (de 11).
@@ -14,11 +14,13 @@ Modelos: 11 con hash identico, 0 con hash distinto, 0 faltantes (de 11).
   (historica, no se regenera por el pipeline, ver docstring): v17_auditoria_antes_despues.csv
 Tablas CSV: 76 identicas (tolerancia 1e-09), 0 con diferencia, 0 faltantes, 4 no comparables (historicas o manifiesto), 0 no legibles, 0 nuevas (de 80 ya versionadas).
 
+## Figuras (PNG por pixeles, PDF por SHA-256)
+Figuras: 76 identicas (PNG por pixeles, PDF por SHA-256), 0 con diferencia, 0 faltantes, 0 nuevas (de 76 ya versionadas).
+
 ## Conjunto de datos procesado (D-V3-051)
 DATASET: data/processed/dataset_v3.csv identico (tolerancia 1e-09), 10892 filas.
 
 ## Pasos no deterministas documentados (no se comparan bit a bit)
-- Figuras PDF/PNG: metadatos de fecha de creacion embebidos por matplotlib.
 - Columnas de tiempo de entrenamiento / duracion: dependen de la maquina.
 
 VERIFICACION SUPERADA: 0 discrepancias

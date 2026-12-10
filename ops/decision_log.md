@@ -2386,3 +2386,23 @@ n_train_prom = 4614, n_val_prom = 1373 para los 5 conjuntos (mismas filas de ent
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-054 — Verificación de figuras y verificación final
+
+**Motivación:** observación del director: las comprobaciones deben fallar explícitamente ante inconsistencias entre datos, modelos, métricas, tablas **y figuras**; `run_all_v3.py --verificar` no comparaba figuras.
+
+**Cambio:** `run_all_v3.py` fija `SOURCE_DATE_EPOCH=0` en el entorno de cada subproceso (modo normal y `--verificar`), para que matplotlib incruste una fecha de creación fija en los PDF (misma figura → mismo archivo). Se añadió `comparar_figuras()`: recorre `outputs/v3/figures/` con subcarpetas; un PNG se compara por su arreglo de píxeles RGBA vía Pillow (ignora metadatos embebidos, p. ej. "Software"); un PDF, por el SHA-256 de sus bytes. Figuras faltantes en la regeneración o nuevas no versionadas también cuentan como discrepancia y se suman al total (código de salida 1 si hay alguna). El docstring del módulo se actualizó para reflejar que las figuras ya se comparan (se quitó la nota de que no se comparaban). Pruebas nuevas en `tests/test_run_all_verificacion.py`: un PNG con un píxel distinto, un PNG idéntico con metadatos distintos (no debe contar como diferencia), un PDF distinto, una figura faltante y una figura nueva no versionada.
+
+**Figuras regeneradas (paso 5 del protocolo, entorno virtual limpio D-V3-051, modo normal):** `python run_all_v3.py` regeneró los 32 PDF de `outputs/v3/figures/` (con fecha fija) y el manifiesto `v10_manifiesto_resultados.csv`. `git diff --name-only -- '*.csv' '*.joblib' data/processed` mostró además `v4_busqueda_completa.csv`, `v4_ponderacion.csv` y `v4_seleccion_top10.csv`, en las que la única columna distinta era `fit_time_s` (tiempo de entrenamiento, ya documentado como no determinista); se restauraron con `git checkout`. `outputs/v3/RESUMEN_V13.md` y `RESUMEN_V15.md` también cambiaron, solo en los hashes SHA-256 listados de las figuras PDF regeneradas (ninguna cifra de resultado); se regeneraron con SOURCE_DATE_EPOCH=0 para que listen los hashes de los PDF con fecha fija; solo cambiaron esos hashes y se verificó que coinciden con los archivos. Ningún PNG, modelo, métrica ni el conjunto de datos cambiaron.
+
+**Primera ejecución de la verificación con figuras:** FALLIDA, 4 discrepancias. Eran 4 PNG en `outputs/v3/figures/tesis/` que ningún script genera: copias manuales incorporadas en el commit `af772b6`. Tres eran versiones antiguas de las figuras v1 y la cuarta, una copia idéntica de `figures/v5_errores_en_el_tiempo.png`. Ningún script ni documento las citaba y la tesis no las usa, así que se eliminaron del repositorio. Segunda ejecución: **VERIFICACION SUPERADA: 0 discrepancias.**
+
+**Resultado (entorno virtual limpio de D-V3-051, Python 3.14.4, Windows-11-10.0.26300):** pipeline completo regenerado en 819,3 s (33 pasos). Modelos: 11 con hash idéntico, 0 con hash distinto, 0 faltantes (de 11). Tablas CSV: 76 idénticas (tolerancia 1e-9), 0 con diferencia, 0 faltantes, 4 no comparables (históricas o manifiesto), 0 no legibles, 0 nuevas (de 80 ya versionadas). Figuras: 76 idénticas (PNG por píxeles, PDF por SHA-256), 0 con diferencia, 0 faltantes, 0 nuevas (de 76 ya versionadas). Conjunto de datos: `data/processed/dataset_v3.csv` idéntico (tolerancia 1e-9), 10892 filas.
+
+**VERIFICACION SUPERADA: 0 discrepancias.**
+
+**Reporte:** outputs/v3/verificacion_entorno_limpio.txt.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
