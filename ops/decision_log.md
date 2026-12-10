@@ -2330,3 +2330,39 @@ Tablas: v4_conjuntos_variables.csv y v4_conjuntos_sin_filas_comunes.csv. v17_aud
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-052 — Alternativas a la dependencia del nivel térmico absoluto (solo desarrollo)
+
+**Motivación:** observación del director sobre sensibilidad térmica y falsas alarmas: el conjunto elegido (S_RAW) usa el nivel absoluto de T1, T2, T3 como predictor, lo que puede generar falsas alarmas si el nivel térmico ambiente o de operación se desplaza (deriva de sensor, calibración distinta entre sesiones). Se evalúan, de forma informativa y solo en desarrollo, conjuntos de variables que reducen esa dependencia.
+
+**Diseño:** script nuevo `src/v20_alternativas_termicas.py` (reutiliza `filas_de`, `pesos_clase`, `metricas_t1`, `macro_f1` de `v4_comun`; `construir_pipeline`/`factory_elegido`/`ESTANDARIZAR_ELEGIDO` con el mismo patrón que `v4_comparaciones.py`; `recortar` y `construir_x_elec_trel` importados de `v9_perturbaciones.py`, sin copiarlos). Ningún modelo congelado se modifica; la configuración elegida (RF, `PARAMS_ELEGIDOS`, semilla 42) y la regla de selección no cambian.
+
+Cinco conjuntos, todos con los 5 canales eléctricos (Ia, Ib, VDC, IDC, VD): S_RAW (8 canales, referencia), S_ELEC (solo eléctricos), S_ELEC_TREL (eléctricos + T1−T2, T1−T3, T2−T3, rango_T, igual que V9), S_TBASE (eléctricos + ΔT_i = T_i − b_i, con b_i = mediana de T_i en las primeras B=50 filas de la corrida por row_id) y S_TBASE_TREL (S_TBASE + las 4 variables térmicas relativas de S_ELEC_TREL). Las primeras B filas de cada corrida se excluyen del entrenamiento en los 5 conjuntos por igual (para comparar sobre las mismas filas); la validación no cambia. Se verifica con un assert que esas B filas están siempre en el entrenamiento de los 3 pliegues (normalización causal con referencia inicial fija por corrida).
+
+Desarrollo (`v20_alternativas_desarrollo.csv`): para cada conjunto y pliegue (1, 2, 3), se entrena y evalúa en la validación del pliegue; se agregan promedio/mínimo/máximo entre pliegues de macro-F1 (T3), FAR y recall de falla (T1) y macro-F1 por familia (T2).
+
+Sensibilidad (`v20_alternativas_perturbaciones.csv`): un modelo por conjunto, entrenado una sola vez con el entrenamiento completo del pliegue 3 sin las primeras B filas; se evalúa en la validación del pliegue 3 bajo desplazamiento térmico común (δ ∈ {−20,−10,−5,5,10,20} en T1, T2, T3) y diferencial (δ ∈ {−10,10} en un solo termistor), sobre las 8 entradas crudas recortadas a [0,1023]. Para S_TBASE y S_TBASE_TREL se distinguen dos variantes (columna "aplicacion"): "solo_evaluacion" (la perturbación no afecta las filas de referencia b_i, como una deriva de sensor durante la corrida) y "toda_la_corrida" (b_i se recalcula con los valores perturbados, como una calibración distinta de la sesión); para los demás conjuntos la columna vale "no_aplica".
+
+**Resultados — Desarrollo (`v20_alternativas_desarrollo.csv`, promedio de 3 pliegues):**
+
+| conjunto | n_features | macro_f1_T3 (prom/min/max) | FAR_T1 (prom/min/max) | recall_falla_T1 (prom) | macro_f1_T2 (prom) |
+|---|---|---|---|---|---|
+| S_RAW | 8 | 0,9758 / 0,9623 / 0,9859 | 0,0177 / 0,0071 / 0,0266 | 0,9984 | 0,9857 |
+| S_ELEC | 5 | 0,3800 / 0,2846 / 0,4278 | 0,4143 / 0,1684 / 0,7943 | 0,9530 | 0,5377 |
+| S_ELEC_TREL | 9 | 0,9465 / 0,9221 / 0,9593 | 0,0426 / 0,0319 / 0,0603 | 0,9872 | 0,9672 |
+| S_TBASE | 8 | 0,8234 / 0,6984 / 0,8876 | 0,1478 / 0,0284 / 0,3688 | 0,9967 | 0,8933 |
+| S_TBASE_TREL | 12 | 0,9652 / 0,9352 / 0,9822 | 0,0106 / 0,0053 / 0,0142 | 0,9885 | 0,9872 |
+
+n_train_prom = 4614, n_val_prom = 1373 para los 5 conjuntos (mismas filas de entrenamiento y validación).
+
+**Resultados — Sensibilidad (`v20_alternativas_perturbaciones.csv`, validación pliegue 3, 84 filas):** bajo `offset_termico_comun` (δ de −20 a 20), S_RAW varía entre macro_f1_T3=0,314 (δ=−20) y 0,753 (δ=5); S_TBASE con aplicacion="toda_la_corrida" permanece constante en macro_f1_T3=0,8876, FAR_T1=0,0284 para todo δ (ΔT_i no cambia bajo un desplazamiento común con b_i recalculado); la misma variante "solo_evaluacion" varía entre 0,167 y 0,551; S_TBASE_TREL "toda_la_corrida" permanece en 0,9822/0,0053 para todo δ. S_ELEC y S_ELEC_TREL (no dependen de b_i) no varían con "aplicacion" porque esa columna no les aplica; S_ELEC_TREL si varía con el nivel de δ (0,959 a 0,533-0,770 según sensor/δ en `offset_termico_diferencial`) porque sus diferencias de T se recalculan después de la perturbación. En 0 de las 84 filas hubo saturaciones (n_saturaciones=0 en todas).
+
+**Controles de consistencia:** 5a (S_RAW sin excluir las primeras B filas, 3 pliegues) reproduce `v4_conjuntos_sin_filas_comunes.csv`: macro_f1_T3=0,9811, FAR_T1=0,0177 (4 decimales) — OK. 5b (entrenamiento completo del pliegue 3, sin excluir filas) reproduce `v9_perturbaciones.csv` para bloque=validacion_pliegue3, escenarios offset_termico_comun y offset_termico_diferencial, con S_RAW y S_ELEC_TREL: macro_f1_T3_mediana y FAR_T1_mediana coinciden con tolerancia 1e-9 en todas las filas — OK. Control 5b usa las mismas funciones de `v5_metricas.py` (`matriz_confusion`, `macro_f1_balanced_acc`, `metricas_t1_desde_matriz_binaria`, convención zero_division=0) que generaron `v9_perturbaciones.csv`, y no `v4_comun.macro_f1`/`metricas_t1` (convención zero_division=nan) que sí se usan en el resto de V20 (Secciones 3 y 4, como pide el protocolo de este paso) — ambas convenciones son del propio repositorio (documentadas en `v4_comun.py` y `v5_metricas.py`), pero no son numéricamente equivalentes en general; se usó en cada control la misma convención que generó la tabla objetivo, para una comparación consistente.
+
+**Efecto en las conclusiones:** el modelo elegido (S_RAW, RF, `PARAMS_ELEGIDOS`) y el protocolo de selección no cambian. Los resultados anteriores son informativos: documentan, en desarrollo, cómo varía el desempeño si se reduce la dependencia del nivel térmico absoluto, sin reemplazar el conjunto principal ni alterar ninguna tabla previa.
+
+**Pruebas:** `tests/test_v20_alternativas.py` (3 pruebas: cálculo de b_i solo con las primeras B filas y su presencia en el entrenamiento de los 3 pliegues; invarianza exacta de ΔT_i bajo "toda_la_corrida" con desplazamiento común; el script nunca usa filas del bloque final). `pytest -q`: 103 passed, 4 skipped.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
