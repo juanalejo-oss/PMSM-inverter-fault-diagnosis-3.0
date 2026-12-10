@@ -2363,6 +2363,8 @@ n_train_prom = 4614, n_val_prom = 1373 para los 5 conjuntos (mismas filas de ent
 
 **Pruebas:** `tests/test_v20_alternativas.py` (3 pruebas: cálculo de b_i solo con las primeras B filas y su presencia en el entrenamiento de los 3 pliegues; invarianza exacta de ΔT_i bajo "toda_la_corrida" con desplazamiento común; el script nunca usa filas del bloque final). `pytest -q`: 103 passed, 4 skipped.
 
+**Commit final:** `b280eacbcd3189808500961093867d60d3c7663f` (2026-12-09), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
