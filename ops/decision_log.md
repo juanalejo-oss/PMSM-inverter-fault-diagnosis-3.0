@@ -2403,6 +2403,8 @@ n_train_prom = 4614, n_val_prom = 1373 para los 5 conjuntos (mismas filas de ent
 
 **Reporte:** outputs/v3/verificacion_entorno_limpio.txt.
 
+**Commit final:** `549c1c64ab72b324e4c44509fa703e77754d444d` (2026-12-10), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
