@@ -2325,6 +2325,8 @@ Tablas: v4_conjuntos_variables.csv y v4_conjuntos_sin_filas_comunes.csv. v17_aud
 
 **Resultado** (entorno virtual nuevo desde requirements-lock.txt, Python 3.14.4, Windows-11-10.0.26300): 32 pasos en 13,6 min (818,2 s); modelos 11 de 11 con hash idéntico; tablas CSV 74 idénticas, 4 no comparables (históricas o manifiesto), 0 con diferencia, 0 faltantes, 0 nuevas; conjunto de datos idéntico (10892 filas). VERIFICACION SUPERADA. Reporte: outputs/v3/verificacion_entorno_limpio.txt.
 
+**Commit final:** `2488792a8c78d0c8049100fc8746a78d0f7db690` (2026-12-09), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
