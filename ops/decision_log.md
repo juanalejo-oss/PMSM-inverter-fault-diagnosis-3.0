@@ -2368,3 +2368,19 @@ n_train_prom = 4614, n_val_prom = 1373 para los 5 conjuntos (mismas filas de ent
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-053 — Verificación final de reproducibilidad (incluye V20)
+
+**Commit verificado:** `eb7b2ee431923afa4a42edf9ca0ba21541b9d457` (2026-12-09), en `master`.
+
+**Entorno:** mismo entorno virtual limpio de D-V3-051 (creado desde requirements-lock.txt), Python 3.14.4, Windows-11-10.0.26300.
+
+**Resultado:** pipeline completo regenerado en 1036,1 s (33 pasos, incluye V20). Modelos: 11 con hash idéntico, 0 con hash distinto, 0 faltantes (de 11). Tablas CSV: 76 idénticas (tolerancia 1e-9), 0 con diferencia, 0 faltantes, 4 no comparables (históricas o manifiesto: v10_manifiesto_resultados.csv, v14_neff_antes_despues.csv, v16_auditoria_antes_despues.csv, v17_auditoria_antes_despues.csv), 0 no legibles, 0 nuevas (de 80 ya versionadas). Conjunto de datos: data/processed/dataset_v3.csv idéntico (tolerancia 1e-9), 10892 filas.
+
+**VERIFICACION SUPERADA: 0 discrepancias.**
+
+**Reporte:** outputs/v3/verificacion_entorno_limpio.txt.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
