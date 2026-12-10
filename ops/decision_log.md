@@ -2286,7 +2286,7 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 
 **Alcance:** todo el cálculo reutilizado (t_reg, ACF, historia térmica) viene de scripts y tablas ya existentes; no se reentrena ningún modelo ni se cambia ningún resultado.
 
-**Commit final:** pendiente.
+**Commit final:** `c543b569fd2ce99eb8d96cbcb0bac4bf0380e8e8` (2026-12-09), en `master`.
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
