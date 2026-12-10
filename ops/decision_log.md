@@ -2291,3 +2291,26 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-050 — Ajuste de S_FASE solo con entrenamiento y comparación de conjuntos sobre las mismas filas (V4 5b; puntos 11 y 13 del director)
+
+**Hallazgo:** en src/v4_comparaciones.py, S_FASE se ajustaba también con la validación (FaseClarke.fit(val): la mediana de F0 usaba las etiquetas de validación). Además, S_WIN_5/10/20 se evaluaban con menos filas que los demás conjuntos (n_val_prom 1337/1292/1202 frente a 1373), porque la ventana descarta las primeras filas de cada segmento.
+
+**Corrección:** todo transformador se ajusta solo con el entrenamiento del pliegue y se aplica sin reajustar a la validación. Todos los conjuntos se evalúan sobre las mismas filas: las válidas para la ventana más larga (L = 20) en entrenamiento y validación (n_train_prom 4874, n_val_prom 1202). ElecTRel y CausalWindow no estiman parámetros, por lo que no tenían fuga.
+
+**Cifras** (macro-F1 T3, promedio de los 3 pliegues de desarrollo; el bloque final no se usa):
+antes -> solo ajuste corregido -> ajuste corregido + mismas filas
+S_RAW 0,9811 -> 0,9811 -> 0,9759
+S_WIN_5 0,9849 -> 0,9849 -> 0,9840
+S_WIN_10 0,9948 -> 0,9948 -> 0,9899
+S_WIN_20 0,9994 -> 0,9994 -> 0,9994
+S_FASE 0,0786 -> 0,4587 -> 0,4411
+S_ELEC_TREL 0,9565 -> 0,9565 -> 0,9563
+FAR T1 con mismas filas: S_RAW 1,71%; S_WIN_5 3,79%; S_WIN_10 2,81%; S_WIN_20 0,18%; S_FASE 37,25%; S_ELEC_TREL 3,91%.
+Tablas: v4_conjuntos_variables.csv y v4_conjuntos_sin_filas_comunes.csv. v17_auditoria_antes_despues.csv no se modifica (registra el estado anterior).
+
+**Efecto en las conclusiones:** corregido el ajuste, S_FASE sube a 0,44–0,46 y sigue muy por debajo de S_RAW porque no incluye temperaturas. Con filas comunes, las ventanas siguen por encima de S_RAW. No cambian el conjunto principal (S_RAW), el modelo elegido, la regla de selección ni las demás tablas de V4.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---

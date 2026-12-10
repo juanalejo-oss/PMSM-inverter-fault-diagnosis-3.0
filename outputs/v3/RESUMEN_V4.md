@@ -74,14 +74,16 @@ Diferencia pequeña para este modelo/dataset — `v4_ponderacion.csv`.
 
 | Conjunto | macro-F1(T3) | FAR(T1) |
 |---|---:|---:|
-| S_RAW (principal) | 0,9811 | 1,77% |
-| S_WIN_5 | 0,9849 | 4,46% |
-| S_WIN_10 | 0,9948 | 1,32% |
+| S_RAW (principal) | 0,9759 | 1,71% |
+| S_WIN_5 | 0,9840 | 3,79% |
+| S_WIN_10 | 0,9899 | 2,81% |
 | **S_WIN_20** | **0,9994** | 0,18% |
-| **S_FASE** | **0,079** | 33,9% |
-| S_ELEC_TREL | 0,9565 | 4,14% |
+| **S_FASE** | **0,4411** | 37,25% |
+| S_ELEC_TREL | 0,9563 | 3,91% |
 
-S_FASE colapsa porque no incluye ninguna variable térmica (T1-T3), y ya se sabe (REV-GM, V2) que F6–F8 dependen fuertemente de ellas — consistente, no un error. `v4_conjuntos_variables.csv`.
+Todos los conjuntos se evalúan sobre las mismas filas (válidas para L = 20): n_train_prom 4874, n_val_prom 1202 (D-V3-050).
+
+S_FASE queda muy por debajo de S_RAW porque no incluye las temperaturas (T1–T3), de las que dependen F6–F8 (REV-GM, V2). Sus parámetros se ajustan solo con el entrenamiento de cada pliegue (D-V3-050). `v4_conjuntos_variables.csv`; sin filas comunes: `v4_conjuntos_sin_filas_comunes.csv`.
 
 ## 6. Sensibilidad a G∈{25,50,100}
 

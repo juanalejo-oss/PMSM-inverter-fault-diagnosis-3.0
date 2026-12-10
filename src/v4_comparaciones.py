@@ -54,59 +54,72 @@ print(pond_df.to_string(index=False))
 # ══════════════════════════════════════════════════════════════════════════
 # 5b - Conjuntos de variables (informativo; el principal sigue siendo S_RAW)
 # ══════════════════════════════════════════════════════════════════════════
-def _features_S_WIN(part_df, L):
-    cw = CausalWindow(L=L).fit(part_df)
-    win = cw.transform(part_df)
-    full = pd.concat([part_df[PRED_COLS], win], axis=1)
-    valido = filas_validas(win)
-    return full[valido], valido
+# D-V3-050: todo transformador se ajusta SOLO con el entrenamiento del pliegue
+# y se aplica sin reajustar a la validacion (antes S_FASE se ajustaba con la
+# validacion: la mediana de F0 usaba sus etiquetas). Ademas, todos los
+# conjuntos se comparan sobre las MISMAS filas: las validas para la ventana
+# mas larga (L = 20) en entrenamiento y en validacion.
+CONJ_NOMBRES = ["S_RAW", "S_WIN_5", "S_WIN_10", "S_WIN_20", "S_FASE", "S_ELEC_TREL"]
 
 
-def _features_S_FASE(part_df):
-    fc = FaseClarke().fit(part_df)
-    return fc.transform(part_df), pd.Series(True, index=part_df.index)
+def _features(nombre_conj, train, val):
+    """Devuelve (X_tr, X_va) con el transformador ajustado solo en train."""
+    if nombre_conj == "S_RAW":
+        return train[PRED_COLS], val[PRED_COLS]
+    if nombre_conj.startswith("S_WIN"):
+        L = int(nombre_conj.split("_")[-1])
+        cw = CausalWindow(L=L).fit(train)
+        return (pd.concat([train[PRED_COLS], cw.transform(train)], axis=1),
+                pd.concat([val[PRED_COLS], cw.transform(val)], axis=1))
+    if nombre_conj == "S_FASE":
+        fc = FaseClarke().fit(train)
+        return fc.transform(train), fc.transform(val)
+    if nombre_conj == "S_ELEC_TREL":
+        et = ElecTRel().fit(train)
+        return et.transform(train), et.transform(val)
+    raise ValueError(nombre_conj)
 
 
-def _features_S_ELEC_TREL(part_df):
-    et = ElecTRel().fit(part_df)
-    return et.transform(part_df), pd.Series(True, index=part_df.index)
+def _evaluar_conjuntos(filas_comunes):
+    filas = []
+    for nombre_conj in CONJ_NOMBRES:
+        metr_pliegues = []
+        for p in ["1", "2", "3"]:
+            train = filas_de("train", p)
+            val = filas_de("val", p)
+            X_tr, X_va = _features(nombre_conj, train, val)
+            if filas_comunes:
+                cw20 = CausalWindow(L=20).fit(train)
+                m_tr = filas_validas(cw20.transform(train))
+                m_va = filas_validas(cw20.transform(val))
+            else:
+                m_tr = filas_validas(X_tr)
+                m_va = filas_validas(X_va)
+            X_tr, X_va = X_tr[m_tr], X_va[m_va]
+            assert not X_tr.isna().any().any() and not X_va.isna().any().any()
+            y_tr, y_va = train["FDD"][m_tr], val["FDD"][m_va]
+            w = pesos_clase(y_tr)
+            sw = y_tr.map(w).to_numpy()
+            pipe = construir_pipeline(factory_elegido(), ESTANDARIZAR_ELEGIDO)
+            pipe.fit(X_tr, y_tr, clf__sample_weight=sw)
+            y_pred = pipe.predict(X_va)
+            m1 = metricas_t1(y_va, y_pred)
+            metr_pliegues.append({"macro_f1_T3": macro_f1(y_va, y_pred, CLASS_ORDER), "FAR_T1": m1["FAR"],
+                                  "recall_falla_T1": m1["recall_falla"],
+                                  "n_train": len(X_tr), "n_val": len(X_va)})
+        dfp = pd.DataFrame(metr_pliegues)
+        filas.append({"conjunto": nombre_conj, "n_features": X_tr.shape[1],
+                      "macro_f1_T3": dfp["macro_f1_T3"].mean(), "FAR_T1": dfp["FAR_T1"].mean(),
+                      "recall_falla_T1": dfp["recall_falla_T1"].mean(),
+                      "n_train_prom": dfp["n_train"].mean(), "n_val_prom": dfp["n_val"].mean(),
+                      "filas_comunes": filas_comunes})
+        print(f"  {nombre_conj} (filas_comunes={filas_comunes}): macro_f1_T3={filas[-1]['macro_f1_T3']:.4f}")
+    return pd.DataFrame(filas)
 
 
-conjunto_rows = []
-for nombre_conj in ["S_RAW", "S_WIN_5", "S_WIN_10", "S_WIN_20", "S_FASE", "S_ELEC_TREL"]:
-    metr_pliegues = []
-    for p in ["1", "2", "3"]:
-        train = filas_de("train", p)
-        val = filas_de("val", p)
-        if nombre_conj == "S_RAW":
-            X_tr, X_va = train[PRED_COLS], val[PRED_COLS]
-        elif nombre_conj.startswith("S_WIN"):
-            L = int(nombre_conj.split("_")[-1])
-            X_tr, mask_tr = _features_S_WIN(train, L)
-            X_va, mask_va = _features_S_WIN(val, L)
-            train, val = train[mask_tr], val[mask_va]
-        elif nombre_conj == "S_FASE":
-            X_tr, _ = _features_S_FASE(train)
-            X_va, _ = _features_S_FASE(val)
-        elif nombre_conj == "S_ELEC_TREL":
-            X_tr, _ = _features_S_ELEC_TREL(train)
-            X_va, _ = _features_S_ELEC_TREL(val)
-        y_tr, y_va = train["FDD"], val["FDD"]
-        w = pesos_clase(y_tr)
-        sw = y_tr.map(w).to_numpy()
-        pipe = construir_pipeline(factory_elegido(), ESTANDARIZAR_ELEGIDO)
-        pipe.fit(X_tr, y_tr, clf__sample_weight=sw)
-        y_pred = pipe.predict(X_va)
-        mf1_t3 = macro_f1(y_va, y_pred, CLASS_ORDER)
-        m1 = metricas_t1(y_va, y_pred)
-        metr_pliegues.append({"macro_f1_T3": mf1_t3, "FAR_T1": m1["FAR"], "recall_falla_T1": m1["recall_falla"],
-                               "n_train": len(X_tr), "n_val": len(X_va)})
-    dfp = pd.DataFrame(metr_pliegues)
-    conjunto_rows.append({"conjunto": nombre_conj, "n_features": None,
-                           "macro_f1_T3": dfp["macro_f1_T3"].mean(), "FAR_T1": dfp["FAR_T1"].mean(),
-                           "recall_falla_T1": dfp["recall_falla_T1"].mean(),
-                           "n_train_prom": dfp["n_train"].mean(), "n_val_prom": dfp["n_val"].mean()})
-    print(f"  {nombre_conj}: macro_f1_T3={conjunto_rows[-1]['macro_f1_T3']:.4f}")
+conjuntos_sin_comunes = _evaluar_conjuntos(filas_comunes=False)
+conjuntos_sin_comunes.to_csv(os.path.join(OUT_V3_TABLES, "v4_conjuntos_sin_filas_comunes.csv"), index=False)
+conjunto_rows = _evaluar_conjuntos(filas_comunes=True).to_dict("records")
 conjuntos_df = pd.DataFrame(conjunto_rows)
 conjuntos_df.to_csv(os.path.join(OUT_V3_TABLES, "v4_conjuntos_variables.csv"), index=False)
 print("\nGuardado: v4_conjuntos_variables.csv (informativo; el conjunto principal sigue siendo S_RAW, protocolo 4.2)")
