@@ -241,12 +241,24 @@ def resumen_auc_por_canal(auc_df):
 
 
 def figura_auc_heatmap(auc_df):
-    etiquetas_pares = [f"{ci}-{cj}" for ci, cj in PARES_CLASES]
+    """D-V3-049 (punto 18): las 36 filas se reordenan en tres grupos -
+    (a) F0 frente a cada falla, (b) pares dentro de las fallas electricas
+    F1-F5, (c) el resto - separados por una linea horizontal y una
+    etiqueta de grupo; dentro de cada grupo se conserva el orden natural
+    de PARES_CLASES."""
+    FALLAS_ELECTRICAS = ["F1", "F2", "F3", "F4", "F5"]
+    grupo_a = [(ci, cj) for ci, cj in PARES_CLASES if ci == "F0"]
+    grupo_b = [(ci, cj) for ci, cj in PARES_CLASES if ci in FALLAS_ELECTRICAS and cj in FALLAS_ELECTRICAS]
+    grupo_c = [p for p in PARES_CLASES if p not in grupo_a and p not in grupo_b]
+    orden_pares = grupo_a + grupo_b + grupo_c
+    assert len(orden_pares) == len(PARES_CLASES) == 36
+
+    etiquetas_pares = [f"{ci}-{cj}" for ci, cj in orden_pares]
     piv = auc_df.pivot(index=["clase_i", "clase_j"], columns="canal", values="auc_sim")
     piv.index = [f"{ci}-{cj}" for ci, cj in piv.index]
     piv = piv.reindex(index=etiquetas_pares, columns=PRED_COLS)
 
-    fig, ax = plt.subplots(figsize=(6.9, 9.0))
+    fig, ax = plt.subplots(figsize=(6.9, 8.5))
     im = ax.imshow(piv.to_numpy(), aspect="auto", cmap="YlGnBu", vmin=0.5, vmax=1.0)
     for i in range(piv.shape[0]):
         for j in range(piv.shape[1]):
@@ -257,6 +269,21 @@ def figura_auc_heatmap(auc_df):
     ax.set_xlabel("Canal", fontsize=7)
     for s in ax.spines.values():
         s.set_visible(False)
+
+    n_a, n_b, n_c = len(grupo_a), len(grupo_b), len(grupo_c)
+    n_total = n_a + n_b + n_c
+    for y in (n_a - 0.5, n_a + n_b - 0.5):
+        ax.axhline(y, color="black", lw=0.8)
+    grupos_etiqueta = [
+        ("F0 frente a cada falla", n_a / 2 - 0.5),
+        ("Entre fallas eléctricas", n_a + n_b / 2 - 0.5),
+        ("Resto", n_a + n_b + n_c / 2 - 0.5),
+    ]
+    for nombre, i_centro in grupos_etiqueta:
+        y_frac = 1 - (i_centro + 0.5) / n_total
+        ax.text(-0.17, y_frac, nombre, transform=ax.transAxes, fontsize=7,
+                 ha="right", va="center", rotation=90)
+
     cb = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
     cb.set_label("AUC simetrizado = max(AUC, 1-AUC) (• = AUC simetrizado >= 0,9)", fontsize=7)
     cb.ax.tick_params(labelsize=7)
@@ -336,16 +363,14 @@ def construir_redundancia(matrices):
 
 
 def figura_correlaciones(matrices):
-    prom_pearson = sum(matrices[("pearson", c)] for c in CLASS_ORDER) / len(CLASS_ORDER)
-    prom_spearman = sum(matrices[("spearman", c)] for c in CLASS_ORDER) / len(CLASS_ORDER)
+    """D-V3-049 (punto 16): solo las 2 matrices globales de la region de
+    desarrollo (Pearson, Spearman); se quito el promedio intraclase."""
     paneles = [
         ("Pearson, global (desarrollo)", matrices[("pearson", "global")]),
         ("Spearman, global (desarrollo)", matrices[("spearman", "global")]),
-        ("Pearson, promedio intraclase", prom_pearson),
-        ("Spearman, promedio intraclase", prom_spearman),
     ]
-    fig, axs = plt.subplots(2, 2, figsize=(6.9, 6.9))
-    for ax, (titulo, mat) in zip(axs.flat, paneles):
+    fig, axs = plt.subplots(1, 2, figsize=(6.9, 3.6))
+    for ax, (titulo, mat) in zip(axs, paneles):
         im = ax.imshow(mat.loc[PRED_COLS, PRED_COLS].to_numpy(), cmap="RdBu_r", vmin=-1, vmax=1)
         for i in range(len(PRED_COLS)):
             for j in range(len(PRED_COLS)):

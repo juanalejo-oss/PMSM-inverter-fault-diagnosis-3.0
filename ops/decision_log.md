@@ -2263,3 +2263,31 @@ El efecto es mayor en los conjuntos sin variables eléctricas completas (S_ELEC,
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-049 — Figuras del capítulo 3 rediseñadas según las observaciones del director (puntos 13–20), sin cambios en cálculos ni en tablas
+
+**Decisión:** Generar las figuras nuevas y reemplazar dos existentes que pidió el director en su documento de observaciones (puntos 13, 14, 15, 16, 18, 19, 20), sin tocar ningún cálculo ni tabla CSV. Las 4 figuras nuevas se añadieron en `src/v19_oe1_figuras_capitulo3.py`; los puntos 16 y 18 se resolvieron reemplazando `figura_correlaciones` y `figura_auc_heatmap` dentro de `src/v15_oe1_analisis.py` (mismos nombres de archivo de salida).
+
+**`src/v19_oe1_figuras_capitulo3.py`** (nuevo; reutiliza `region_desarrollo` y `acf_curva` de `v15_oe1_analisis.py` y `amplitud_causal`/`construir_regimen_f0` de `v18_oe1_firmas.py`, sin copiar los cálculos):
+- `oe1_f8_regimen_f0` (punto 13): fila superior, Ia e Ib de F0 completa (región de desarrollo) frente a t_s, con línea vertical en t_reg = 111,4 s; fila inferior, ventanas de 30 s de Ia en F0 en régimen (desde t_reg+60 s), F4 y F2, con el mismo eje y.
+- `oe1_f9_cajas` (punto 14): diagramas de caja (sin atípicos) de los 8 canales en dos bloques («Variables eléctricas», «Variables térmicas»), con F0 dividida en «F0 antes» / «F0 régimen» seguida de F1–F8.
+- `oe1_f10_termica` (puntos 15 y 19): 4 paneles con eje x compartido (las 9 corridas en orden cronológico, leído de `oe1_t5b_termica_por_corrida.csv` ya guardada, sin recalcular); paneles 1–3 con una flecha por corrida (valor inicial → final) de T1, T2, T3; panel 4 con el rango entre ramas (máx−mín de T1/T2/T3) al inicio y al final.
+- `oe1_f11_acf_ejemplos` (punto 20): ACF (estimador sesgado ya usado en el repositorio) hasta el rezago 100 de Ia y T1 en F0, F4 y F7, con línea en 1/e y en el rezago 50 («brecha G = 50»).
+
+**`src/v15_oe1_analisis.py`:**
+- `figura_correlaciones` (punto 16, mismo archivo `oe1_f4_correlaciones`): se redujo a 2 paneles (Pearson y Spearman globales de la región de desarrollo, antes 4 con el promedio intraclase); `figsize=(6.9, 3.6)`; una sola barra de color.
+- `figura_auc_heatmap` (punto 18, mismo archivo `oe1_f3_auc_heatmap`): las 36 filas de pares se reordenaron en tres grupos con una línea horizontal y una etiqueta a la izquierda: «F0 frente a cada falla» (8 pares), «Entre fallas eléctricas» (F1–F5, 10 pares), «Resto» (18 pares); dentro de cada grupo se conserva el orden natural de `PARES_CLASES`; `figsize=(6.9, 8.5)`. Se mantiene el punto negro en AUC simetrizado >= 0,9 y la barra de color.
+
+**Interpretación no especificada literalmente (judgment call, documentado):** el enunciado fija el inicio de la ventana de 30 s de F0 en régimen (t_reg + 60 s) pero no dice dónde empieza la ventana de Ia en F4 y F2 (`oe1_f8_regimen_f0`, panel inferior); se usaron los primeros 30 s de la región de desarrollo de cada una, al no tener un transitorio de arranque que saltar como F0.
+
+**Regeneración:** `cd src && python v19_oe1_figuras_capitulo3.py && python v15_oe1_analisis.py`, en ese orden.
+
+**Verificación:** `git status` tras regenerar solo mostró archivos de figuras (PNG/PDF, nuevos o modificados), `src/v15_oe1_analisis.py`, `src/v19_oe1_figuras_capitulo3.py` y `outputs/v3/RESUMEN_V15.md` — ningún CSV cambió (`git diff --name-only -- '*.csv'` sin salida). `RESUMEN_V15.md` cambió porque su lista de hashes SHA-256 se arma recorriendo toda la carpeta `figures/oe1/` (incluye también las figuras nuevas de D-V3-048/049 que comparten esa carpeta), no por ningún cálculo nuevo; varios PDF no tocados por este cambio (`oe1_f2b_tramos`, `oe1_f3b_ecdf`, `oe1_f4b_correlaciones_por_clase`, `oe1_f5_acf_resumen`) cambiaron de hash solo por el metadato de fecha que matplotlib incrusta al reejecutar el script (sus PNG no cambiaron), mismo fenómeno ya documentado en D-V3-047. pytest: 94/95 pasan, 4 omitidas; la única falla (`test_salidas_previas_de_outputs_v3_sin_cambios`) es la esperada porque `v10_manifiesto_resultados.csv` aún no se ha refrescado contra estas figuras rediseñadas deliberadamente (mismo patrón que D-V3-047/048: se corrige al refrescar el manifiesto con `v10_cierre.py`, no antes de que el autor revise las figuras).
+
+**Alcance:** todo el cálculo reutilizado (t_reg, ACF, historia térmica) viene de scripts y tablas ya existentes; no se reentrena ningún modelo ni se cambia ningún resultado.
+
+**Commit final:** pendiente.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
