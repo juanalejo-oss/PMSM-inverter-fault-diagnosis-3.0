@@ -2316,3 +2316,15 @@ Tablas: v4_conjuntos_variables.csv y v4_conjuntos_sin_filas_comunes.csv. v17_aud
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-051 — Verificación de reproducibilidad estricta (run_all_v3.py --verificar)
+
+**Hallazgo (revisión del director):** la verificación terminaba con código 0 aunque hubiera diferencias; un NaN en un solo lado no se detectaba; no se detectaban tablas nuevas; v18_oe1_firmas.py y v19_oe1_figuras_capitulo3.py no formaban parte del flujo; la opción --reporte documentada no existía.
+
+**Cambio:** run_all_v3.py incluye V18 y V19; compara NaN, infinitos, tipos y valores finitos (tolerancia 1e-9); normaliza rutas; detecta tablas nuevas; compara también data/processed/dataset_v3.csv; escribe el reporte en archivo siempre; termina con código 1 ante cualquier discrepancia. Pruebas en tests/test_run_all_verificacion.py. v16/v17_auditoria_antes_despues.csv se declaran históricas (registros de antes/después que ningún script regenera). No cambia ningún cálculo ni ninguna tabla.
+
+**Resultado** (entorno virtual nuevo desde requirements-lock.txt, Python 3.14.4, Windows-11-10.0.26300): 32 pasos en 13,6 min (818,2 s); modelos 11 de 11 con hash idéntico; tablas CSV 74 idénticas, 4 no comparables (históricas o manifiesto), 0 con diferencia, 0 faltantes, 0 nuevas; conjunto de datos idéntico (10892 filas). VERIFICACION SUPERADA. Reporte: outputs/v3/verificacion_entorno_limpio.txt.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---

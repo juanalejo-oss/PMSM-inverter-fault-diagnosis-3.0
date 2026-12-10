@@ -8,9 +8,11 @@ Ejecuta, en orden, los scripts de src/vX_*.py que producen el pipeline
 completo V1 (ingesta) -> V2 (particiones) -> V3 (variables) -> V4 (busqueda
 y congelamiento) -> V5-V9 (reevaluacion exploratoria del bloque final,
 ablacion, detectores, umbral, perturbaciones) -> V10 (cierre dinamico y
-LaTeX), cada uno como un subproceso de Python independiente (mismo
-interprete que ejecuta este script, via sys.executable), con cwd = raiz del
-repositorio (igual que la ejecucion manual bloque por bloque documentada en
+LaTeX) -> V11-V13 (figuras y tablas de la tesis) -> V15 (analisis de OE1)
+-> V18-V19 (firmas electricas y figuras adicionales de OE1, D-V3-048/049),
+cada uno como un subproceso de Python independiente (mismo interprete que
+ejecuta este script, via sys.executable), con cwd = raiz del repositorio
+(igual que la ejecucion manual bloque por bloque documentada en
 ops/INSTRUCCIONES_VSCODE.md).
 
 Modo normal (sin argumentos): ejecuta el pipeline completo escribiendo en
@@ -18,17 +20,38 @@ outputs/v3/ y data/processed/dataset_v3.csv (las rutas reales del
 repositorio). Pensado para una regeneracion real desde cero (p. ej. en un
 repositorio clonado sin outputs/v3/ todavia).
 
-Modo --verificar: ejecuta el mismo pipeline completo, pero redirigido (via
-la variable de entorno V3_OUTPUT_ROOT, ver src/config_v3.py) a un directorio
-temporal aislado, SIN tocar los outputs/v3/ ya guardados y versionados.
-Al terminar, compara automaticamente:
+Modo --verificar (D-V3-051: endurecida tras revision del director): ejecuta
+el mismo pipeline completo, pero redirigido (via la variable de entorno
+V3_OUTPUT_ROOT, ver src/config_v3.py) a un directorio temporal aislado, SIN
+tocar los outputs/v3/ ya guardados y versionados. Al terminar, compara
+automaticamente:
   - los hashes SHA-256 de los modelos congelados regenerados contra
     outputs/v3/tables/v4_modelos_hashes.csv (los hashes ya registrados en
     D-V3-023);
-  - cada valor numerico de las tablas CSV regeneradas contra la tabla ya
-    guardada con el mismo nombre, con tolerancia 1e-9.
-No se sobreescribe nada en outputs/v3/ en este modo: solo se escribe el
-reporte de comparacion (ruta dada por --reporte).
+  - cada columna de cada tabla CSV regenerada (recorriendo subcarpetas)
+    contra la tabla ya guardada con el mismo nombre: en columnas numericas,
+    un NaN en un solo lado, un +-infinito en distinta posicion/signo, o una
+    diferencia > 1e-9 entre valores finitos en ambos lados cuentan como
+    discrepancia; una columna numerica en un lado y no en el otro cuenta
+    como "tipo distinto"; en columnas de texto (tras normalizar rutas, ver
+    abajo) el texto debe coincidir exactamente;
+  - las tablas CSV que existen en la regeneracion pero no en
+    outputs/v3/tables/ ("TABLA NUEVA no versionada");
+  - data/processed/dataset_v3.csv regenerado contra el guardado, con las
+    mismas reglas.
+Las columnas de texto (no solo COLUMNAS_RUTA) se normalizan antes de
+comparar: se sustituye el directorio temporal de la regeneracion por la
+raiz del repositorio y "\\" por "/", para que una ruta absoluta que cambia
+solo por V3_OUTPUT_ROOT no cuente como diferencia.
+
+No se sobreescribe nada en outputs/v3/ en este modo: el reporte completo se
+escribe SIEMPRE en el archivo --reporte (por defecto
+outputs/v3/verificacion_entorno_limpio.txt), tanto si la verificacion
+termina en "VERIFICACION SUPERADA: 0 discrepancias" como si un paso del
+pipeline falla o hay discrepancias ("VERIFICACION FALLIDA: N
+discrepancias"), y ademas se imprime por stdout. `main()` termina con
+`sys.exit(1)` si N > 0 o si algun paso del pipeline fallo; con 0 y pipeline
+completo, termina con codigo 0.
 
 Pasos no deterministas conocidos, documentados explicitamente (no se
 fuerza su coincidencia binaria):
@@ -39,7 +62,8 @@ fuerza su coincidencia binaria):
     bytes de figuras; solo se comparan los CSV/JSON numericos de los que
     se derivan.
   - Orden de recorrido de sistema de archivos / nombres de archivo
-    temporales: no afecta ningun valor reportado, solo rutas.
+    temporales: no afecta ningun valor reportado, solo rutas (normalizadas,
+    ver arriba).
   - Tiempos de entrenamiento (columna `tiempo_entrenamiento_s` en
     v4_busqueda_completa.csv y otras): dependen de la maquina y la carga
     del sistema, no del algoritmo; se excluyen explicitamente de la
@@ -59,7 +83,8 @@ SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, SRC)
 from hash_utils import hash_estable  # noqa: E402
 
-# Orden de ejecucion: ingesta -> particiones -> V3 -> V4 -> V5-V9 -> V10.
+# Orden de ejecucion: ingesta -> particiones -> V3 -> V4 -> V5-V9 -> V10 ->
+# V11-V13 -> V15 -> V18-V19.
 PASOS = [
     ("V1 - ingesta", "ingest_raw.py"),
     ("V1 - calidad temporal y duplicados", "v1_calidad_duplicados.py"),
@@ -91,6 +116,8 @@ PASOS = [
     ("V12 - figuras complementarias de la tesis", "v12_figuras_tesis_complementarias.py"),
     ("V13 - tablas y figuras de OE1", "v13_oe1_tablas.py"),
     ("V15 - analisis de OE1 (AUC, correlacion, tramos, ACF, aliasing)", "v15_oe1_analisis.py"),
+    ("V18 - firmas electricas de OE1", "v18_oe1_firmas.py"),
+    ("V19 - figuras del capitulo 3 (OE1)", "v19_oe1_figuras_capitulo3.py"),
 ]
 
 # Columnas que dependen de la maquina/carga, no del algoritmo: se listan en
@@ -103,8 +130,8 @@ COLUMNAS_NO_DETERMINISTAS = {
 # Columnas que guardan una RUTA de archivo (p. ej. v4_modelos_hashes.csv):
 # bajo --verificar, V3_OUTPUT_ROOT cambia el directorio base, asi que la
 # ruta absoluta difiere por diseno aunque el archivo (y su hash) sean
-# identicos. Se comparan solo por nombre de archivo (basename), no por
-# texto completo.
+# identicos. Se comparan solo por nombre de archivo (basename, tras
+# normalizar), no por texto completo.
 COLUMNAS_RUTA = {"archivo"}
 
 # Tablas que por construccion NO tienen la misma forma entre una ejecucion
@@ -118,10 +145,17 @@ TABLAS_SIN_COMPARACION_DE_FORMA = {"v10_manifiesto_resultados.csv"}
 # antes/despues de una correccion), no un artefacto que el pipeline
 # reproduzca en cada ejecucion: no tienen "antes" en una corrida nueva, asi
 # que --verificar nunca las encontrara regeneradas. Se listan para no
-# reportarlas como "faltantes" en cada verificacion futura.
-TABLAS_HISTORICAS_SIN_REGENERAR = {"v14_neff_antes_despues.csv"}
+# reportarlas como "faltantes" en cada verificacion futura. Confirmado con
+# grep (D-V3-051) que ningun script de src/ ni run_all_v3.py las escribe.
+TABLAS_HISTORICAS_SIN_REGENERAR = {
+    "v14_neff_antes_despues.csv",
+    "v16_auditoria_antes_despues.csv",
+    "v17_auditoria_antes_despues.csv",
+}
 
 TOLERANCIA = 1e-9
+
+DEFAULT_REPORTE = os.path.join(ROOT, "outputs", "v3", "verificacion_entorno_limpio.txt")
 
 
 def ejecutar_paso(nombre, script, env):
@@ -154,13 +188,84 @@ def _es_figura(nombre_archivo):
     return nombre_archivo.lower().endswith((".pdf", ".png", ".jpg", ".jpeg"))
 
 
+def _normalizar_texto(valor, tmp_root):
+    """D-V3-051: sustituye el directorio temporal de la regeneracion por la
+    raiz del repositorio y "\\" por "/", para que una ruta que solo cambia
+    por V3_OUTPUT_ROOT no cuente como diferencia de texto."""
+    s = str(valor)
+    if tmp_root:
+        s = s.replace(tmp_root, ROOT)
+    return s.replace("\\", "/")
+
+
+def _diff_numerica(a, b):
+    """Devuelve None si a y b (arrays float) coinciden, o una descripcion
+    de la diferencia (D-V3-051): NaN en un solo lado, +-infinito en
+    distinta posicion/signo, o diferencia > TOLERANCIA entre valores
+    finitos en ambos lados."""
+    import numpy as np
+
+    nan_a, nan_b = np.isnan(a), np.isnan(b)
+    if not np.array_equal(nan_a, nan_b):
+        k = int(np.sum(nan_a != nan_b))
+        return f"NaN en un solo lado ({k} filas)"
+    inf_a, inf_b = np.isinf(a), np.isinf(b)
+    if not np.array_equal(inf_a, inf_b):
+        return "infinito en distinta posicion"
+    if inf_a.any() and not np.array_equal(np.sign(a[inf_a]), np.sign(b[inf_a])):
+        return "signo de infinito distinto"
+    mask_finito = ~nan_a & ~inf_a
+    if mask_finito.any():
+        delta = float(np.max(np.abs(a[mask_finito] - b[mask_finito])))
+        if delta > TOLERANCIA:
+            return delta
+    return None
+
+
+def _comparar_columnas_df(df_real, df_nuevo, tmp_root):
+    """Compara columna a columna (D-V3-051): numerica en ambos lados ->
+    _diff_numerica; numerica en un solo lado -> "tipo distinto"; columna de
+    ruta (COLUMNAS_RUTA) -> solo basename, normalizado; resto de texto ->
+    comparacion exacta tras normalizar rutas. Devuelve lista (columna,
+    descripcion) de las columnas con diferencia."""
+    import pandas as pd
+
+    diffs = []
+    for col in df_real.columns:
+        if col in COLUMNAS_NO_DETERMINISTAS:
+            continue
+        if col in COLUMNAS_RUTA:
+            a_base = df_real[col].astype(str).map(lambda v: os.path.basename(_normalizar_texto(v, tmp_root)))
+            b_base = df_nuevo[col].astype(str).map(lambda v: os.path.basename(_normalizar_texto(v, tmp_root)))
+            if not a_base.equals(b_base):
+                diffs.append((col, "nombre de archivo distinto"))
+            continue
+        a_num = pd.api.types.is_numeric_dtype(df_real[col])
+        b_num = pd.api.types.is_numeric_dtype(df_nuevo[col])
+        if a_num != b_num:
+            diffs.append((col, "tipo distinto"))
+            continue
+        if a_num and b_num:
+            a = df_real[col].to_numpy(dtype=float)
+            b = df_nuevo[col].to_numpy(dtype=float)
+            d = _diff_numerica(a, b)
+            if d is not None:
+                diffs.append((col, d))
+        else:
+            a_txt = df_real[col].astype(str).map(lambda v: _normalizar_texto(v, tmp_root))
+            b_txt = df_nuevo[col].astype(str).map(lambda v: _normalizar_texto(v, tmp_root))
+            if not a_txt.equals(b_txt):
+                diffs.append((col, "texto distinto"))
+    return diffs
+
+
 def comparar_hashes_modelos(out_v3_real, out_v3_nuevo, reporte):
     import pandas as pd
 
     ruta_hashes = os.path.join(out_v3_real, "tables", "v4_modelos_hashes.csv")
     if not os.path.exists(ruta_hashes):
         reporte.append("AVISO: no existe v4_modelos_hashes.csv en outputs/v3/ real; no se comparan hashes de modelos.")
-        return
+        return {"coincide": 0, "difiere": 0, "faltante": 0}
     df = pd.read_csv(ruta_hashes)
     col_archivo = "archivo" if "archivo" in df.columns else df.columns[0]
     col_hash = "sha256" if "sha256" in df.columns else [c for c in df.columns if "hash" in c.lower()][0]
@@ -184,89 +289,122 @@ def comparar_hashes_modelos(out_v3_real, out_v3_nuevo, reporte):
             difiere += 1
             reporte.append(f"  HASH DISTINTO: {nombre} (guardado={fila[col_hash][:16]}..., regenerado={variantes_nuevo['crudo'][:16]}...)")
     reporte.append(f"Modelos: {coincide} con hash identico, {difiere} con hash distinto, {faltante} faltantes (de {len(df)}).")
+    return {"coincide": coincide, "difiere": difiere, "faltante": faltante}
 
 
-def comparar_tablas(out_v3_real, out_v3_nuevo, reporte):
+def comparar_tablas(out_v3_real, out_v3_nuevo, reporte, tmp_root=None):
     import pandas as pd
-    import numpy as np
 
     dir_real = os.path.join(out_v3_real, "tables")
     dir_nuevo = os.path.join(out_v3_nuevo, "tables")
+    contadores = {"ok": 0, "dif": 0, "faltan": 0, "no_comparable": 0, "no_legible": 0, "nuevas": 0}
     if not os.path.isdir(dir_nuevo):
         reporte.append("AVISO: no se genero outputs/v3/tables/ en la ejecucion regenerada.")
-        return
+        return contadores
+
     # os.walk (no os.listdir): tables/ tiene subcarpetas (p. ej. oe1/, desde
     # V13) que un listado de un solo nivel se saltaba por completo -- esas
     # tablas nunca se comparaban. Corregido junto con D-V3-040 (V15).
-    nombres = sorted(
+    nombres_real = sorted(
         os.path.relpath(os.path.join(raiz, f), dir_real).replace(os.sep, "/")
         for raiz, _, archivos in os.walk(dir_real)
         for f in archivos if f.endswith(".csv")
     )
-    n_ok, n_dif, n_faltan, n_no_comparable = 0, 0, 0, 0
-    for nombre in nombres:
+    nombres_nuevo = sorted(
+        os.path.relpath(os.path.join(raiz, f), dir_nuevo).replace(os.sep, "/")
+        for raiz, _, archivos in os.walk(dir_nuevo)
+        for f in archivos if f.endswith(".csv")
+    )
+    # D-V3-051: tablas que aparecen en la regeneracion pero no estan
+    # versionadas en outputs/v3/tables/ (p. ej. un script nuevo que escribe
+    # una tabla y nadie la agrego al repositorio todavia).
+    for nombre in nombres_nuevo:
+        if nombre not in nombres_real:
+            reporte.append(f"  TABLA NUEVA no versionada: {nombre}")
+            contadores["nuevas"] += 1
+
+    for nombre in nombres_real:
         ruta_real = os.path.join(dir_real, nombre)
         ruta_nuevo = os.path.join(dir_nuevo, nombre)
         if not os.path.exists(ruta_nuevo):
             if nombre in TABLAS_HISTORICAS_SIN_REGENERAR:
                 reporte.append(f"  (historica, no se regenera por el pipeline, ver docstring): {nombre}")
-                n_no_comparable += 1
+                contadores["no_comparable"] += 1
                 continue
             reporte.append(f"  TABLA FALTANTE en la regeneracion: {nombre}")
-            n_faltan += 1
+            contadores["faltan"] += 1
             continue
         if nombre in TABLAS_SIN_COMPARACION_DE_FORMA:
             reporte.append(f"  (sin comparar fila a fila, ver docstring): {nombre}")
-            n_no_comparable += 1
+            contadores["no_comparable"] += 1
             continue
         try:
             df_real = pd.read_csv(ruta_real)
             df_nuevo = pd.read_csv(ruta_nuevo)
         except Exception as e:
             reporte.append(f"  NO SE PUDO LEER: {nombre} ({e})")
-            n_no_comparable += 1
+            contadores["no_legible"] += 1
             continue
         if df_real.shape != df_nuevo.shape or list(df_real.columns) != list(df_nuevo.columns):
             reporte.append(
                 f"  FORMA/COLUMNAS DISTINTAS: {nombre} "
                 f"(guardado={df_real.shape}, regenerado={df_nuevo.shape})"
             )
-            n_dif += 1
+            contadores["dif"] += 1
             continue
-        diffs = []
-        for col in df_real.columns:
-            if col in COLUMNAS_NO_DETERMINISTAS:
-                continue
-            if col in COLUMNAS_RUTA:
-                a_base = df_real[col].astype(str).map(os.path.basename)
-                b_base = df_nuevo[col].astype(str).map(os.path.basename)
-                if not a_base.equals(b_base):
-                    diffs.append((col, "nombre de archivo distinto"))
-                continue
-            if pd.api.types.is_numeric_dtype(df_real[col]) and pd.api.types.is_numeric_dtype(df_nuevo[col]):
-                a = df_real[col].to_numpy(dtype=float)
-                b = df_nuevo[col].to_numpy(dtype=float)
-                mask = ~(np.isnan(a) & np.isnan(b))
-                if mask.any():
-                    delta = np.nanmax(np.abs(a[mask] - b[mask])) if mask.any() else 0.0
-                    if not np.isnan(delta) and delta > TOLERANCIA:
-                        diffs.append((col, delta))
-            else:
-                if not df_real[col].astype(str).equals(df_nuevo[col].astype(str)):
-                    diffs.append((col, "texto distinto"))
+        diffs = _comparar_columnas_df(df_real, df_nuevo, tmp_root)
         if diffs:
-            n_dif += 1
+            contadores["dif"] += 1
             detalle = "; ".join(f"{c}:{d}" for c, d in diffs[:5])
-            reporte.append(f"  DIFERENCIA > 1e-9 en {nombre}: {detalle}")
+            reporte.append(f"  DIFERENCIA en {nombre}: {detalle}")
         else:
-            n_ok += 1
+            contadores["ok"] += 1
     reporte.append(
-        f"Tablas CSV: {n_ok} identicas (tolerancia 1e-9), {n_dif} con diferencia, "
-        f"{n_faltan} faltantes, {n_no_comparable} no comparables (de {len(nombres)})."
+        f"Tablas CSV: {contadores['ok']} identicas (tolerancia {TOLERANCIA:g}), "
+        f"{contadores['dif']} con diferencia, {contadores['faltan']} faltantes, "
+        f"{contadores['no_comparable']} no comparables (historicas o manifiesto), "
+        f"{contadores['no_legible']} no legibles, {contadores['nuevas']} nuevas "
+        f"(de {len(nombres_real)} ya versionadas)."
     )
+    return contadores
 
 
-def verificar():
+def comparar_dataset(tmp_root, reporte):
+    """D-V3-051 (punto 6): compara data/processed/dataset_v3.csv regenerado
+    contra el guardado, con las mismas reglas de comparar_tablas (columnas,
+    forma, NaN, infinitos, tipo, tolerancia). Devuelve 1 si hay diferencia
+    (o no se pudo comparar), 0 si es identico."""
+    import pandas as pd
+
+    ruta_real = os.path.join(ROOT, "data", "processed", "dataset_v3.csv")
+    ruta_nuevo = os.path.join(tmp_root, "data", "processed", "dataset_v3.csv")
+    if not os.path.exists(ruta_real):
+        reporte.append("AVISO: no existe data/processed/dataset_v3.csv guardado; no se compara el dataset.")
+        return 0
+    if not os.path.exists(ruta_nuevo):
+        reporte.append("DATASET FALTANTE en la regeneracion: data/processed/dataset_v3.csv")
+        return 1
+    try:
+        df_real = pd.read_csv(ruta_real)
+        df_nuevo = pd.read_csv(ruta_nuevo)
+    except Exception as e:
+        reporte.append(f"DATASET: NO SE PUDO LEER ({e})")
+        return 1
+    if df_real.shape != df_nuevo.shape or list(df_real.columns) != list(df_nuevo.columns):
+        reporte.append(
+            f"DATASET: FORMA/COLUMNAS DISTINTAS (guardado={df_real.shape}, regenerado={df_nuevo.shape})"
+        )
+        return 1
+    diffs = _comparar_columnas_df(df_real, df_nuevo, tmp_root)
+    if diffs:
+        detalle = "; ".join(f"{c}:{d}" for c, d in diffs[:5])
+        reporte.append(f"DATASET: DIFERENCIA en dataset_v3.csv: {detalle}")
+        return 1
+    reporte.append(f"DATASET: data/processed/dataset_v3.csv identico (tolerancia {TOLERANCIA:g}), {df_real.shape[0]} filas.")
+    return 0
+
+
+def verificar(ruta_reporte):
     tmp_root = tempfile.mkdtemp(prefix="pmsm_v3_verificacion_")
     print(f"Directorio temporal aislado para la regeneracion: {tmp_root}")
     env = dict(os.environ)
@@ -285,7 +423,9 @@ def verificar():
         tiempos = ejecutar_pipeline(env)
     except RuntimeError as e:
         reporte.append(f"PIPELINE FALLIDO: {e}")
-        _escribir_reporte(reporte)
+        reporte.append("")
+        reporte.append("VERIFICACION FALLIDA: el pipeline no completo todos los pasos.")
+        _escribir_reporte(reporte, ruta_reporte)
         shutil.rmtree(tmp_root, ignore_errors=True)
         raise
     dt_total = time.time() - t0
@@ -296,10 +436,13 @@ def verificar():
     out_v3_nuevo = os.path.join(tmp_root, "outputs", "v3")
 
     reporte.append("## Hashes de modelos (D-V3-023)")
-    comparar_hashes_modelos(out_v3_real, out_v3_nuevo, reporte)
+    modelos = comparar_hashes_modelos(out_v3_real, out_v3_nuevo, reporte)
     reporte.append("")
-    reporte.append("## Tablas CSV (tolerancia 1e-9 en columnas numericas)")
-    comparar_tablas(out_v3_real, out_v3_nuevo, reporte)
+    reporte.append(f"## Tablas CSV (tolerancia {TOLERANCIA:g} en columnas numericas)")
+    tablas = comparar_tablas(out_v3_real, out_v3_nuevo, reporte, tmp_root)
+    reporte.append("")
+    reporte.append("## Conjunto de datos procesado (D-V3-051)")
+    dataset_dif = comparar_dataset(tmp_root, reporte)
     reporte.append("")
     reporte.append(
         "## Pasos no deterministas documentados (no se comparan bit a bit)\n"
@@ -307,25 +450,52 @@ def verificar():
         "- Columnas de tiempo de entrenamiento / duracion: dependen de la maquina.\n"
     )
 
-    _escribir_reporte(reporte)
+    n_total = (
+        modelos["difiere"] + modelos["faltante"]
+        + tablas["dif"] + tablas["faltan"] + tablas["nuevas"] + tablas["no_legible"]
+        + dataset_dif
+    )
+    if n_total == 0:
+        reporte.append("VERIFICACION SUPERADA: 0 discrepancias")
+    else:
+        reporte.append(f"VERIFICACION FALLIDA: {n_total} discrepancias")
+
+    _escribir_reporte(reporte, ruta_reporte)
     shutil.rmtree(tmp_root, ignore_errors=True)
     print(f"\nDirectorio temporal eliminado: {tmp_root}")
+    return n_total
 
 
-def _escribir_reporte(lineas):
-    print("\n".join(lineas))
+def _escribir_reporte(lineas, ruta_reporte):
+    """D-V3-051: el reporte se escribe SIEMPRE en archivo (incluso si el
+    pipeline falla), ademas de imprimirse."""
+    texto = "\n".join(lineas)
+    print(texto)
+    os.makedirs(os.path.dirname(os.path.abspath(ruta_reporte)), exist_ok=True)
+    with open(ruta_reporte, "w", encoding="utf-8") as f:
+        f.write(texto + "\n")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--verificar", action="store_true",
         help="Regenera el pipeline completo en un directorio aislado y compara contra outputs/v3/ (sin sobreescribirlo).",
     )
+    parser.add_argument(
+        "--reporte", default=DEFAULT_REPORTE,
+        help="Ruta del reporte de --verificar; se escribe siempre (tambien si falla un paso del pipeline o hay "
+             "discrepancias), ademas de imprimirse. Por defecto outputs/v3/verificacion_entorno_limpio.txt.",
+    )
     args = parser.parse_args()
 
     if args.verificar:
-        verificar()
+        try:
+            n_total = verificar(args.reporte)
+        except RuntimeError:
+            sys.exit(1)
+        if n_total > 0:
+            sys.exit(1)
     else:
         env = dict(os.environ)
         ejecutar_pipeline(env)
