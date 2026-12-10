@@ -2311,6 +2311,8 @@ Tablas: v4_conjuntos_variables.csv y v4_conjuntos_sin_filas_comunes.csv. v17_aud
 
 **Efecto en las conclusiones:** corregido el ajuste, S_FASE sube a 0,44–0,46 y sigue muy por debajo de S_RAW porque no incluye temperaturas. Con filas comunes, las ventanas siguen por encima de S_RAW. No cambian el conjunto principal (S_RAW), el modelo elegido, la regla de selección ni las demás tablas de V4.
 
+**Commit final:** `469c6721a693389d6af2d97be90478fb40f2cc5e` (2026-12-09), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
