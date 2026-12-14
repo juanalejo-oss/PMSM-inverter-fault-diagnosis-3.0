@@ -130,6 +130,7 @@ PASOS = [
     ("V18 - firmas electricas de OE1", "v18_oe1_firmas.py"),
     ("V19 - figuras del capitulo 3 (OE1)", "v19_oe1_figuras_capitulo3.py"),
     ("V20 - alternativas a la dependencia termica (solo desarrollo)", "v20_alternativas_termicas.py"),
+    ("V21 - verificacion de sobreajuste (solo desarrollo)", "v21_sobreajuste.py"),
 ]
 
 # Columnas que dependen de la maquina/carga, no del algoritmo: se listan en

@@ -2408,3 +2408,29 @@ n_train_prom = 4614, n_val_prom = 1373 para los 5 conjuntos (mismas filas de ent
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-055 — Verificación de sobreajuste en desarrollo
+
+**Motivación:** observación de la codirectora: no era claro cómo se verifica que no haya sobreajuste durante el entrenamiento.
+
+**Diseño:** script nuevo `src/v21_sobreajuste.py` (reutiliza de `v4_comun`: `filas_de`, `pesos_clase`, `macro_f1`, `familia_de`, `metricas_t1`, `obtener_factory`, `construir_pipeline`, `PRED_COLS`, `CLASS_ORDER`, `FAMILIA_ORDER`; no importa `v4_busqueda.py`). Solo desarrollo (pliegues 1, 2 y 3; el bloque final nunca se carga, verificado con `assert_no_bloque_final`). Para cada una de las 58 configuraciones de `outputs/v3/tables/v4_busqueda_completa.csv` (estandarización por familia: LR y SVM con ella, RF y HGB sin ella) y cada pliegue, se ajusta el modelo exactamente como `evaluar_configuracion` (mismos pesos de clase del entrenamiento del pliegue, semilla 42) y se calculan macro-F1 T3, macro-F1 T2, FAR T1 y recall de falla T1 (política P1) tanto en ESE entrenamiento como en la validación del mismo pliegue. No se modifica ningún script ni tabla existente; ningún modelo congelado cambia. Tablas: `v21_sobreajuste_pliegues.csv` (174 filas, una por configuración y pliegue) y `v21_sobreajuste_resumen.csv` (58 filas, una por configuración, ordenada como `v4_busqueda_completa.csv`).
+
+**Control de consistencia:** macro_f1_T3_val_prom de cada una de las 58 configuraciones coincide con macro_f1_T3 de `v4_busqueda_completa.csv` (máxima diferencia absoluta 1,11e-16, tolerancia 1e-9) — **OK**.
+
+**Resultados (`v21_sobreajuste_resumen.csv` y `v21_sobreajuste_pliegues.csv`):**
+
+Random Forest elegido (`{'max_depth': None, 'min_samples_leaf': 1, 'max_features': 'sqrt'}`): macro_f1_T3_train_prom = 0,9994, macro_f1_T3_val_prom = 0,9811, brecha_T3_prom = 0,0182 (mín. 0,0137, máx. 0,0234). Macro-F1 de validación por pliegue: pliegue 1 = 0,9766, pliegue 2 = 0,9853, pliegue 3 = 0,9814.
+
+Mejor HistGradientBoosting (`{'learning_rate': 0.1, 'max_leaf_nodes': 15, 'min_samples_leaf': 20, 'l2_regularization': 1, 'max_iter': 100}`): macro_f1_T3_train_prom = 1,0000, macro_f1_T3_val_prom = 0,9800, brecha_T3_prom = 0,0200 (mín. 0,0148, máx. 0,0264).
+
+Brecha_T3_prom mínima / mediana / máxima por familia (de las 58 configuraciones): LR 0,0337 / 0,0640 / 0,0729; RF 0,0100 / 0,0193 / 0,0301; HGB 0,0200 / 0,0224 / 0,0253; SVM 0,0073 / 0,0178 / 0,0265.
+
+**Efecto en las conclusiones:** ningún modelo congelado ni la regla de selección cambian. Los resultados anteriores son informativos: la brecha train-validación del modelo elegido (≈0,018 en macro-F1 T3) es del mismo orden que la del resto de las 58 configuraciones evaluadas (incluida la mejor HGB, con brecha ligeramente mayor, 0,020, pese a ajustar perfectamente el entrenamiento) y no sugiere un sobreajuste distintivo frente a las demás.
+
+**Verificación completa (entorno virtual limpio de D-V3-051, Python 3.14.4, Windows-11-10.0.26300):** pipeline completo regenerado en 1283,0 s (34 pasos, incluye V21). Modelos: 11 con hash idéntico, 0 con hash distinto, 0 faltantes (de 11). Tablas CSV: 78 idénticas (tolerancia 1e-9), 0 con diferencia, 0 faltantes, 4 no comparables (históricas o manifiesto), 0 no legibles, 0 nuevas (de 82 ya versionadas). Figuras: 76 idénticas (PNG por píxeles, PDF por SHA-256), 0 con diferencia, 0 faltantes, 0 nuevas (de 76 ya versionadas). Conjunto de datos: data/processed/dataset_v3.csv idéntico (tolerancia 1e-9), 10892 filas.
+
+**VERIFICACION SUPERADA: 0 discrepancias.** Reporte: outputs/v3/verificacion_entorno_limpio.txt.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
