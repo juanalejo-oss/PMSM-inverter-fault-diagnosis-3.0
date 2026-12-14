@@ -2431,6 +2431,8 @@ Brecha_T3_prom mínima / mediana / máxima por familia (de las 58 configuracione
 
 **VERIFICACION SUPERADA: 0 discrepancias.** Reporte: outputs/v3/verificacion_entorno_limpio.txt.
 
+**Commit final:** `1082401efb1b0c87ec4fdbbae8b254bbb0251b2c` (2026-12-14), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
