@@ -2564,6 +2564,8 @@ Dos tablas: `v22_std_auc.csv` (capacidad discriminativa por AUC simetrizado, sol
 
 **VERIFICACION SUPERADA: 0 discrepancias.** Reporte: outputs/v3/verificacion_entorno_limpio.txt.
 
+**Commit final:** `c3673c53a7dffe743973a8b214efbc1264cab8c7` (2026-12-15), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
