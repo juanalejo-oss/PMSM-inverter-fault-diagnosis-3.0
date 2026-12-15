@@ -33,9 +33,11 @@ np.array_split DESPUES de calcular la amplitud sobre la region contigua) y
 las regiones de desarrollo completas de F6, F7 y F8 (D-V3-048: estas tres
 corridas no tienen falla electrica, solo termica/mecanica) - se calcula la
 mediana de la amplitud y su intervalo de confianza del 95% con BOOTSTRAP DE
-BLOQUES MOVILES (bloque = 92 filas = 2W, porque la amplitud movil esta
-autocorrelada al menos W filas; 2000 replicas; semilla 42; sobre las filas
-validas en orden de row_id). banda_inf/banda_sup = minimo de los limites
+BLOQUES CIRCULAR (Politis y Romano, 1992; bloque = 92 filas = 2W, porque la
+amplitud movil esta autocorrelada al menos W filas; 2000 replicas; semilla
+42; sobre las filas validas en orden de row_id; D-V3-058: circular, no
+moviles-no-circular como en D-V3-056, que submuestreaba los extremos de
+series cortas). banda_inf/banda_sup = minimo de los limites
 inferiores / maximo de los limites superiores de los 6 bloques. La misma
 rutina de bootstrap se usa para la mediana e IC95% de cada condicion F1-F8
 (Sec. 4).
@@ -147,11 +149,17 @@ def auc_simetrizado(x_ref, x_otro):
 
 def bootstrap_mediana_ic(x, bloque=BLOQUE_BOOTSTRAP, n_rep=N_REP_BOOTSTRAP, seed=SEMILLA_BOOTSTRAP):
     """Mediana e intervalo de confianza del 95% (percentiles 2,5/97,5 de
-    n_rep replicas) por bootstrap de BLOQUES MOVILES (D-V3-056): cada
-    replica concatena bloques de longitud `bloque`, elegidos con reemplazo
-    entre TODAS las posiciones de inicio posibles (0..n-bloque), hasta
-    cubrir >= n filas, y se recorta a las primeras n. Si hay menos de
-    `bloque` filas validas, el IC no se puede estimar y se devuelve NaN."""
+    n_rep replicas) por bootstrap de BLOQUES CIRCULAR (Politis y Romano,
+    1992; D-V3-058, corrige D-V3-056): cada replica concatena bloques de
+    longitud `bloque`, cuyo inicio se elige con reemplazo entre TODAS las
+    posiciones 0..n-1 (sin restringir a 0..n-bloque) y que CONTINUAN desde
+    el inicio de la serie al pasar el final (indices modulo n), hasta
+    cubrir >= n filas, recortando a las primeras n. D-V3-056 usaba un
+    bootstrap de bloques moviles NO circular (inicio en 0..n-bloque), que
+    submuestreaba los extremos de una serie corta -- se detecto porque en
+    F4/Ib la mediana muestral (9,748) quedaba FUERA de su propio IC95%
+    [9,655; 9,724]. Si hay menos de `bloque` filas validas, el IC no se
+    puede estimar y se devuelve NaN."""
     x = np.asarray(x, dtype=float)
     x = x[~np.isnan(x)]
     n = len(x)
@@ -160,11 +168,12 @@ def bootstrap_mediana_ic(x, bloque=BLOQUE_BOOTSTRAP, n_rep=N_REP_BOOTSTRAP, seed
         return mediana, np.nan, np.nan
     rng = np.random.default_rng(seed)
     n_bloques = int(np.ceil(n / bloque))
-    max_inicio = n - bloque
+    idx_rel = np.arange(bloque)
     medianas_boot = np.empty(n_rep)
     for r in range(n_rep):
-        inicios = rng.integers(0, max_inicio + 1, size=n_bloques)
-        muestra = np.concatenate([x[i:i + bloque] for i in inicios])[:n]
+        inicios = rng.integers(0, n, size=n_bloques)
+        posiciones = (inicios[:, None] + idx_rel[None, :]) % n
+        muestra = x[posiciones.ravel()][:n]
         medianas_boot[r] = np.median(muestra)
     ic_inf, ic_sup = np.percentile(medianas_boot, [2.5, 97.5])
     return mediana, float(ic_inf), float(ic_sup)
@@ -192,7 +201,7 @@ def construir_regimen_f0(amp_por_clase):
 
 def construir_banda(f0_en_regimen, amp_por_clase, canales):
     """Seis bloques de control (3 tercios de F0_en_regimen + F6 + F7 + F8):
-    mediana e IC95% por bootstrap de bloques moviles (bootstrap_mediana_ic)
+    mediana e IC95% por bootstrap de bloques circular (bootstrap_mediana_ic)
     de cada uno, por canal. banda_inf/banda_sup = minimo de los limites
     inferiores / maximo de los limites superiores de los 6 bloques.
     Devuelve (bandas, detalle): bandas[canal] = {"banda_inf", "banda_sup",
@@ -344,7 +353,7 @@ def main():
     _guardar_csv(regimen_resumen, "oe1_regimen_F0")
 
     bandas, detalle_bloques = construir_banda(f0_en_regimen, amp_por_clase, CANALES)
-    print("\nBootstrap de bloques moviles (92 filas, 2000 replicas, semilla 42) por bloque de control:")
+    print("\nBootstrap de bloques circular (92 filas, 2000 replicas, semilla 42) por bloque de control:")
     print(detalle_bloques.to_string(index=False))
     print("\nBanda de control (IC95% de los 6 bloques):")
     for canal in CANALES:

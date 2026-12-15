@@ -240,21 +240,29 @@ def construir_acf_regimenes_f0(f0_antes, f0_despues):
 
 
 def figura_acf_ejemplos(dev_por_clase, f0_antes, f0_despues):
-    """D-V3-056: dos paneles (corrientes: Ia: termicas: T1) con la misma
-    escala vertical [-1, 1]; lineas +-1/e; en el panel de corrientes, una
-    linea vertical por clase con el periodo aparente medido (primer maximo
-    local de la ACF tras el primer cruce, `_primer_periodo`), anotado en
-    muestras; y la ACF de Ia/T1 de F0 separada por regimen (estilos
-    distinguibles), ademas de la curva de F0 completo ya existente (se
-    conserva por continuidad con el resto del capitulo, que usa F0 sin
-    separar por regimen; D-V3-056 pide anadir, no reemplazar, las curvas
-    por regimen)."""
+    """D-V3-056/058: dos paneles (corrientes: Ia; termicas: T1) con la
+    misma escala vertical [-1, 1]; lineas +-1/e grises y punteadas, con su
+    etiqueta en el borde derecho; en el panel de corrientes (NO en el de
+    termicas, no aplica), una linea vertical por clase con el periodo
+    aparente medido (primer maximo local de la ACF tras el primer cruce,
+    `_primer_periodo`), anotada en muestras; y la ACF de Ia/T1 de F0
+    separada por regimen (estilos distinguibles), ademas de la curva de F0
+    completo ya existente (se conserva por continuidad con el resto del
+    capitulo, que usa F0 sin separar por regimen; D-V3-056 pide anadir, no
+    reemplazar, las curvas por regimen). D-V3-058 (legibilidad): la
+    leyenda de las 5 curvas va DEBAJO de los dos paneles, en una sola fila
+    compartida; las etiquetas de "brecha G = 50" y del periodo aparente se
+    ponen en la parte inferior de cada panel (fuera del rango donde las
+    curvas oscilan en h=36-50), para no cruzar ninguna curva. Como G=50 y el
+    periodo agrupado F7/F4 (~45-46) quedan a solo ~4 muestras de distancia,
+    sus etiquetas se escalonan en altura (brecha mas arriba) para que no se
+    superpongan entre si."""
     clases = ["F0", "F4", "F7"]
     colores_cls = {"F0": C1, "F4": C2, "F7": C3}
     canales = ["Ia", "T1"]
     titulos = {"Ia": "Corrientes (Ia)", "T1": "Térmicas (T1)"}
 
-    fig, axs = plt.subplots(1, 2, figsize=(6.9, 3.4))
+    fig, axs = plt.subplots(1, 2, figsize=(6.9, 3.8))
     for ax, canal in zip(axs, canales):
         for clase in clases:
             rho = acf_curva(dev_por_clase[clase][canal].to_numpy(dtype=float), h_max=100)
@@ -267,9 +275,12 @@ def figura_acf_ejemplos(dev_por_clase, f0_antes, f0_despues):
 
         ax.axhline(INV_E, color="#999999", ls=":", lw=0.8)
         ax.axhline(-INV_E, color="#999999", ls=":", lw=0.8)
+        ax.text(101, INV_E, "+1/e", color="#999999", fontsize=6, ha="left", va="center", clip_on=False)
+        ax.text(101, -INV_E, "−1/e", color="#999999", fontsize=6, ha="left", va="center", clip_on=False)
+
         ax.axvline(G_BRECHA, color="#444444", ls=":", lw=0.8)
-        ax.text(G_BRECHA, 0.97, f"brecha G = {G_BRECHA}", transform=ax.get_xaxis_transform(),
-                 fontsize=7, ha="right", va="top", rotation=90)
+        ax.text(G_BRECHA, -0.55, f"brecha G = {G_BRECHA}", color="#444444", fontsize=6,
+                ha="center", va="bottom", rotation=90, backgroundcolor="white", clip_on=False)
 
         if canal == "Ia":
             periodos = {}
@@ -291,15 +302,19 @@ def figura_acf_ejemplos(dev_por_clase, f0_antes, f0_despues):
                 color = colores_cls[clases_grupo[0]] if len(clases_grupo) == 1 else "#333333"
                 ax.axvline(p_centro, color=color, ls=":", lw=0.8)
                 etiqueta = "/".join(clases_grupo) + "=" + ",".join(str(periodos[c]) for c in clases_grupo)
-                ax.text(p_centro, -0.65, etiqueta, color=color, fontsize=6, ha="center", va="center",
+                ax.text(p_centro, -0.99, etiqueta, color=color, fontsize=6, ha="center", va="bottom",
                         rotation=90, backgroundcolor="white", clip_on=False)
+            # En el panel de T1 NO se dibuja la linea vertical del periodo:
+            # no aplica (el periodo aparente solo se mide en Ia/Ib).
 
         ax.set_ylim(-1, 1)
         ax.set_xlabel("Rezago h (muestras)", fontsize=7)
         ax.set_title(titulos[canal], fontsize=8)
         ax.tick_params(labelsize=7)
     axs[0].set_ylabel("ρ(h) (estimador sesgado)", fontsize=7)
-    axs[0].legend(loc="upper right", fontsize=6)
+
+    handles, labels = axs[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.08), ncol=5, fontsize=6.5)
     guardar(fig, "oe1_f11_acf_ejemplos")
 
 

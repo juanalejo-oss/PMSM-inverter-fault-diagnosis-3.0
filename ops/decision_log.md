@@ -2496,3 +2496,74 @@ Dos tablas: `v22_std_auc.csv` (capacidad discriminativa por AUC simetrizado, sol
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-058 — Bootstrap circular y legibilidad de la figura de autocorrelación
+
+**Motivación:** dos observaciones del director (2026-12-15) sobre lo entregado en D-V3-056: (1) en `oe1_firmas_electricas.csv`, la mediana de F4/Ib (9,748) quedaba FUERA de su propio IC95% [9,655; 9,724]; (2) la figura `oe1_f11_acf_ejemplos` tenía la leyenda dentro de los paneles y las etiquetas de periodo/brecha en una posición que podía confundirse con las curvas.
+
+**Problema (bootstrap):** `bootstrap_mediana_ic` (D-V3-056) usaba un bootstrap de bloques MÓVILES NO circular (los bloques de 92 filas solo podían empezar en posiciones 0..n−92), que submuestrea sistemáticamente los extremos de una serie corta. En F4/Ib (serie corta) esto produjo un IC95% que no contenía la propia mediana muestral, un resultado estadísticamente inválido.
+
+**Cambio (bootstrap):** se reemplazó por un bootstrap de bloques CIRCULAR (Politis y Romano, 1992): cada réplica concatena bloques de 92 filas cuyo inicio se elige con reemplazo entre TODAS las posiciones 0..n−1 (no solo 0..n−92) y que continúan desde el inicio de la serie al pasar el final (índices módulo n), hasta cubrir ≥n filas, recortando a las primeras n. Mismo bloque (92 filas = 2W), mismo número de réplicas (2000) y misma semilla (42) que en D-V3-056. Se añadió a `tests/test_v18_firmas.py` un caso sintético (serie normal de 300 valores, semilla 7) que comprueba que la mediana muestral queda dentro del IC95% de 2000 réplicas del bootstrap circular — pasa.
+
+**Verificación del paso 3 (las 40 filas de `oe1_firmas_electricas.csv`):** con el bootstrap circular, las 40 filas cumplen `ic95_inf <= mediana <= ic95_sup` (0 filas fuera). En particular, F4/Ib ahora es mediana=9,748, IC95%=[9,655; 9,885] (la mediana queda dentro).
+
+**Cambio en `resultado_banda` respecto a D-V3-056:** de las 40 filas, 1 cambia: F3/VDC pasa de "por debajo de la banda" (IC95% antes=[0,911; 1,009], banda=[1,027; 1,486]) a "solapa la banda" (IC95% después=[0,922; 1,198], banda=[1,030; 1,390]) — el bootstrap circular ensancha el límite superior del IC de F3/VDC lo suficiente para que ahora se solape con la banda de control. No cambia ninguna otra fila ni la conclusión sobre los 5 canales eléctricos principales (Ia, Ib siguen separando F1, F3, F4, F5 de la banda; F2 sigue solapando; F6–F8 siguen "control").
+
+**Tabla de firmas antes (D-V3-056, bootstrap móvil no circular) y después (D-V3-058, bootstrap circular)** — columnas `mediana, ic95_inf, ic95_sup, resultado_banda`:
+
+| Falla | Canal | Mediana | IC95 antes | IC95 después | Resultado antes | Resultado después |
+|---|---|---|---|---|---|---|
+| F1 | Ia | 52,003 | [51,899; 52,230] | [51,837; 52,226] | por debajo de la banda | por debajo de la banda |
+| F1 | Ib | 38,723 | [38,570; 38,882] | [38,507; 38,862] | por debajo de la banda | por debajo de la banda |
+| F1 | IDC | 1,129 | [1,024; 1,181] | [1,024; 1,187] | solapa la banda | solapa la banda |
+| F1 | VDC | 0,973 | [0,928; 1,084] | [0,910; 1,079] | solapa la banda | solapa la banda |
+| F1 | VD | 0,710 | [0,688; 1,128] | [0,655; 1,120] | solapa la banda | solapa la banda |
+| F2 | Ia | 77,393 | [77,110; 77,700] | [77,119; 77,713] | solapa la banda | solapa la banda |
+| F2 | Ib | 77,846 | [77,563; 78,165] | [77,571; 78,167] | solapa la banda | solapa la banda |
+| F2 | IDC | 1,068 | [0,987; 1,142] | [0,990; 1,159] | solapa la banda | solapa la banda |
+| F2 | VDC | 1,022 | [0,967; 1,073] | [0,974; 1,140] | solapa la banda | solapa la banda |
+| F2 | VD | 0,930 | [0,786; 1,148] | [0,810; 1,149] | solapa la banda | solapa la banda |
+| F3 | Ia | 48,235 | [48,047; 48,514] | [48,078; 48,381] | por debajo de la banda | por debajo de la banda |
+| F3 | Ib | 42,615 | [42,499; 43,434] | [42,510; 42,687] | por debajo de la banda | por debajo de la banda |
+| F3 | IDC | 1,263 | [1,032; 1,550] | [1,050; 1,354] | solapa la banda | solapa la banda |
+| F3 | VDC | 0,994 | [0,911; 1,009] | [0,922; 1,198] | por debajo de la banda | **solapa la banda (cambia)** |
+| F3 | VD | 1,021 | [0,586; 1,223] | [0,604; 1,500] | solapa la banda | solapa la banda |
+| F4 | Ia | 9,875 | [9,844; 9,932] | [9,830; 9,945] | por debajo de la banda | por debajo de la banda |
+| F4 | Ib | 9,748 | [9,655; 9,724] (mediana fuera) | [9,655; 9,885] | por debajo de la banda | por debajo de la banda |
+| F4 | IDC | 0,947 | [0,806; 1,293] | [0,806; 1,293] | solapa la banda | solapa la banda |
+| F4 | VDC | 0,880 | [0,851; 0,918] | [0,851; 0,924] | por debajo de la banda | por debajo de la banda |
+| F4 | VD | 0,714 | [0,706; 1,166] | [0,691; 1,166] | solapa la banda | solapa la banda |
+| F5 | Ia | 17,461 | [17,407; 17,556] | [17,396; 17,544] | por debajo de la banda | por debajo de la banda |
+| F5 | Ib | 16,341 | [16,334; 16,371] | [16,288; 16,367] | por debajo de la banda | por debajo de la banda |
+| F5 | IDC | 0,988 | [0,916; 0,998] | [0,929; 1,010] | por debajo de la banda | por debajo de la banda |
+| F5 | VDC | 1,016 | [0,899; 1,124] | [0,947; 1,090] | solapa la banda | solapa la banda |
+| F5 | VD | 0,657 | [0,657; 0,690] | [0,622; 0,690] | por debajo de la banda | por debajo de la banda |
+| F6 | Ia | 76,945 | [76,782; 77,140] | [76,744; 77,137] | control | control |
+| F6 | Ib | 77,474 | [77,327; 77,623] | [77,327; 77,636] | control | control |
+| F6 | IDC | 1,162 | [1,043; 1,506] | [1,072; 1,506] | control | control |
+| F6 | VDC | 1,128 | [1,082; 1,205] | [1,088; 1,220] | control | control |
+| F6 | VD | 1,084 | [0,935; 1,233] | [0,957; 1,227] | control | control |
+| F7 | Ia | 77,135 | [77,034; 77,286] | [77,014; 77,275] | control | control |
+| F7 | Ib | 77,663 | [77,580; 77,793] | [77,562; 77,786] | control | control |
+| F7 | IDC | 1,133 | [1,087; 1,223] | [1,088; 1,225] | control | control |
+| F7 | VDC | 1,201 | [1,149; 1,286] | [1,142; 1,282] | control | control |
+| F7 | VD | 1,019 | [0,906; 1,354] | [0,910; 1,354] | control | control |
+| F8 | Ia | 82,134 | [81,877; 82,392] | [81,896; 82,392] | control | control |
+| F8 | Ib | 82,379 | [82,205; 82,567] | [82,224; 82,549] | control | control |
+| F8 | IDC | 1,164 | [1,088; 1,394] | [1,086; 1,355] | control | control |
+| F8 | VDC | 1,164 | [1,110; 1,241] | [1,107; 1,273] | control | control |
+| F8 | VD | 0,934 | [0,840; 1,186] | [0,847; 1,163] | control | control |
+
+**Problema (figura `oe1_f11_acf_ejemplos`):** la leyenda de las 5 curvas estaba dentro del área de los paneles, y las etiquetas de periodo/brecha podían quedar cerca de las curvas.
+
+**Cambio (figura):** la leyenda de las 5 curvas se movió DEBAJO de los dos paneles, en una sola fila compartida (`fig.legend(loc="lower center", ncol=5)`), fuera del área de las curvas. Las etiquetas "brecha G = 50" y las del periodo aparente agrupado se mantienen en la parte inferior de cada panel; como la brecha (G=50) y el periodo agrupado F7/F4 (≈45-46 muestras) quedan a solo ~4 muestras de distancia, se detectó en la revisión visual que al dejarlas al mismo nivel (y=−0,99) el fondo blanco de una ocultaba por completo el texto de la otra — se corrigió escalonando su altura (periodo en y=−0,99, brecha en y=−0,55), con lo que ambas quedan legibles y sin cruzar ninguna curva. Las líneas ±1/e se mantienen grises y punteadas, con sus etiquetas "+1/e" y "−1/e" en el borde derecho (`clip_on=False`). En el panel de T1 no se dibuja la línea vertical del periodo (no aplica, el periodo aparente solo se mide en Ia/Ib); sí se dibuja la línea y etiqueta de "brecha G = 50", que cae en una zona sin curvas del panel. Verificado visualmente sobre el PNG regenerado (incluyendo recortes ampliados de las zonas de riesgo): no hay texto encima de curvas ni texto superpuesto entre sí.
+
+**Efecto:** no se reentrena ningún modelo ni cambia ninguna tabla de V0–V17/V20–V22 fuera de `oe1_firmas_electricas.csv` y `oe1_regimen_F0.csv` (V18) y `oe1_acf_regimenes_F0.csv`/la figura `oe1_f11_acf_ejemplos` (V19). La única conclusión de capítulo 3 que cambia es la clasificación de F3/VDC (de "por debajo de la banda" a "solapa la banda"); las conclusiones sobre Ia/Ib (las 5 fallas eléctricas principales) no cambian.
+
+**Verificación completa:** entorno virtual limpio de D-V3-051 (Python 3.14.4, Windows-11-10.0.26300); pipeline completo regenerado en 1190,1 s (35 pasos). Modelos: 11 con hash idéntico, 0 con hash distinto, 0 faltantes (de 11). Tablas CSV: 83 idénticas (tolerancia 1e-9), 0 con diferencia, 0 faltantes, 4 no comparables (históricas o manifiesto), 0 no legibles, 0 nuevas (de 87 ya versionadas). Figuras: 76 idénticas (PNG por píxeles, PDF por SHA-256), 0 con diferencia, 0 faltantes, 0 nuevas (de 76 ya versionadas). Conjunto de datos: `data/processed/dataset_v3.csv` idéntico (tolerancia 1e-9), 10892 filas.
+
+**VERIFICACION SUPERADA: 0 discrepancias.** Reporte: outputs/v3/verificacion_entorno_limpio.txt.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
