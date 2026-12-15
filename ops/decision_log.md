@@ -2596,8 +2596,10 @@ Dos tablas: `v22_std_auc.csv` (capacidad discriminativa por AUC simetrizado, sol
 
 **Efecto en las conclusiones:** el modelo congelado en `outputs/v3/` (protocolo S_RAW original) NO cambia; este paso crea un modelo NUEVO, congelado por separado en `outputs/v3_std46/models/`, con FAR_T1=0 y macro_f1_T3=0,9997 en desarrollo (frente a 0,9811 de S_RAW) — una mejora sustancial, consistente con D-V3-057. Pendiente para un paso posterior: la evaluación de este modelo en el bloque de prueba (con la advertencia epistémica ya señalada arriba) y la decisión sobre cuál de los dos árboles (`v3` o `v3_std46`) se usa para el capítulo de resultados final.
 
-**Verificación:** `pytest -q` → 118 passed, 4 skipped (incluye `tests/test_conjunto_principal.py`, 4 pruebas nuevas). No se ejecutó `run_all_v3.py --verificar` en este paso (no se pidió).
+**Verificación:** `pytest -q` → 118 passed, 4 skipped (incluye `tests/test_conjunto_principal.py`, 4 pruebas nuevas; `tests/test_seleccion_v3.py` actualizada: el desempate por `fit_time_s` se reemplazó por `complejidad`). No se ejecutó `run_all_v3.py --verificar` en este paso (no se pidió).
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+**Commit final:** `c1fdbff270502a2c9e063b7eba3a92dd68733462` (2026-12-15), en `master`.
 
 ---
