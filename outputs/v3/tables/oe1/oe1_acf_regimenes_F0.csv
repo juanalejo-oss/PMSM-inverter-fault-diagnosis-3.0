@@ -1,0 +1,17 @@
+canal,regimen,n_filas,rho_50,primer_rezago_menor_1_e,periodo_aparente_muestras
+Ia,inicial,1090,-0.0418,16,
+Ib,inicial,1090,-0.0807,21,
+VDC,inicial,1090,-0.0386,1,
+IDC,inicial,1090,-0.0056,1,
+T1,inicial,1090,-0.0137,1,
+T2,inicial,1090,0.0238,1,
+T3,inicial,1090,0.3971,71,
+VD,inicial,1090,-0.0025,1,
+Ia,estable,2296,0.4056,9,36.0
+Ib,estable,2296,0.4244,9,36.0
+VDC,estable,2296,0.0256,1,
+IDC,estable,2296,-0.0469,1,
+T1,estable,2296,0.398,52,
+T2,estable,2296,0.0858,1,
+T3,estable,2296,-0.0066,1,
+VD,estable,2296,-0.0086,1,

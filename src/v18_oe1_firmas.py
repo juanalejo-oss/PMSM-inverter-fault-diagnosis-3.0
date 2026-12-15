@@ -9,10 +9,15 @@ repositorio; es un analisis descriptivo adicional.
 Amplitud (Sec. 1): desviacion estandar movil CAUSAL (ventana W=46 filas,
 un periodo del patron aliasado reportado en oe1_aliasing_mejor_ajuste,
 ddof=1) de cada canal electrico (Ia, Ib, IDC, VDC, VD), calculada dentro de
-cada segmento contiguo de row_id de la region de desarrollo: una ventana
-nunca cruza un salto de row_id, y las primeras W-1 filas de cada segmento
-quedan sin valor (NaN, excluidas de medianas/AUC). Es una envolvente de la
-senal submuestreada, no un valor eficaz (RMS).
+cada SUB-SEGMENTO contiguo de la region de desarrollo: se abre un
+sub-segmento nuevo cuando hay un salto de row_id (row_id actual - anterior
+!= 1) O cuando la fila esta marcada "discontinuidad" (V1, dt > 0,3 s dentro
+de row_id contiguos). Ninguna ventana cruza ninguno de los dos casos (D-V3-
+056, observacion del director: antes solo se cortaba por salto de row_id,
+lo que permitia que la ventana de F6 cruzara su discontinuidad de 3,92 s).
+Las primeras W-1 filas de cada sub-segmento quedan sin valor (NaN,
+excluidas de medianas/bootstrap/AUC). Es una envolvente de la senal
+submuestreada, no un valor eficaz (RMS).
 
 Regimen de F0 (Sec. 2): F0 arranca con un transitorio (rampa de velocidad)
 y luego entra en un regimen estable; t_reg es el primer t_s de F0 en el que
@@ -20,20 +25,33 @@ la amplitud de Ia supera 20 cuentas, y F0_en_regimen son las filas de F0
 con t_s >= t_reg. Esa parte estable de F0 es la referencia "sin falla" del
 resto del analisis.
 
-Banda de control (Sec. 3): se forma con las medianas de amplitud en seis
-bloques sin falla electrica conocida: los tres tercios de F0_en_regimen
-(por orden de row_id, particionados con np.array_split DESPUES de calcular
-la amplitud sobre la region contigua; no se reinicia la ventana en cada
-tercio) y las regiones de desarrollo completas de F6, F7 y F8 (D-V3-048:
-estas tres corridas no tienen falla electrica, solo termica/mecanica).
-banda_min/banda_max = minimo/maximo de esas seis medianas. Sirve para
-distinguir una firma electrica real de la variacion normal entre corridas.
+Banda de control (Sec. 3, D-V3-056): se reemplaza el margen fijo de 1
+cuenta ADC sobre el minimo/maximo de 6 medianas puntuales por una banda con
+justificacion estadistica. Para cada uno de seis BLOQUES DE CONTROL - los
+tres tercios de F0_en_regimen (por orden de row_id, particionados con
+np.array_split DESPUES de calcular la amplitud sobre la region contigua) y
+las regiones de desarrollo completas de F6, F7 y F8 (D-V3-048: estas tres
+corridas no tienen falla electrica, solo termica/mecanica) - se calcula la
+mediana de la amplitud y su intervalo de confianza del 95% con BOOTSTRAP DE
+BLOQUES MOVILES (bloque = 92 filas = 2W, porque la amplitud movil esta
+autocorrelada al menos W filas; 2000 replicas; semilla 42; sobre las filas
+validas en orden de row_id). banda_inf/banda_sup = minimo de los limites
+inferiores / maximo de los limites superiores de los 6 bloques. La misma
+rutina de bootstrap se usa para la mediana e IC95% de cada condicion F1-F8
+(Sec. 4).
 
-Firma por falla (Sec. 4): para F1-F8 y cada canal, firma_concluyente es
-True si la mediana de amplitud de la falla cae fuera de la banda con un
-margen de 1 cuenta ADC (< banda_min-1 o > banda_max+1); para F6-F8 se
-escribe la cadena "control" en vez de True/False, porque esas corridas son
-el propio control, no fallas a clasificar.
+Firma por falla (Sec. 4, D-V3-056): para F1-F8 y cada canal, resultado_
+banda es "por debajo de la banda" si el IC95% completo de la condicion cae
+por debajo de banda_inf, "por encima de la banda" si cae por completo por
+encima de banda_sup, y "solapa la banda" en otro caso; para F6-F8 se
+escribe "control" (son el propio control, no fallas a clasificar). Tambien
+se reportan Q1/Q3 de la amplitud y auc_vs_control = AUC simetrizado de la
+condicion frente al conjunto de los bloques de control (si la condicion es
+uno de los bloques de control, F6/F7/F8, se compara contra los OTROS cinco
+bloques, para no comparar un bloque contra si mismo). La columna
+"firma_concluyente" (booleana + "control") se reemplaza por "resultado_
+banda" (las tres cadenas anteriores, o "control"); la palabra "concluyente"
+ya no aparece en ningun archivo de salida de este script.
 
 Uso (desde la raiz del repositorio):
     python src/v18_oe1_firmas.py
@@ -66,11 +84,15 @@ plt.rcParams.update({
     "savefig.dpi": 300, "savefig.bbox": "tight", "xtick.direction": "out", "ytick.direction": "out",
 })
 C1 = "#1f4e79"
+C2 = "#c55a11"
 W = 46
 CANALES = ["Ia", "Ib", "IDC", "VDC", "VD"]
 UMBRAL_REGIMEN = 20.0
-MARGEN = 1.0
 FALLAS = [c for c in CLASS_ORDER if c != "F0"]
+BLOQUE_BOOTSTRAP = 2 * W  # 92 filas: la amplitud movil esta autocorrelada al menos W filas
+N_REP_BOOTSTRAP = 2000
+SEMILLA_BOOTSTRAP = 42
+BLOQUES_CONTROL = ["F0_tercio1", "F0_tercio2", "F0_tercio3", "F6", "F7", "F8"]
 
 
 def _guardar_csv(df, nombre):
@@ -88,11 +110,19 @@ def guardar_figura(fig, nombre):
 
 def amplitud_causal(sub, canales, w=W):
     """Desviacion estandar movil causal (ventana w filas, ddof=1) de cada
-    canal, calculada dentro de cada segmento contiguo de row_id (una
-    ventana nunca cruza un salto de row_id). Las primeras w-1 filas de cada
-    segmento quedan en NaN."""
+    canal, calculada dentro de cada sub-segmento contiguo: se abre un
+    sub-segmento nuevo cuando hay un salto de row_id (row_id actual -
+    anterior != 1) O cuando la fila esta marcada "discontinuidad" (dt >
+    0,3 s dentro de row_id contiguos; D-V3-056). Ninguna ventana cruza
+    ninguno de los dos casos. Las primeras w-1 filas de cada sub-segmento
+    quedan en NaN."""
     row_id = sub["row_id"].to_numpy()
-    nuevo_segmento = np.r_[True, np.diff(row_id) != 1]
+    salto_row_id = np.r_[True, np.diff(row_id) != 1]
+    if "discontinuidad" in sub.columns:
+        disc = sub["discontinuidad"].astype(bool).to_numpy()
+    else:
+        disc = np.zeros(len(sub), dtype=bool)
+    nuevo_segmento = salto_row_id | disc
     segmento_id = np.cumsum(nuevo_segmento)
     resultado = {}
     for canal in canales:
@@ -115,13 +145,38 @@ def auc_simetrizado(x_ref, x_otro):
     return max(auc, 1 - auc)
 
 
+def bootstrap_mediana_ic(x, bloque=BLOQUE_BOOTSTRAP, n_rep=N_REP_BOOTSTRAP, seed=SEMILLA_BOOTSTRAP):
+    """Mediana e intervalo de confianza del 95% (percentiles 2,5/97,5 de
+    n_rep replicas) por bootstrap de BLOQUES MOVILES (D-V3-056): cada
+    replica concatena bloques de longitud `bloque`, elegidos con reemplazo
+    entre TODAS las posiciones de inicio posibles (0..n-bloque), hasta
+    cubrir >= n filas, y se recorta a las primeras n. Si hay menos de
+    `bloque` filas validas, el IC no se puede estimar y se devuelve NaN."""
+    x = np.asarray(x, dtype=float)
+    x = x[~np.isnan(x)]
+    n = len(x)
+    mediana = float(np.median(x)) if n else np.nan
+    if n < bloque:
+        return mediana, np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    n_bloques = int(np.ceil(n / bloque))
+    max_inicio = n - bloque
+    medianas_boot = np.empty(n_rep)
+    for r in range(n_rep):
+        inicios = rng.integers(0, max_inicio + 1, size=n_bloques)
+        muestra = np.concatenate([x[i:i + bloque] for i in inicios])[:n]
+        medianas_boot[r] = np.median(muestra)
+    ic_inf, ic_sup = np.percentile(medianas_boot, [2.5, 97.5])
+    return mediana, float(ic_inf), float(ic_sup)
+
+
 def construir_regimen_f0(amp_por_clase):
     f0 = amp_por_clase["F0"]
     mask = f0["amp_Ia"] > UMBRAL_REGIMEN
     assert mask.any(), "Ninguna fila de F0 supera el umbral de regimen (20 cuentas de amplitud de Ia)"
     idx_reg = mask.idxmax()
     t_reg = float(f0.loc[idx_reg, "t_s"])
-    antes = f0[f0.t_s < t_reg]
+    antes = f0[f0.t_s < t_reg].reset_index(drop=True)
     despues = f0[f0.t_s >= t_reg].reset_index(drop=True)
     resumen = pd.DataFrame([{
         "t_reg_s": round(t_reg, 3),
@@ -132,18 +187,48 @@ def construir_regimen_f0(amp_por_clase):
         "mediana_amplitud_Ib_antes": round(float(antes["amp_Ib"].median()), 3),
         "mediana_amplitud_Ib_despues": round(float(despues["amp_Ib"].median()), 3),
     }])
-    return resumen, despues
+    return resumen, antes, despues
 
 
 def construir_banda(f0_en_regimen, amp_por_clase, canales):
+    """Seis bloques de control (3 tercios de F0_en_regimen + F6 + F7 + F8):
+    mediana e IC95% por bootstrap de bloques moviles (bootstrap_mediana_ic)
+    de cada uno, por canal. banda_inf/banda_sup = minimo de los limites
+    inferiores / maximo de los limites superiores de los 6 bloques.
+    Devuelve (bandas, detalle): bandas[canal] = {"banda_inf", "banda_sup",
+    "pool": {nombre_bloque: array_de_amplitudes_validas}}; detalle es un
+    DataFrame con la mediana/IC95% de cada bloque (para el registro de la
+    decision, no se guarda como tabla del repositorio)."""
+    terc_idx = np.array_split(np.arange(len(f0_en_regimen)), 3)
     bandas = {}
-    terc = np.array_split(np.arange(len(f0_en_regimen)), 3)
+    filas_detalle = []
     for canal in canales:
-        medianas_tercios = [float(f0_en_regimen.loc[idx, f"amp_{canal}"].median()) for idx in terc]
-        medianas_ctrl = [float(amp_por_clase[c][f"amp_{canal}"].median()) for c in ["F6", "F7", "F8"]]
-        seis = medianas_tercios + medianas_ctrl
-        bandas[canal] = (min(seis), max(seis))
-    return bandas
+        pool = {}
+        for i, idx in enumerate(terc_idx):
+            x = f0_en_regimen.loc[idx, f"amp_{canal}"].to_numpy(dtype=float)
+            pool[f"F0_tercio{i + 1}"] = x
+        for c in ["F6", "F7", "F8"]:
+            pool[c] = amp_por_clase[c][f"amp_{canal}"].to_numpy(dtype=float)
+
+        ic_inf_list, ic_sup_list = [], []
+        for nombre in BLOQUES_CONTROL:
+            x = pool[nombre]
+            mediana, ic_inf, ic_sup = bootstrap_mediana_ic(x)
+            filas_detalle.append({
+                "canal": canal, "bloque": nombre,
+                "n_validos": int(np.sum(~np.isnan(x))),
+                "mediana": round(mediana, 3) if not np.isnan(mediana) else np.nan,
+                "ic95_inf": round(ic_inf, 3) if not np.isnan(ic_inf) else np.nan,
+                "ic95_sup": round(ic_sup, 3) if not np.isnan(ic_sup) else np.nan,
+            })
+            ic_inf_list.append(ic_inf)
+            ic_sup_list.append(ic_sup)
+        bandas[canal] = {
+            "banda_inf": float(min(ic_inf_list)),
+            "banda_sup": float(max(ic_sup_list)),
+            "pool": {nombre: pool[nombre][~np.isnan(pool[nombre])] for nombre in BLOQUES_CONTROL},
+        }
+    return bandas, pd.DataFrame(filas_detalle)
 
 
 def construir_firmas(amp_por_clase, f0_en_regimen, bandas, canales):
@@ -151,52 +236,89 @@ def construir_firmas(amp_por_clase, f0_en_regimen, bandas, canales):
     for clase in FALLAS:
         sub = amp_por_clase[clase]
         for canal in canales:
-            mediana_amplitud = float(sub[f"amp_{canal}"].median())
+            x_amp = sub[f"amp_{canal}"].dropna().to_numpy(dtype=float)
+            mediana, ic_inf, ic_sup = bootstrap_mediana_ic(x_amp)
+            q1 = float(np.percentile(x_amp, 25))
+            q3 = float(np.percentile(x_amp, 75))
             mediana_nivel = float(sub[canal].median())
             mediana_nivel_f0 = float(f0_en_regimen[canal].median())
-            banda_min, banda_max = bandas[canal]
-            x_amp = sub[f"amp_{canal}"].dropna().to_numpy()
-            x_amp_f0 = f0_en_regimen[f"amp_{canal}"].dropna().to_numpy()
-            auc_sim = auc_simetrizado(x_amp_f0, x_amp)
+            banda_inf, banda_sup = bandas[canal]["banda_inf"], bandas[canal]["banda_sup"]
+            pool = bandas[canal]["pool"]
+
             if clase in ("F6", "F7", "F8"):
-                firma_concluyente = "control"
-            else:
-                firma_concluyente = bool(
-                    mediana_amplitud < banda_min - MARGEN or mediana_amplitud > banda_max + MARGEN
+                resultado_banda = "control"
+                pool_comparacion = np.concatenate(
+                    [v for nombre, v in pool.items() if nombre != clase]
                 )
+            else:
+                pool_comparacion = np.concatenate(list(pool.values()))
+                if not np.isnan(ic_inf) and not np.isnan(ic_sup) and ic_sup < banda_inf:
+                    resultado_banda = "por debajo de la banda"
+                elif not np.isnan(ic_inf) and not np.isnan(ic_sup) and ic_inf > banda_sup:
+                    resultado_banda = "por encima de la banda"
+                else:
+                    resultado_banda = "solapa la banda"
+            auc_vs_control = auc_simetrizado(pool_comparacion, x_amp)
+
             filas.append({
                 "falla": clase, "canal": canal,
-                "mediana_amplitud": round(mediana_amplitud, 3),
+                "mediana": round(mediana, 3) if not np.isnan(mediana) else np.nan,
                 "mediana_nivel": round(mediana_nivel, 3),
                 "mediana_nivel_F0_en_regimen": round(mediana_nivel_f0, 3),
-                "banda_min": round(banda_min, 3),
-                "banda_max": round(banda_max, 3),
-                "auc_simetrizado": round(auc_sim, 4),
-                "firma_concluyente": firma_concluyente,
+                "ic95_inf": round(ic_inf, 3) if not np.isnan(ic_inf) else np.nan,
+                "ic95_sup": round(ic_sup, 3) if not np.isnan(ic_sup) else np.nan,
+                "q1": round(q1, 3), "q3": round(q3, 3),
+                "banda_inf": round(banda_inf, 3), "banda_sup": round(banda_sup, 3),
+                "auc_vs_control": round(auc_vs_control, 4),
+                "resultado_banda": resultado_banda,
             })
     df = pd.DataFrame(filas)
     assert len(df) == len(FALLAS) * len(canales), (
         f"Se esperaban {len(FALLAS) * len(canales)} filas (8 fallas x {len(canales)} canales), hay {len(df)}"
     )
+    assert not df["resultado_banda"].astype(str).str.contains("concluyente").any()
     return df
 
 
-def figura_firmas(firmas_df, bandas, mediana_f0):
-    fig, axs = plt.subplots(1, 2, figsize=(6.9, 4.0))
+def figura_firmas(amp_por_clase, f0_antes, f0_en_regimen, bandas):
+    """Diagramas de caja (Q1-Q3, mediana, bigotes en percentiles 5/95, sin
+    atipicos) de la amplitud de Ia e Ib, con la MISMA escala vertical en
+    los dos paneles (sharey). Orden de categorias: F0 regimen inicial, F0
+    en regimen, F1-F5, F6-F8. Banda de control (franja gris) y cajas de
+    control (F0 regimen inicial, F0 en regimen, F6, F7, F8) en gris; cajas
+    de falla (F1-F5) en color (D-V3-056, judgment call: F0 regimen inicial
+    no es uno de los 6 bloques que definen la banda, pero tampoco es una
+    falla a diagnosticar, por lo que se dibuja en gris junto al resto de
+    F0 y los controles termicos/mecanicos F6-F8)."""
+    categorias = ["F0_antes", "F0_despues", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"]
+    etiquetas = ["F0\ninic.", "F0\nrég.", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"]
+    control_set = {"F0_antes", "F0_despues", "F6", "F7", "F8"}
+
+    fig, axs = plt.subplots(1, 2, figsize=(6.9, 4.0), sharey=True)
     for ax, canal in zip(axs, ["Ia", "Ib"]):
-        banda_min, banda_max = bandas[canal]
-        ax.axhspan(banda_min, banda_max, color="#d9d9d9", zorder=0)
-        sub = firmas_df[firmas_df.canal == canal].set_index("falla")
-        for i, clase in enumerate(CLASS_ORDER):
-            if clase == "F0":
-                y = mediana_f0[canal]
-                relleno = False
+        datos = []
+        for cat in categorias:
+            if cat == "F0_antes":
+                x = f0_antes[f"amp_{canal}"].dropna().to_numpy()
+            elif cat == "F0_despues":
+                x = f0_en_regimen[f"amp_{canal}"].dropna().to_numpy()
             else:
-                y = sub.loc[clase, "mediana_amplitud"]
-                relleno = sub.loc[clase, "firma_concluyente"] is True
-            ax.scatter(i, y, s=22, zorder=3, linewidth=1.0, edgecolor=C1,
-                       facecolor=C1 if relleno else "none")
-        ax.set_xticks(range(len(CLASS_ORDER)), CLASS_ORDER, fontsize=7)
+                x = amp_por_clase[cat][f"amp_{canal}"].dropna().to_numpy()
+            datos.append(x)
+
+        banda_inf, banda_sup = bandas[canal]["banda_inf"], bandas[canal]["banda_sup"]
+        ax.axhspan(banda_inf, banda_sup, color="#d9d9d9", zorder=0)
+        bp = ax.boxplot(datos, whis=(5, 95), showfliers=False, widths=0.6, patch_artist=True,
+                         medianprops={"color": "black", "lw": 1.2}, zorder=2)
+        for patch, cat in zip(bp["boxes"], categorias):
+            if cat in control_set:
+                patch.set_facecolor("#bfbfbf")
+                patch.set_edgecolor("#444444")
+            else:
+                patch.set_facecolor(C2)
+                patch.set_alpha(0.85)
+                patch.set_edgecolor(C2)
+        ax.set_xticks(range(1, len(categorias) + 1), etiquetas, fontsize=7)
         ax.tick_params(labelsize=7)
         ax.set_title(canal, fontsize=8)
         for s in ax.spines.values():
@@ -218,15 +340,20 @@ def main():
             sub[f"amp_{canal}"] = amp[canal]
         amp_por_clase[clase] = sub
 
-    regimen_resumen, f0_en_regimen = construir_regimen_f0(amp_por_clase)
+    regimen_resumen, f0_antes, f0_en_regimen = construir_regimen_f0(amp_por_clase)
     _guardar_csv(regimen_resumen, "oe1_regimen_F0")
 
-    bandas = construir_banda(f0_en_regimen, amp_por_clase, CANALES)
+    bandas, detalle_bloques = construir_banda(f0_en_regimen, amp_por_clase, CANALES)
+    print("\nBootstrap de bloques moviles (92 filas, 2000 replicas, semilla 42) por bloque de control:")
+    print(detalle_bloques.to_string(index=False))
+    print("\nBanda de control (IC95% de los 6 bloques):")
+    for canal in CANALES:
+        print(f"  {canal}: [{bandas[canal]['banda_inf']:.3f}, {bandas[canal]['banda_sup']:.3f}]")
+
     firmas_df = construir_firmas(amp_por_clase, f0_en_regimen, bandas, CANALES)
     _guardar_csv(firmas_df, "oe1_firmas_electricas")
 
-    mediana_f0 = {canal: float(f0_en_regimen[f"amp_{canal}"].median()) for canal in ["Ia", "Ib"]}
-    figura_firmas(firmas_df, bandas, mediana_f0)
+    figura_firmas(amp_por_clase, f0_antes, f0_en_regimen, bandas)
 
     print("V18 completo.")
 

@@ -22,12 +22,20 @@ Las rutas de salida se leen de config_v3 para respetar V3_OUTPUT_ROOT bajo
 `run_all_v3.py --verificar`. Estilo de figuras: el mismo de
 src/v11_figuras_tesis.py y src/v13_oe1_tablas.py.
 
+D-V3-056 (observaciones del director, punto E): ademas se calcula, sin
+atribuir causa, una tabla de aliasing con las DOS frecuencias de muestreo
+disponibles (fs_mediana_hz = 1/mediana(dt), de oe1_t3_auditoria_corridas;
+fs_duracion_hz = (n-1)/duracion_s) y los tiempos reales (Lomb-Scargle sobre
+t_s, sin asumir muestreo uniforme), tambien sobre la region de desarrollo
+(F0 restringido al regimen estable).
+
 Uso (desde la raiz del repositorio):
     python src/v15_oe1_analisis.py
 Salida:
     outputs/v3/tables/oe1/{oe1_auc_pares,oe1_auc_resumen_por_canal,
         oe1_correlaciones_pearson_spearman,oe1_redundancia,
-        oe1_tramos_electricos,oe1_aliasing,oe1_aliasing_mejor_ajuste}.csv
+        oe1_tramos_electricos,oe1_aliasing,oe1_aliasing_mejor_ajuste,
+        oe1_aliasing_fs,oe1_lombscargle_picos}.csv
     outputs/v3/latex/oe1/{oe1_auc_resumen_por_canal,oe1_redundancia,
         oe1_aliasing_mejor_ajuste}.tex
     outputs/v3/figures/oe1/{oe1_f3_auc_heatmap,oe1_f3b_ecdf,
@@ -47,9 +55,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.ticker import FuncFormatter
+from scipy.signal import lombscargle
 from sklearn.metrics import roc_auc_score
 
 from config_v3 import CLASS_ORDER, DATASET_V3_CSV, OUT_V3, OUT_V3_FIGURES, OUT_V3_TABLES, PRED_COLS
+
+FE_NOMINAL_HZ = 6 * 10 / (2 * np.pi)  # 6 pares de polos, 10 rad/s mecanicos nominales (D-V3-056)
 
 TAB = Path(OUT_V3_TABLES) / "oe1"
 LAT = Path(OUT_V3) / "latex" / "oe1"
@@ -607,6 +618,145 @@ def construir_aliasing_analitico(info):
 
 
 # ---------------------------------------------------------------------------
+# 5b - Aliasing con las dos fs y Lomb-Scargle sobre los tiempos reales
+# (D-V3-056, observacion del director; sin atribuir causa)
+# ---------------------------------------------------------------------------
+
+def _t_reg_f0(dev_por_clase):
+    """t_reg de F0 (cambio de regimen), recalculado aqui con la MISMA
+    logica de src/v18_oe1_firmas.py::construir_regimen_f0 (ventana causal
+    W=46, ddof=1, sub-segmentos cortados por salto de row_id O columna
+    'discontinuidad', umbral 20 cuentas de amplitud de Ia). Se duplica esta
+    porcion minima de codigo (en vez de importarla) para evitar un import
+    circular: v18 ya importa `region_desarrollo` de este archivo. Debe dar
+    111,4 s (D-V3-048), igual que en src/v18_oe1_firmas.py y
+    src/v19_oe1_figuras_capitulo3.py."""
+    f0 = dev_por_clase["F0"].reset_index(drop=True)
+    row_id = f0["row_id"].to_numpy()
+    salto_row_id = np.r_[True, np.diff(row_id) != 1]
+    if "discontinuidad" in f0.columns:
+        disc = f0["discontinuidad"].astype(bool).to_numpy()
+    else:
+        disc = np.zeros(len(f0), dtype=bool)
+    segmento_id = np.cumsum(salto_row_id | disc)
+    x = f0["Ia"].to_numpy(dtype=float)
+    amp = np.full(len(x), np.nan)
+    w = 46
+    for seg in np.unique(segmento_id):
+        idx = np.where(segmento_id == seg)[0]
+        if len(idx) < w:
+            continue
+        amp[idx] = pd.Series(x[idx]).rolling(window=w, min_periods=w).std(ddof=1).to_numpy()
+    mask = amp > 20.0
+    assert mask.any(), "Ninguna fila de F0 supera el umbral de regimen (20 cuentas de amplitud de Ia)"
+    idx_reg = int(np.argmax(mask))
+    return float(f0.loc[idx_reg, "t_s"])
+
+
+def _periodo_predicho(fs, fe):
+    """Periodo aparente predicho P = fs / |fe - k*fs|, con k el entero mas
+    cercano a fe/fs (D-V3-056)."""
+    k = int(round(fe / fs))
+    denom = abs(fe - k * fs)
+    return (fs / denom if denom != 0 else np.nan), k
+
+
+def construir_aliasing_fs(info, t3):
+    """oe1_aliasing_fs.csv (D-V3-056, punto E): una fila por condicion, sin
+    atribuir causa, con las dos frecuencias de muestreo (fs_mediana_hz,
+    de oe1_t3_auditoria_corridas; fs_duracion_hz = (n-1)/duracion_s), el
+    periodo medido ya calculado (Sec. 5), fe_nominal_hz y, para cada fs, el
+    periodo aparente predicho a partir de fe_nominal y la(s) fe
+    compatible(s) con el periodo medido (dos ramas: fe = k*fs +- fs/P)."""
+    filas = []
+    for clase in CLASS_ORDER:
+        fila_t3 = t3.loc[t3.clase == clase].iloc[0]
+        fs_mediana = float(fila_t3["frecuencia_efectiva_hz"])
+        duracion = float(fila_t3["duracion_s"])
+        n = int(fila_t3["filas_retenidas"])
+        fs_duracion = (n - 1) / duracion
+
+        periodo_medido = info[clase]["periodo_prom"]
+        periodo_pred_mediana, k_mediana = _periodo_predicho(fs_mediana, FE_NOMINAL_HZ)
+        periodo_pred_duracion, k_duracion = _periodo_predicho(fs_duracion, FE_NOMINAL_HZ)
+
+        if np.isnan(periodo_medido) or periodo_medido == 0:
+            fe_med_menor = fe_med_mayor = fe_dur_menor = fe_dur_mayor = np.nan
+        else:
+            fe_med_menor = k_mediana * fs_mediana - fs_mediana / periodo_medido
+            fe_med_mayor = k_mediana * fs_mediana + fs_mediana / periodo_medido
+            fe_dur_menor = k_duracion * fs_duracion - fs_duracion / periodo_medido
+            fe_dur_mayor = k_duracion * fs_duracion + fs_duracion / periodo_medido
+
+        filas.append({
+            "clase": clase,
+            "fs_mediana_hz": round(fs_mediana, 4),
+            "fs_duracion_hz": round(fs_duracion, 4),
+            "periodo_medido_muestras": round(periodo_medido, 2) if not np.isnan(periodo_medido) else np.nan,
+            "fe_nominal_hz": round(FE_NOMINAL_HZ, 4),
+            "k_fs_mediana": k_mediana,
+            "periodo_pred_fs_mediana": round(periodo_pred_mediana, 2) if not np.isnan(periodo_pred_mediana) else np.nan,
+            "k_fs_duracion": k_duracion,
+            "periodo_pred_fs_duracion": round(periodo_pred_duracion, 2) if not np.isnan(periodo_pred_duracion) else np.nan,
+            "fe_fs_mediana_rama_menor_hz": round(fe_med_menor, 4) if not np.isnan(fe_med_menor) else np.nan,
+            "fe_fs_mediana_rama_mayor_hz": round(fe_med_mayor, 4) if not np.isnan(fe_med_mayor) else np.nan,
+            "fe_fs_duracion_rama_menor_hz": round(fe_dur_menor, 4) if not np.isnan(fe_dur_menor) else np.nan,
+            "fe_fs_duracion_rama_mayor_hz": round(fe_dur_mayor, 4) if not np.isnan(fe_dur_mayor) else np.nan,
+        })
+    df = pd.DataFrame(filas)
+    assert len(df) == 9, f"oe1_aliasing_fs deberia tener 9 filas (una por clase), tiene {len(df)}"
+    return df
+
+
+def construir_lombscargle(dev_por_clase, t_reg, aliasing_fs):
+    """oe1_lombscargle_picos.csv (D-V3-056, punto E): Lomb-Scargle sobre
+    los tiempos reales t_s (sin asumir muestreo uniforme) de Ia e Ib, por
+    condicion (F0 restringido al regimen estable, t_s >= t_reg); se
+    eliminan marcas de tiempo repetidas (se conserva la primera) y se
+    centra la senal antes de aplicar scipy.signal.lombscargle en una
+    rejilla de 0,01 a 15 Hz (paso 0,001 Hz). Se guardan los 3 picos
+    principales (frecuencia, potencia normalizada) por condicion y canal,
+    con una columna descriptiva (sin atribuir causa) que indica si ESE
+    pico esta a menos de 0,05 Hz de fe_nominal o de su alias con fs_mediana
+    o con fs_duracion."""
+    freqs_hz = np.arange(0.01, 15.0 + 1e-9, 0.001)
+    angular = 2 * np.pi * freqs_hz
+    filas = []
+    for clase in CLASS_ORDER:
+        sub = dev_por_clase[clase]
+        if clase == "F0":
+            sub = sub[sub.t_s >= t_reg]
+        fila_fs = aliasing_fs.loc[aliasing_fs.clase == clase].iloc[0]
+        fs_mediana, fs_duracion = float(fila_fs["fs_mediana_hz"]), float(fila_fs["fs_duracion_hz"])
+        alias_mediana = abs(FE_NOMINAL_HZ - round(FE_NOMINAL_HZ / fs_mediana) * fs_mediana)
+        alias_duracion = abs(FE_NOMINAL_HZ - round(FE_NOMINAL_HZ / fs_duracion) * fs_duracion)
+
+        t = sub["t_s"].to_numpy(dtype=float)
+        t_unico, idx_unico = np.unique(t, return_index=True)
+        for canal in ["Ia", "Ib"]:
+            x = sub[canal].to_numpy(dtype=float)[idx_unico]
+            x = x - x.mean()
+            potencia = lombscargle(t_unico, x, angular, normalize=True)
+            orden_picos = np.argsort(potencia)[::-1][:3]
+            for rango, i in enumerate(orden_picos, start=1):
+                f_pico = float(freqs_hz[i])
+                cerca = (
+                    abs(f_pico - FE_NOMINAL_HZ) < 0.05
+                    or abs(f_pico - alias_mediana) < 0.05
+                    or abs(f_pico - alias_duracion) < 0.05
+                )
+                filas.append({
+                    "clase": clase, "canal": canal, "rango_pico": rango,
+                    "frecuencia_hz": round(f_pico, 4),
+                    "potencia_normalizada": round(float(potencia[i]), 4),
+                    "cerca_de_fe_nominal_o_alias": bool(cerca),
+                })
+    df = pd.DataFrame(filas)
+    assert len(df) == 9 * 2 * 3, f"oe1_lombscargle_picos deberia tener {9 * 2 * 3} filas, tiene {len(df)}"
+    return df
+
+
+# ---------------------------------------------------------------------------
 # Resumen y manifiesto local de esta tarea
 # ---------------------------------------------------------------------------
 
@@ -730,6 +880,15 @@ def main():
     aliasing_mejor = construir_aliasing_analitico(info_aliasing)
     _guardar_tabla(aliasing_mejor, "oe1_aliasing_mejor_ajuste",
                     "OE1 - Las dos soluciones analíticas de velocidad (D-V3-041), por clase")
+
+    # 5b. Aliasing con las dos fs y Lomb-Scargle (D-V3-056, sin atribuir causa)
+    t3 = pd.read_csv(TAB / "oe1_t3_auditoria_corridas.csv")
+    t_reg = _t_reg_f0(dev_por_clase)
+    assert round(t_reg, 1) == 111.4, f"t_reg deberia ser 111,4 s (D-V3-048), salio {t_reg:.3f}"
+    aliasing_fs = construir_aliasing_fs(info_aliasing, t3)
+    _guardar_csv(aliasing_fs, "oe1_aliasing_fs")
+    lombscargle_picos = construir_lombscargle(dev_por_clase, t_reg, aliasing_fs)
+    _guardar_csv(lombscargle_picos, "oe1_lombscargle_picos")
 
     escribir_resumen(auc_resumen, redundancia, aliasing_mejor, n_dev_por_clase)
     print("V15 completo.")

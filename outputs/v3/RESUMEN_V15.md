@@ -39,11 +39,13 @@ Generado por `src/v15_oe1_analisis.py` a partir de `dataset_v3.csv`, `manifiesto
 - `latex/oe1/oe1_t5_dependencia.tex`: `0f5682970bfbff1766b96a7250c0b00512ceb87177347cd3f4dd6050ebc01377`
 - `latex/oe1/oe1_t5b_termica_por_corrida.tex`: `e994d3a2b4690543908c8f53fef91a359dd698cc1ceefe971b72fe54a467966c`
 - `tables/oe1/oe1_aliasing.csv`: `994c29fe3cc9a539d77414bca297827f8f33d4d58a23963258ea5945f99dc5a4`
+- `tables/oe1/oe1_aliasing_fs.csv`: `14cf43e34c5f178dd680a5f2799ca742764a6a27214077e62d72846623842fad`
 - `tables/oe1/oe1_aliasing_mejor_ajuste.csv`: `b05bb01859c4b554bf52235c9116ff80c24ae6dcb6fa8cfa68c4c265d16ae608`
 - `tables/oe1/oe1_auc_pares.csv`: `9e32331a9ba122f0f29da49c60d4d124b2a0e0fb3611137371784b8433f5d510`
 - `tables/oe1/oe1_auc_resumen_por_canal.csv`: `f03b28192b9fac5059811aa1a0d7b0bec8b971100e7d02327dcb8c1dd9d4ef91`
 - `tables/oe1/oe1_correlaciones_pearson_spearman.csv`: `a3cceac675ac6a4244c970272186f6117b0d5e20f814a46a0c316d161d1e08ff`
 - `tables/oe1/oe1_firmas_electricas.csv`: `60912001b3c0b9a4c66797a10c1664cdb76db2895f6a8f18d0390fc69ef71756`
+- `tables/oe1/oe1_lombscargle_picos.csv`: `2d092cf934afc3edd7c85b8a7d53228452aacc77192a52946be3923987680546`
 - `tables/oe1/oe1_redundancia.csv`: `6c4a1f3298b85ac154a17971743b8ee5ecea4a20fb4ed8c66d20e314a6b23b2a`
 - `tables/oe1/oe1_regimen_F0.csv`: `eefae97deead7b296f97ee4823aa62863df1a760d9c5070f9eabc313458910c1`
 - `tables/oe1/oe1_t3_auditoria_corridas.csv`: `083cd4f67e59af72485bcfae62e7dc7bf72642c2b682ae878eb78445ea5a73d6`

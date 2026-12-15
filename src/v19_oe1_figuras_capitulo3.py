@@ -3,11 +3,12 @@ documento de observaciones (puntos 13, 14, 15, 19 y 20; los puntos 16 y 18
 se resuelven reemplazando `figura_correlaciones` y `figura_auc_heatmap` en
 src/v15_oe1_analisis.py, no aqui).
 
-No reentrena ningun modelo, no cambia ningun calculo ni tabla CSV existente:
-solo lee dataset_v3.csv, manifiesto_particiones.csv y la tabla ya guardada
-outputs/v3/tables/oe1/oe1_t5b_termica_por_corrida.csv, y dibuja figuras
-nuevas. Reutiliza (no copia): `region_desarrollo` y `acf_curva` de
-src/v15_oe1_analisis.py; `amplitud_causal` y `construir_regimen_f0` de
+No reentrena ningun modelo. Lee dataset_v3.csv, manifiesto_particiones.csv
+y la tabla ya guardada outputs/v3/tables/oe1/oe1_t5b_termica_por_corrida.csv,
+y dibuja figuras nuevas; ademas (D-V3-056) guarda una tabla CSV descriptiva
+adicional (oe1_acf_regimenes_F0.csv) con la ACF de F0 separada por regimen.
+Reutiliza (no copia): `region_desarrollo`, `acf_curva` y `_primer_periodo`
+de src/v15_oe1_analisis.py; `amplitud_causal` y `construir_regimen_f0` de
 src/v18_oe1_firmas.py, para obtener t_reg (debe salir 111,4 s, D-V3-048).
 
 Regla comun a todas las figuras de este archivo: datos de la region de
@@ -28,6 +29,7 @@ Uso (desde la raiz del repositorio):
 Salida:
     outputs/v3/figures/oe1/{oe1_f8_regimen_f0,oe1_f9_cajas,oe1_f10_termica,
         oe1_f11_acf_ejemplos}.{png,pdf}
+    outputs/v3/tables/oe1/oe1_acf_regimenes_F0.csv
 """
 from pathlib import Path
 
@@ -40,9 +42,18 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-from config_v3 import DATASET_V3_CSV, OUT_V3, OUT_V3_TABLES
-from v15_oe1_analisis import C1, C2, C3, acf_curva, guardar, region_desarrollo
+from config_v3 import DATASET_V3_CSV, OUT_V3, OUT_V3_TABLES, PRED_COLS
+from v15_oe1_analisis import C1, C2, C3, _primer_periodo, acf_curva, guardar, region_desarrollo
 from v18_oe1_firmas import amplitud_causal, construir_regimen_f0
+
+TAB = Path(OUT_V3_TABLES) / "oe1"
+
+
+def _guardar_csv(df, nombre):
+    ruta_csv = TAB / f"{nombre}.csv"
+    df.to_csv(ruta_csv, index=False)
+    print(f"Guardado: outputs/v3/tables/oe1/{nombre}.csv ({len(df)} filas)")
+    return ruta_csv
 
 plt.rcParams.update({
     "font.size": 9, "axes.labelsize": 9, "axes.titlesize": 9, "legend.fontsize": 7,
@@ -59,7 +70,7 @@ def _calcular_t_reg(dev_por_clase):
     f0 = dev_por_clase["F0"].reset_index(drop=True).copy()
     amp = amplitud_causal(f0, ["Ia", "Ib"])
     f0["amp_Ia"], f0["amp_Ib"] = amp["Ia"], amp["Ib"]
-    resumen, _ = construir_regimen_f0({"F0": f0})
+    resumen, _, _ = construir_regimen_f0({"F0": f0})
     return float(resumen.loc[0, "t_reg_s"])
 
 
@@ -188,28 +199,107 @@ def figura_termica(t5b):
 
 
 # ---------------------------------------------------------------------------
-# Punto 20 - oe1_f11_acf_ejemplos
+# Punto 20 - oe1_f11_acf_ejemplos y oe1_acf_regimenes_F0 (D-V3-056)
 # ---------------------------------------------------------------------------
 
-def figura_acf_ejemplos(dev_por_clase):
+def _primer_cruce_1_e(rho, umbral=INV_E, limite=99):
+    """Primer rezago (1-indexado) con |rho| < umbral, buscando SOLO antes
+    del rezago 100 (indices 0..limite-1); NaN si no ocurre en ese rango.
+    Distinto de `_primer_periodo` (que exige primero un minimo y luego un
+    maximo significativos): aqui es solo el primer cruce hacia abajo del
+    umbral de decorrelacion, sin exigir una forma de ciclo completo."""
+    for i in range(min(limite, len(rho))):
+        if not np.isnan(rho[i]) and abs(rho[i]) < umbral:
+            return i + 1
+    return np.nan
+
+
+def construir_acf_regimenes_f0(f0_antes, f0_despues):
+    """oe1_acf_regimenes_F0.csv: ACF de los 8 canales de F0, calculada POR
+    SEPARADO para el regimen inicial (t < t_reg) y el regimen estable
+    (t >= t_reg): n_filas, rho(50), primer rezago con |rho|<1/e (o NaN si
+    no ocurre antes del rezago 100) y periodo aparente (solo Ia/Ib, via
+    `_primer_periodo`, NaN para los demas canales)."""
+    filas = []
+    for nombre, g in [("inicial", f0_antes), ("estable", f0_despues)]:
+        for canal in PRED_COLS:
+            rho = acf_curva(g[canal].to_numpy(dtype=float), h_max=100)
+            rho_50 = float(rho[49]) if not np.isnan(rho[49]) else np.nan
+            periodo = _primer_periodo(rho) if canal in ("Ia", "Ib") else np.nan
+            filas.append({
+                "canal": canal, "regimen": nombre, "n_filas": len(g),
+                "rho_50": round(rho_50, 4) if not np.isnan(rho_50) else np.nan,
+                "primer_rezago_menor_1_e": _primer_cruce_1_e(rho),
+                "periodo_aparente_muestras": round(periodo, 1) if not np.isnan(periodo) else np.nan,
+            })
+    df = pd.DataFrame(filas)
+    assert len(df) == 2 * len(PRED_COLS), (
+        f"oe1_acf_regimenes_F0 deberia tener {2 * len(PRED_COLS)} filas (8 canales x 2 regimenes), tiene {len(df)}"
+    )
+    return df
+
+
+def figura_acf_ejemplos(dev_por_clase, f0_antes, f0_despues):
+    """D-V3-056: dos paneles (corrientes: Ia: termicas: T1) con la misma
+    escala vertical [-1, 1]; lineas +-1/e; en el panel de corrientes, una
+    linea vertical por clase con el periodo aparente medido (primer maximo
+    local de la ACF tras el primer cruce, `_primer_periodo`), anotado en
+    muestras; y la ACF de Ia/T1 de F0 separada por regimen (estilos
+    distinguibles), ademas de la curva de F0 completo ya existente (se
+    conserva por continuidad con el resto del capitulo, que usa F0 sin
+    separar por regimen; D-V3-056 pide anadir, no reemplazar, las curvas
+    por regimen)."""
     clases = ["F0", "F4", "F7"]
     colores_cls = {"F0": C1, "F4": C2, "F7": C3}
     canales = ["Ia", "T1"]
+    titulos = {"Ia": "Corrientes (Ia)", "T1": "Térmicas (T1)"}
 
     fig, axs = plt.subplots(1, 2, figsize=(6.9, 3.4))
     for ax, canal in zip(axs, canales):
         for clase in clases:
             rho = acf_curva(dev_por_clase[clase][canal].to_numpy(dtype=float), h_max=100)
             ax.plot(np.arange(1, 101), rho, color=colores_cls[clase], lw=1.0, label=clase)
+
+        rho_ini = acf_curva(f0_antes[canal].to_numpy(dtype=float), h_max=100)
+        rho_est = acf_curva(f0_despues[canal].to_numpy(dtype=float), h_max=100)
+        ax.plot(np.arange(1, 101), rho_ini, color=C1, lw=0.8, ls="--", label="F0 (régimen inicial)")
+        ax.plot(np.arange(1, 101), rho_est, color=C1, lw=0.8, ls="-.", label="F0 (régimen estable)")
+
         ax.axhline(INV_E, color="#999999", ls=":", lw=0.8)
+        ax.axhline(-INV_E, color="#999999", ls=":", lw=0.8)
         ax.axvline(G_BRECHA, color="#444444", ls=":", lw=0.8)
         ax.text(G_BRECHA, 0.97, f"brecha G = {G_BRECHA}", transform=ax.get_xaxis_transform(),
                  fontsize=7, ha="right", va="top", rotation=90)
+
+        if canal == "Ia":
+            periodos = {}
+            for clase in clases:
+                rho = acf_curva(dev_por_clase[clase]["Ia"].to_numpy(dtype=float), h_max=100)
+                p = _primer_periodo(rho)
+                if not np.isnan(p):
+                    periodos[clase] = int(p)
+            # Periodos a <= 2 muestras entre si producen la misma linea
+            # visual: se agrupan en una sola marca para no superponer texto.
+            grupos = []
+            for clase, p in sorted(periodos.items(), key=lambda kv: kv[1]):
+                if grupos and abs(p - grupos[-1][1]) <= 2:
+                    grupos[-1][0].append(clase)
+                    grupos[-1][1] = int(round(np.mean([periodos[c] for c in grupos[-1][0]])))
+                else:
+                    grupos.append([[clase], p])
+            for clases_grupo, p_centro in grupos:
+                color = colores_cls[clases_grupo[0]] if len(clases_grupo) == 1 else "#333333"
+                ax.axvline(p_centro, color=color, ls=":", lw=0.8)
+                etiqueta = "/".join(clases_grupo) + "=" + ",".join(str(periodos[c]) for c in clases_grupo)
+                ax.text(p_centro, -0.65, etiqueta, color=color, fontsize=6, ha="center", va="center",
+                        rotation=90, backgroundcolor="white", clip_on=False)
+
+        ax.set_ylim(-1, 1)
         ax.set_xlabel("Rezago h (muestras)", fontsize=7)
-        ax.set_title(canal, fontsize=8)
+        ax.set_title(titulos[canal], fontsize=8)
         ax.tick_params(labelsize=7)
     axs[0].set_ylabel("ρ(h) (estimador sesgado)", fontsize=7)
-    axs[0].legend(loc="upper right", fontsize=7)
+    axs[0].legend(loc="upper right", fontsize=6)
     guardar(fig, "oe1_f11_acf_ejemplos")
 
 
@@ -221,11 +311,17 @@ def main():
     dev_por_clase, dev_ids = region_desarrollo(d, manifiesto)
     t_reg = _calcular_t_reg(dev_por_clase)
     assert round(t_reg, 1) == 111.4, f"t_reg deberia ser 111,4 s (D-V3-048), salio {t_reg:.3f}"
+    f0 = dev_por_clase["F0"]
+    f0_antes, f0_despues = f0[f0.t_s < t_reg], f0[f0.t_s >= t_reg]
 
     figura_regimen_f0(dev_por_clase, t_reg)
     figura_cajas(dev_por_clase, t_reg)
     figura_termica(t5b)
-    figura_acf_ejemplos(dev_por_clase)
+    figura_acf_ejemplos(dev_por_clase, f0_antes, f0_despues)
+
+    acf_regimenes = construir_acf_regimenes_f0(f0_antes, f0_despues)
+    _guardar_csv(acf_regimenes, "oe1_acf_regimenes_F0")
+
     print(f"V19 completo (t_reg = {t_reg:.3f} s).")
 
 
