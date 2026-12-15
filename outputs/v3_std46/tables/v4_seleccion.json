@@ -1,0 +1,11 @@
+{
+  "modelo_elegido": "RF",
+  "parametros_elegidos": "{'max_depth': 5, 'min_samples_leaf': 1, 'max_features': 'sqrt'}",
+  "macro_f1_T3_elegido": 0.9997399323903504,
+  "FAR_T1_elegido": 0.0,
+  "recall_falla_T1_elegido": 1.0,
+  "restriccion_cumplida_FAR10_recall95": true,
+  "modelo_competidor": "HGB",
+  "parametros_competidor": "{'learning_rate': 0.05, 'max_leaf_nodes': 31, 'min_samples_leaf': 50, 'l2_regularization': 0, 'max_iter': 300}",
+  "macro_f1_T3_competidor": 0.9994852903385572
+}

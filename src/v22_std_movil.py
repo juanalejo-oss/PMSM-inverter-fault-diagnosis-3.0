@@ -51,11 +51,26 @@ VENTANAS = [10, 20, 28, 42, 46, 60, 92]
 PARES_CLASES = list(combinations(CLASS_ORDER, 2))  # 36 pares
 FS_LATENCIA_HZ = 9.78  # orden de fs_duracion_hz (D-V3-056, oe1_aliasing_fs.csv)
 
-with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
-    SEL = json.load(f)
-assert SEL["modelo_elegido"] == "RF", "D-V3-057 asume que el modelo elegido sigue siendo RF"
-PARAMS_RF = ast.literal_eval(SEL["parametros_elegidos"])
-RF_FACTORY = obtener_factory("RF", PARAMS_RF)
+_RF_FACTORY = None
+
+
+def _rf_factory():
+    """Carga diferida (no a nivel de modulo) de la configuracion de Random
+    Forest elegida en v4_seleccion.json: D-V3-059 (OE2) importa
+    `std_movil_causal`/`construir_std_lookup` de este modulo desde
+    features_v3.columnas_modelo durante PASOS tempranos del pipeline (p.ej.
+    v4_busqueda.py), antes de que v4_seleccion.json exista bajo el OUT_V3
+    vigente; cargarlo a nivel de modulo (como en D-V3-057) rompia ese caso.
+    Sin cambio de comportamiento para V22 (solo se retrasa la lectura hasta
+    el primer uso real, en evaluar_rf/control_reproduce_s_raw)."""
+    global _RF_FACTORY
+    if _RF_FACTORY is None:
+        with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
+            sel = json.load(f)
+        assert sel["modelo_elegido"] == "RF", "D-V3-057 asume que el modelo elegido sigue siendo RF"
+        params_rf = ast.literal_eval(sel["parametros_elegidos"])
+        _RF_FACTORY = obtener_factory("RF", params_rf)
+    return _RF_FACTORY
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +181,7 @@ def evaluar_rf(train, val, features):
     w_clase = pesos_clase(y_tr)
     sw = y_tr.map(w_clase).to_numpy()
 
-    pipe = construir_pipeline(RF_FACTORY(), estandarizar=False)
+    pipe = construir_pipeline(_rf_factory()(), estandarizar=False)
     pipe.fit(X_tr, y_tr, clf__sample_weight=sw)
     y_pred = pipe.predict(X_va)
 

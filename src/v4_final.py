@@ -28,6 +28,7 @@ from v4_comun import (
 )
 from v4_referencias import b1_fit, b2_fit, b2_calibrar_umbral
 from v4_detectores import umbral_empirico
+from features_v3 import columnas_modelo_validas
 
 OUT_V3_MODELS = os.path.join(OUT_V3, "models")
 os.makedirs(OUT_V3_MODELS, exist_ok=True)
@@ -55,16 +56,31 @@ def main():
     w3 = pesos_clase(y_tr3)
     sw3 = y_tr3.map(w3).to_numpy()
 
+    # D-V3-059 (OE2): columnas de entrada de los 4 clasificadores
+    # supervisados (elegido/competidor, incl. las 10 semillas mas abajo):
+    # S_RAW, o S_RAW+std_Ia_46+std_Ib_46 si CONJUNTO_PRINCIPAL=S_RAW_STD46.
+    # B0-B4 y los detectores (IF/OCSVM/PCA) siguen con PRED_COLS/THERMAL_COLS,
+    # sin cambios (control D-V3-059: identicos entre outputs/v3 y v3_std46).
+    X_tr3_full, m_tr3 = columnas_modelo_validas(train3)
+    X_va3_full, m_va3 = columnas_modelo_validas(val3)
+    assert m_va3.all(), (
+        f"D-V3-059: {int((~m_va3).sum())} fila(s) de validacion (pliegue 3) sin valor de std46."
+    )
+    X_tr3_mod, y_tr3_mod = X_tr3_full[m_tr3], y_tr3[m_tr3]
+    X_va3_mod = X_va3_full[m_va3]
+    w3_mod = pesos_clase(y_tr3_mod)
+    sw3_mod = y_tr3_mod.map(w3_mod).to_numpy()
+
     hashes_rows = []
 
     # -- Elegido y competidor, entrenados con train del pliegue 3 ----------
     pipe_elegido = construir_pipeline(obtener_factory(MODELO_ELEGIDO, PARAMS_ELEGIDOS)(), ESTANDARIZAR_ELEGIDO)
-    pipe_elegido.fit(train3[PRED_COLS], y_tr3, clf__sample_weight=sw3)
+    pipe_elegido.fit(X_tr3_mod, y_tr3_mod, clf__sample_weight=sw3_mod)
     ruta, h = guardar_y_hashear(pipe_elegido, f"elegido_{MODELO_ELEGIDO}")
     hashes_rows.append({"modelo": f"elegido_{MODELO_ELEGIDO}", "archivo": ruta, "sha256": h})
 
     pipe_competidor = construir_pipeline(obtener_factory(MODELO_COMPETIDOR, PARAMS_COMPETIDOR)(), ESTANDARIZAR_COMPETIDOR)
-    pipe_competidor.fit(train3[PRED_COLS], y_tr3, clf__sample_weight=sw3)
+    pipe_competidor.fit(X_tr3_mod, y_tr3_mod, clf__sample_weight=sw3_mod)
     ruta, h = guardar_y_hashear(pipe_competidor, f"competidor_{MODELO_COMPETIDOR}")
     hashes_rows.append({"modelo": f"competidor_{MODELO_COMPETIDOR}", "archivo": ruta, "sha256": h})
 
@@ -175,9 +191,9 @@ def main():
             if hasattr(estim, "random_state"):
                 estim.random_state = semilla
             pipe = construir_pipeline(estim, estandarizar)
-            pipe.fit(train3[PRED_COLS], y_tr3, clf__sample_weight=sw3)
-            y_pred = pipe.predict(val3[PRED_COLS])
-            mf1 = macro_f1(val3["FDD"], y_pred, CLASS_ORDER)
+            pipe.fit(X_tr3_mod, y_tr3_mod, clf__sample_weight=sw3_mod)
+            y_pred = pipe.predict(X_va3_mod)
+            mf1 = macro_f1(val3["FDD"][m_va3], y_pred, CLASS_ORDER)
             semilla_rows.append({"modelo": nombre_modelo, "familia": familia, "semilla": semilla, "macro_f1_T3": mf1})
     semillas_df = pd.DataFrame(semilla_rows)
     semillas_df.to_csv(os.path.join(OUT_V3_TABLES, "v4_semillas.csv"), index=False)

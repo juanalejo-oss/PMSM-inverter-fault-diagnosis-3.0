@@ -30,6 +30,7 @@ from v4_comun import (
     balanced_accuracy, RANDOM_STATE,
 )
 from v4_referencias import b0_fit, b0_predict, ELECTRICAL_CLASSES
+from features_v3 import columnas_modelo_validas
 
 with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
     SEL = json.load(f)
@@ -62,11 +63,15 @@ def evaluar_subproblema(clases_subset, nombre_tarea):
         sw = y_tr.map(w).to_numpy()
 
         modelos = {
-            "elegido": (obtener_factory(MODELO_ELEGIDO, PARAMS_ELEGIDOS), ESTANDARIZAR_ELEGIDO, PRED_COLS, True),
+            # D-V3-059 (OE2): "elegido" es uno de los 4 clasificadores
+            # supervisados, se especializa abajo para usar columnas_modelo
+            # (S_RAW o S_RAW+std_Ia_46+std_Ib_46); `feats`=None, no se usa.
+            "elegido": (obtener_factory(MODELO_ELEGIDO, PARAMS_ELEGIDOS), ESTANDARIZAR_ELEGIDO, None, True),
             "B0": (None, None, None, None),
             # D-V3-043: B3 (NearestCentroid) NO acepta sample_weight (no
             # tiene ese parametro en su .fit de scikit-learn) -- con_peso
             # queda en False para B3 por esa razon, no por simetria con B4.
+            # B3/B4 son referencias (B0-B4): NO usan columnas_modelo (D-V3-059).
             "B3_centroide": (_b3_factory, True, PRED_COLS, False),
             "B4_LR_termica": (_b4_factory, True, THERMAL_COLS, True),
             "B4_sin_pesos": (_b4_factory, True, THERMAL_COLS, False),
@@ -75,6 +80,19 @@ def evaluar_subproblema(clases_subset, nombre_tarea):
             if nombre == "B0":
                 clase_mayor = b0_fit(y_tr)
                 y_pred = b0_predict(clase_mayor, len(val))
+            elif nombre == "elegido":
+                X_tr_full, m_tr = columnas_modelo_validas(train)
+                X_va_full, m_va = columnas_modelo_validas(val)
+                assert m_va.all(), (
+                    f"D-V3-059: {int((~m_va).sum())} fila(s) de validacion "
+                    f"({nombre_tarea}, pliegue {p}) sin valor de std46."
+                )
+                y_tr_e = y_tr[m_tr]
+                w_e = pesos_clase(y_tr_e)
+                sw_e = y_tr_e.map(w_e).to_numpy()
+                pipe = construir_pipeline(factory(), estandarizar)
+                pipe.fit(X_tr_full[m_tr], y_tr_e, clf__sample_weight=sw_e)
+                y_pred = pipe.predict(X_va_full)
             else:
                 pipe = construir_pipeline(factory(), estandarizar)
                 if con_peso:
@@ -84,8 +102,13 @@ def evaluar_subproblema(clases_subset, nombre_tarea):
                 y_pred = pipe.predict(val[feats])
             mf1 = macro_f1(y_va, y_pred, clases_subset)
             bacc = balanced_accuracy(y_va, y_pred)
+            # D-V3-059: para "elegido" en modo S_RAW_STD46, n_train/n_val
+            # reportan las filas REALMENTE usadas (tras excluir las sin
+            # valor de std46), no len(train)/len(val) sin filtrar.
+            n_train_fila = int(m_tr.sum()) if nombre == "elegido" else len(train)
+            n_val_fila = int(m_va.sum()) if nombre == "elegido" else len(val)
             filas.append({"tarea": nombre_tarea, "pliegue": p, "modelo": nombre,
-                           "n_train": len(train), "n_val": len(val),
+                           "n_train": n_train_fila, "n_val": n_val_fila,
                            "macro_f1": mf1, "balanced_accuracy": bacc})
     return filas
 

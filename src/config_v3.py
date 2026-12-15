@@ -18,12 +18,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # exactamente el de antes (todo bajo ROOT).
 _OUT_ROOT = os.environ.get("V3_OUTPUT_ROOT", ROOT)
 
+# CONJUNTO_PRINCIPAL (D-V3-059, OE2): conjunto de predictores del modelo
+# principal (los 4 clasificadores supervisados). "S_RAW" (por defecto) deja
+# TODO exactamente como antes, bajo outputs/v3/. "S_RAW_STD46" anade al
+# conjunto la desviacion estandar movil causal de Ia/Ib (W=46,
+# v22_std_movil.py, D-V3-057) y escribe en un arbol de salidas PARALELO
+# (outputs/v3_std46/), para conservar intacto outputs/v3/ como version de
+# referencia del protocolo original. No afecta a data/processed/ (el
+# dataset canonico es el mismo en ambos casos) ni a V3_OUTPUT_ROOT (la raiz
+# de salidas sigue siendo la misma, solo cambia el nombre de la subcarpeta
+# de outputs/).
+CONJUNTO_PRINCIPAL = os.environ.get("CONJUNTO_PRINCIPAL", "S_RAW")
+assert CONJUNTO_PRINCIPAL in ("S_RAW", "S_RAW_STD46"), (
+    f"CONJUNTO_PRINCIPAL debe ser 'S_RAW' o 'S_RAW_STD46', es {CONJUNTO_PRINCIPAL!r}"
+)
+_OUT_V3_SUBDIR = "v3" if CONJUNTO_PRINCIPAL == "S_RAW" else "v3_std46"
+
 RAW_DATA_DIR = os.path.join(ROOT, "raw_data")
 DATASET_CSV_LEGACY = os.path.join(RAW_DATA_DIR, "dataset_CSV.csv")
 FAULT_DEFINITIONS_CSV = os.path.join(ROOT, "metadata", "fault_definitions.csv")
 SENSOR_SPECS_CSV = os.path.join(ROOT, "metadata", "sensor_specs.csv")
 
-OUT_V3 = os.path.join(_OUT_ROOT, "outputs", "v3")
+OUT_V3 = os.path.join(_OUT_ROOT, "outputs", _OUT_V3_SUBDIR)
 OUT_V3_TABLES = os.path.join(OUT_V3, "tables")
 OUT_V3_FIGURES = os.path.join(OUT_V3, "figures")
 OUT_V3_PROCESSED = os.path.join(_OUT_ROOT, "data", "processed")

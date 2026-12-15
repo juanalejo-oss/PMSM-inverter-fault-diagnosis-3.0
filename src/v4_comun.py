@@ -125,17 +125,39 @@ def construir_pipeline(estimador, estandarizar):
 
 
 def evaluar_configuracion(estimador_factory, estandarizar, pliegues=("1", "2", "3"),
-                           features=PRED_COLS, sample_weight_on=True):
+                           features=None, sample_weight_on=True):
     """Ajusta SOLO con el entrenamiento de cada pliegue (peso de clase
     calculado con ESE train); evalua en la validacion del MISMO pliegue.
     Promedia T3 (macro-F1 9 clases), T2 (macro-F1 por familia) y T1 (FAR,
-    recall) sobre los pliegues dados. Tarea T3 con politica P1 (argmax)."""
+    recall) sobre los pliegues dados. Tarea T3 con politica P1 (argmax).
+
+    D-V3-059 (OE2): si `features` es None (por defecto), las entradas de
+    los 4 clasificadores supervisados se construyen con
+    features_v3.columnas_modelo (S_RAW, o S_RAW + std_Ia_46 + std_Ib_46 si
+    config_v3.CONJUNTO_PRINCIPAL=='S_RAW_STD46'); las filas sin valor de std
+    (las primeras 45 de cada sub-segmento) se excluyen de train y de val, y
+    se verifica que NINGUNA fila de val quede excluida (si alguna lo
+    necesitara, se detiene con AssertionError: la causal de D-V3-059 asume
+    que esos huecos caen solo al inicio de cada corrida, dentro de train).
+    Si `features` es una lista explicita de columnas, se usa tal cual (via
+    de escape, comportamiento identico al de antes de D-V3-059)."""
+    from features_v3 import columnas_modelo_validas
     filas = []
     for p in pliegues:
         train = filas_de("train", p)
         val = filas_de("val", p)
-        X_tr, y_tr = train[features], train["FDD"]
-        X_va, y_va = val[features], val["FDD"]
+        if features is None:
+            X_tr_full, m_tr = columnas_modelo_validas(train)
+            X_va_full, m_va = columnas_modelo_validas(val)
+            assert m_va.all(), (
+                f"D-V3-059: {int((~m_va).sum())} fila(s) de validacion (pliegue {p}) sin "
+                f"valor de std46; la causal se detiene (protocolo D-V3-059, paso 1)."
+            )
+            X_tr, y_tr = X_tr_full[m_tr], train["FDD"][m_tr]
+            X_va, y_va = X_va_full, val["FDD"]
+        else:
+            X_tr, y_tr = train[features], train["FDD"]
+            X_va, y_va = val[features], val["FDD"]
         w = pesos_clase(y_tr)
         sw = y_tr.map(w).to_numpy() if sample_weight_on else None
 
@@ -158,7 +180,7 @@ def evaluar_configuracion(estimador_factory, estandarizar, pliegues=("1", "2", "
             "pliegue": p, "macro_f1_T3": mf1_t3, "macro_f1_T2": mf1_t2,
             "FAR_T1": m_t1["FAR"], "recall_falla_T1": m_t1["recall_falla"],
             "fit_time_s": fit_time, "tamano_bytes": tamano_modelo_bytes(pipe),
-            "n_train": len(train), "n_val": len(val),
+            "n_train": len(X_tr), "n_val": len(X_va),
         })
     return pd.DataFrame(filas)
 

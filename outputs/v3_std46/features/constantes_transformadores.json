@@ -1,0 +1,557 @@
+{
+  "S_RAW": {
+    "columnas_salida": [
+      "Ia",
+      "Ib",
+      "VDC",
+      "IDC",
+      "T1",
+      "T2",
+      "T3",
+      "VD"
+    ],
+    "unidades": {
+      "Ia": "cuentas ADC",
+      "Ib": "cuentas ADC",
+      "VDC": "cuentas ADC",
+      "IDC": "cuentas ADC",
+      "T1": "cuentas ADC",
+      "T2": "cuentas ADC",
+      "T3": "cuentas ADC",
+      "VD": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_ELEC": {
+    "columnas_salida": [
+      "Ia",
+      "Ib",
+      "VDC",
+      "IDC",
+      "VD"
+    ],
+    "unidades": {
+      "Ia": "cuentas ADC",
+      "Ib": "cuentas ADC",
+      "VDC": "cuentas ADC",
+      "IDC": "cuentas ADC",
+      "VD": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_CORR": {
+    "columnas_salida": [
+      "Ia",
+      "Ib"
+    ],
+    "unidades": {
+      "Ia": "cuentas ADC",
+      "Ib": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_BUS": {
+    "columnas_salida": [
+      "VDC",
+      "IDC",
+      "VD"
+    ],
+    "unidades": {
+      "VDC": "cuentas ADC",
+      "IDC": "cuentas ADC",
+      "VD": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_TABS": {
+    "columnas_salida": [
+      "T1",
+      "T2",
+      "T3"
+    ],
+    "unidades": {
+      "T1": "cuentas ADC",
+      "T2": "cuentas ADC",
+      "T3": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_T1": {
+    "columnas_salida": [
+      "T1"
+    ],
+    "unidades": {
+      "T1": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_T2": {
+    "columnas_salida": [
+      "T2"
+    ],
+    "unidades": {
+      "T2": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_T3": {
+    "columnas_salida": [
+      "T3"
+    ],
+    "unidades": {
+      "T3": "cuentas ADC"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_TREL": {
+    "columnas_salida": [
+      "T1_menos_T2",
+      "T1_menos_T3",
+      "T2_menos_T3",
+      "rango_T"
+    ],
+    "unidades": {
+      "T1_menos_T2": "cuentas ADC (diferencia)",
+      "T1_menos_T3": "cuentas ADC (diferencia)",
+      "T2_menos_T3": "cuentas ADC (diferencia)",
+      "rango_T": "cuentas ADC (diferencia)"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_ELEC_TREL": {
+    "columnas_salida": [
+      "Ia",
+      "Ib",
+      "VDC",
+      "IDC",
+      "VD",
+      "T1_menos_T2",
+      "T1_menos_T3",
+      "T2_menos_T3",
+      "rango_T"
+    ],
+    "unidades": {},
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_HIST": {
+    "pliegue_1": {
+      "columnas_entrada": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD"
+      ],
+      "columnas_salida": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD",
+        "Temp_Diff_Max"
+      ],
+      "unidades": {
+        "Temp_Diff_Max": "cuentas ADC (diferencia respecto a referencia fria de F0-train)"
+      },
+      "constantes": {
+        "T_ref": 514.0,
+        "medianas_F0_train": {
+          "T1": 514.0,
+          "T2": 504.0,
+          "T3": 480.0
+        }
+      }
+    },
+    "pliegue_2": {
+      "columnas_entrada": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD"
+      ],
+      "columnas_salida": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD",
+        "Temp_Diff_Max"
+      ],
+      "unidades": {
+        "Temp_Diff_Max": "cuentas ADC (diferencia respecto a referencia fria de F0-train)"
+      },
+      "constantes": {
+        "T_ref": 514.0,
+        "medianas_F0_train": {
+          "T1": 514.0,
+          "T2": 503.0,
+          "T3": 476.0
+        }
+      }
+    },
+    "pliegue_3": {
+      "columnas_entrada": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD"
+      ],
+      "columnas_salida": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD",
+        "Temp_Diff_Max"
+      ],
+      "unidades": {
+        "Temp_Diff_Max": "cuentas ADC (diferencia respecto a referencia fria de F0-train)"
+      },
+      "constantes": {
+        "T_ref": 513.0,
+        "medianas_F0_train": {
+          "T1": 513.0,
+          "T2": 502.0,
+          "T3": 473.0
+        }
+      }
+    }
+  },
+  "S_CTRL": {
+    "columnas_salida": [
+      "t_s"
+    ],
+    "unidades": {
+      "t_s": "segundos desde la primera lectura de la corrida (CONTROL NEGATIVO)"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_WIN_5": {
+    "columnas_salida": [
+      "Ia_media_L5",
+      "Ia_std_L5",
+      "Ia_rango_L5",
+      "Ia_diff_L5",
+      "Ib_media_L5",
+      "Ib_std_L5",
+      "Ib_rango_L5",
+      "Ib_diff_L5",
+      "VDC_media_L5",
+      "VDC_std_L5",
+      "VDC_rango_L5",
+      "VDC_diff_L5",
+      "IDC_media_L5",
+      "IDC_std_L5",
+      "IDC_rango_L5",
+      "IDC_diff_L5",
+      "T1_media_L5",
+      "T1_std_L5",
+      "T1_rango_L5",
+      "T1_diff_L5",
+      "T2_media_L5",
+      "T2_std_L5",
+      "T2_rango_L5",
+      "T2_diff_L5",
+      "T3_media_L5",
+      "T3_std_L5",
+      "T3_rango_L5",
+      "T3_diff_L5",
+      "VD_media_L5",
+      "VD_std_L5",
+      "VD_rango_L5",
+      "VD_diff_L5"
+    ],
+    "unidades": {
+      "Ia_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T1_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T1_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T1_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T1_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T2_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T2_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T2_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T2_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T3_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T3_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T3_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "T3_diff_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VD_media_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VD_std_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VD_rango_L5": "cuentas ADC (estadistico de ventana causal)",
+      "VD_diff_L5": "cuentas ADC (estadistico de ventana causal)"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_WIN_10": {
+    "columnas_salida": [
+      "Ia_media_L10",
+      "Ia_std_L10",
+      "Ia_rango_L10",
+      "Ia_diff_L10",
+      "Ib_media_L10",
+      "Ib_std_L10",
+      "Ib_rango_L10",
+      "Ib_diff_L10",
+      "VDC_media_L10",
+      "VDC_std_L10",
+      "VDC_rango_L10",
+      "VDC_diff_L10",
+      "IDC_media_L10",
+      "IDC_std_L10",
+      "IDC_rango_L10",
+      "IDC_diff_L10",
+      "T1_media_L10",
+      "T1_std_L10",
+      "T1_rango_L10",
+      "T1_diff_L10",
+      "T2_media_L10",
+      "T2_std_L10",
+      "T2_rango_L10",
+      "T2_diff_L10",
+      "T3_media_L10",
+      "T3_std_L10",
+      "T3_rango_L10",
+      "T3_diff_L10",
+      "VD_media_L10",
+      "VD_std_L10",
+      "VD_rango_L10",
+      "VD_diff_L10"
+    ],
+    "unidades": {
+      "Ia_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T1_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T1_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T1_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T1_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T2_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T2_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T2_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T2_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T3_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T3_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T3_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "T3_diff_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VD_media_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VD_std_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VD_rango_L10": "cuentas ADC (estadistico de ventana causal)",
+      "VD_diff_L10": "cuentas ADC (estadistico de ventana causal)"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_WIN_20": {
+    "columnas_salida": [
+      "Ia_media_L20",
+      "Ia_std_L20",
+      "Ia_rango_L20",
+      "Ia_diff_L20",
+      "Ib_media_L20",
+      "Ib_std_L20",
+      "Ib_rango_L20",
+      "Ib_diff_L20",
+      "VDC_media_L20",
+      "VDC_std_L20",
+      "VDC_rango_L20",
+      "VDC_diff_L20",
+      "IDC_media_L20",
+      "IDC_std_L20",
+      "IDC_rango_L20",
+      "IDC_diff_L20",
+      "T1_media_L20",
+      "T1_std_L20",
+      "T1_rango_L20",
+      "T1_diff_L20",
+      "T2_media_L20",
+      "T2_std_L20",
+      "T2_rango_L20",
+      "T2_diff_L20",
+      "T3_media_L20",
+      "T3_std_L20",
+      "T3_rango_L20",
+      "T3_diff_L20",
+      "VD_media_L20",
+      "VD_std_L20",
+      "VD_rango_L20",
+      "VD_diff_L20"
+    ],
+    "unidades": {
+      "Ia_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ia_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "Ib_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VDC_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "IDC_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T1_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T1_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T1_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T1_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T2_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T2_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T2_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T2_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T3_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T3_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T3_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "T3_diff_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VD_media_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VD_std_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VD_rango_L20": "cuentas ADC (estadistico de ventana causal)",
+      "VD_diff_L20": "cuentas ADC (estadistico de ventana causal)"
+    },
+    "constantes": "ninguna (transformador sin parametros ajustados con train)"
+  },
+  "S_FASE": {
+    "pliegue_1": {
+      "columnas_entrada": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD"
+      ],
+      "columnas_salida": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "VD",
+        "Ic_est",
+        "i_alpha",
+        "i_beta"
+      ],
+      "unidades": {
+        "Ic_est": "cuentas ADC (estimado, no medido)",
+        "i_alpha": "cuentas ADC (Clarke, no medido)",
+        "i_beta": "cuentas ADC (Clarke, no medido)"
+      },
+      "constantes": {
+        "offset_Ia": 532.0,
+        "offset_Ib": 389.0
+      }
+    },
+    "pliegue_2": {
+      "columnas_entrada": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD"
+      ],
+      "columnas_salida": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "VD",
+        "Ic_est",
+        "i_alpha",
+        "i_beta"
+      ],
+      "unidades": {
+        "Ic_est": "cuentas ADC (estimado, no medido)",
+        "i_alpha": "cuentas ADC (Clarke, no medido)",
+        "i_beta": "cuentas ADC (Clarke, no medido)"
+      },
+      "constantes": {
+        "offset_Ia": 532.0,
+        "offset_Ib": 390.0
+      }
+    },
+    "pliegue_3": {
+      "columnas_entrada": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "T1",
+        "T2",
+        "T3",
+        "VD"
+      ],
+      "columnas_salida": [
+        "Ia",
+        "Ib",
+        "VDC",
+        "IDC",
+        "VD",
+        "Ic_est",
+        "i_alpha",
+        "i_beta"
+      ],
+      "unidades": {
+        "Ic_est": "cuentas ADC (estimado, no medido)",
+        "i_alpha": "cuentas ADC (Clarke, no medido)",
+        "i_beta": "cuentas ADC (Clarke, no medido)"
+      },
+      "constantes": {
+        "offset_Ia": 531.0,
+        "offset_Ib": 393.0
+      }
+    }
+  }
+}

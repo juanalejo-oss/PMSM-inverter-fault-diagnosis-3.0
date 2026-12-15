@@ -16,6 +16,19 @@ Interpretacion documentada (protocolo no lo precisa): "competidor
 principal" = la mejor configuracion de una familia de modelo DISTINTA a la
 elegida que tambien cumple la restriccion (asi se definio en REV-GM:
 RandomForest/HistGradientBoosting como par candidato-competidor).
+
+D-V3-059 (bis, 2026-12-15): el ULTIMO desempate de aplicar_regla_seleccion
+(antes "si persiste el empate, la de menor tiempo de entrenamiento") se
+sustituye por "la de menor complejidad" (columna "complejidad" de
+v4_busqueda_completa.csv, calculada en v4_busqueda.py). El tiempo de
+ajuste (fit_time_s) NO es reproducible entre maquinas -- depende de
+hardware y carga del sistema, no del modelo -- por lo que no es un
+criterio de decision valido para una regla que debe dar el mismo resultado
+en cualquier entorno. La complejidad (hojas/coeficientes/vectores de
+soporte) conserva la intencion original del desempate: preferir, entre
+configuraciones ya empatadas en macro-F1(T3) y FAR, la mas simple.
+_regla_banda_descriptiva() NO se toca: reproduce intencionalmente la
+interpretacion ANTERIOR (D-V3-017) solo para el log, y ya no decide nada.
 """
 import os
 import json
@@ -40,10 +53,10 @@ def aplicar_regla_seleccion(df, far_max=0.10, recall_min=0.95):
         segunda = ordenado.iloc[1]
         margen = float(lider["std_macro_f1_T3"])
         diff = float(lider["macro_f1_T3"] - segunda["macro_f1_T3"])
-        if diff < margen:  # equivalentes: decide FAR, luego tiempo de ajuste
+        if diff < margen:  # equivalentes: decide FAR, luego complejidad (D-V3-059 bis)
             if segunda["FAR_T1"] < lider["FAR_T1"]:
                 campeon = segunda
-            elif segunda["FAR_T1"] == lider["FAR_T1"] and segunda["fit_time_s"] < lider["fit_time_s"]:
+            elif segunda["FAR_T1"] == lider["FAR_T1"] and segunda["complejidad"] < lider["complejidad"]:
                 campeon = segunda
     return campeon, ordenado, restriccion_cumplida
 

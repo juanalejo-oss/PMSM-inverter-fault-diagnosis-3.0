@@ -265,6 +265,66 @@ def filas_validas(df_transformado):
     return ~df_transformado.isna().any(axis=1)
 
 
+# ---------------------------------------------------------------------------
+# D-V3-059 (OE2): conjunto principal del modelo (config_v3.CONJUNTO_PRINCIPAL)
+# ---------------------------------------------------------------------------
+W_STD46 = 46
+_STD46_LOOKUP = None
+
+
+def _lookup_std46():
+    """DataFrame indexado por (FDD,row_id) con std_Ia_46/std_Ib_46, calculado
+    UNA sola vez sobre el dataset COMPLETO (todas las particiones, incluido
+    el bloque final: aqui solo se construye la tabla, no se usa para ajustar
+    ni evaluar nada) por v22_std_movil.construir_std_lookup (D-V3-057),
+    reutilizada sin copiar su logica: desviacion estandar movil CAUSAL
+    (ddof=1), ventana W=46, por corrida (run_id), con el sub-segmento
+    cortado en saltos de row_id o filas 'discontinuidad'. Import diferido
+    (no a nivel de modulo) porque v22_std_movil importa v4_comun, que a su
+    vez necesita que manifiesto_particiones.csv ya exista bajo el OUT_V3
+    vigente (D-V3-059 PASO 1 primero ejecuta v2_particiones.py)."""
+    global _STD46_LOOKUP
+    if _STD46_LOOKUP is None:
+        import v22_std_movil as _v22
+        _STD46_LOOKUP = _v22.construir_std_lookup(_v22.df, [W_STD46])
+    return _STD46_LOOKUP
+
+
+def columnas_modelo(d):
+    """Predictores de ENTRADA de los 4 clasificadores supervisados (LR, RF,
+    HGB, SVM) del conjunto PRINCIPAL vigente (config_v3.CONJUNTO_PRINCIPAL),
+    para un `d` con columnas FDD y row_id (p.ej. la salida de
+    v4_comun.filas_de):
+      - "S_RAW" (por defecto): d[PRED_COLS], sin cambios.
+      - "S_RAW_STD46" (D-V3-059): PRED_COLS + std_Ia_46 + std_Ib_46, pegadas
+        por (FDD,row_id) desde `_lookup_std46()`. Las primeras W_STD46-1
+        filas de cada sub-segmento (D-V3-057) quedan en NaN; ver
+        `columnas_modelo_validas` para la mascara de filas utilizables.
+    NO se usa en los metodos de referencia B0-B4 ni en los detectores de una
+    clase (IsolationForest, OneClassSVM, PCA): esos siguen con sus propias
+    variables, sin cambios, para que sigan siendo identicos entre
+    outputs/v3/ y outputs/v3_std46/ (control D-V3-059)."""
+    from config_v3 import CONJUNTO_PRINCIPAL
+    if CONJUNTO_PRINCIPAL == "S_RAW":
+        return d[PRED_COLS]
+    assert CONJUNTO_PRINCIPAL == "S_RAW_STD46"
+    lookup = _lookup_std46()
+    cols_std = [f"std_Ia_{W_STD46}", f"std_Ib_{W_STD46}"]
+    idx = pd.MultiIndex.from_frame(d[["FDD", "row_id"]])
+    extra = lookup.loc[idx, cols_std]
+    extra.index = d.index
+    return pd.concat([d[PRED_COLS], extra], axis=1)
+
+
+def columnas_modelo_validas(d):
+    """(columnas_modelo(d), mascara booleana alineada con d.index de filas
+    SIN NaN en esas columnas). Con "S_RAW" la mascara es siempre True (los
+    predictores base no tienen NaN en el dataset canonico). Con
+    "S_RAW_STD46" excluye las filas sin std_Ia_46/std_Ib_46 (D-V3-059)."""
+    X = columnas_modelo(d)
+    return X, ~X.isna().any(axis=1)
+
+
 # Conjuntos de variables pre-registrados (protocolo v3 Sec. 4.2), con un
 # factory por conjunto (callable sin argumentos que devuelve un transformador
 # ya configurado, sin ajustar).

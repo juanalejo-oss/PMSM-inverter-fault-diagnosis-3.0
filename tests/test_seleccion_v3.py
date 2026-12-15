@@ -18,10 +18,10 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from v4_seleccion import aplicar_regla_seleccion  # noqa: E402
 
 
-def _config(modelo, macro_f1_T3, std_macro_f1_T3, FAR_T1, fit_time_s, recall_falla_T1=0.99):
+def _config(modelo, macro_f1_T3, std_macro_f1_T3, FAR_T1, fit_time_s, recall_falla_T1=0.99, complejidad=1.0):
     return {"modelo": modelo, "parametros": "{}", "macro_f1_T3": macro_f1_T3,
             "std_macro_f1_T3": std_macro_f1_T3, "FAR_T1": FAR_T1, "fit_time_s": fit_time_s,
-            "recall_falla_T1": recall_falla_T1}
+            "recall_falla_T1": recall_falla_T1, "complejidad": complejidad}
 
 
 def test_lider_gana_cuando_la_diferencia_con_la_segunda_supera_el_margen():
@@ -56,10 +56,13 @@ def test_lider_gana_el_empate_si_su_far_ya_es_menor():
     assert campeon["modelo"] == "A"
 
 
-def test_desempate_por_tiempo_de_ajuste_si_far_empata():
+def test_desempate_por_complejidad_si_far_empata():
+    """D-V3-059 (bis): el ultimo desempate ya no es fit_time_s (no
+    reproducible entre maquinas), sino la de menor complejidad (numero
+    medio de hojas/coeficientes/vectores de soporte)."""
     df = pd.DataFrame([
-        _config("A", 0.900, 0.01, FAR_T1=0.03, fit_time_s=2.0),
-        _config("B", 0.895, 0.02, FAR_T1=0.03, fit_time_s=0.5),  # mismo FAR, menor tiempo
+        _config("A", 0.900, 0.01, FAR_T1=0.03, fit_time_s=0.1, complejidad=50.0),
+        _config("B", 0.895, 0.02, FAR_T1=0.03, fit_time_s=9.0, complejidad=10.0),  # mismo FAR, menos compleja
     ])
     campeon, ordenado, _ = aplicar_regla_seleccion(df)
     assert campeon["modelo"] == "B"
