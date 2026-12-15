@@ -2463,6 +2463,8 @@ Brecha_T3_prom mínima / mediana / máxima por familia (de las 58 configuracione
 
 **Efecto en las conclusiones:** ningún modelo cambia (no se reentrenó nada; no se tocó ninguna tabla de V0–V17 ni de V20–V21). Las observaciones A–E son correcciones y ampliaciones descriptivas del capítulo 3 (OE1): la ventana causal ya no cruza discontinuidades conocidas, la banda de control tiene ahora justificación estadística explícita (y revela algo más de señal en los canales de bus sin cambiar la conclusión sobre los 5 canales eléctricos principales), y los análisis de ACF/aliasing/Lomb-Scargle quedan más completos y transparentes, sin atribuir causa.
 
+**Commit final:** `9634b4ddd69357d8c4e81b9e190f0c8230a200a2` (2026-12-15), en `master`.
+
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
