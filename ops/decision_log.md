@@ -2468,3 +2468,29 @@ Brecha_T3_prom mínima / mediana / máxima por familia (de las 58 configuracione
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
 ---
+
+### D-V3-057 — Desviación estándar móvil de las corrientes como predictor (solo desarrollo)
+
+**Motivación:** el director observó que el capítulo 3 (OE1) ya identifica la desviación estándar móvil de Ia/Ib como discriminativa (D-V3-048/056), pero esa característica nunca se incorporó al aprendizaje (V4–V9 solo usan S_RAW y otros conjuntos sin esta variable). Pidió incluirla con una ventana coherente con la periodicidad observada, analizar su sensibilidad a la longitud de ventana y cuantificar su capacidad discriminativa, solo con los datos de desarrollo.
+
+**Diseño:** script nuevo `src/v22_std_movil.py` (reutiliza de `v4_comun`: `filas_de`, `pesos_clase`, `macro_f1`, `familia_de`, `metricas_t1`, `obtener_factory`, `construir_pipeline`, `FAMILIA_ORDER`, `RANDOM_STATE`, `df`, `manifiesto`; de `config_v3`: `PRED_COLS`, `CLASS_ORDER`; y `region_desarrollo` de `v15_oe1_analisis`; no reutiliza `evaluar_configuracion` ni `promedio_pliegues`, para controlar directamente el subconjunto de filas y columnas de cada W). La configuración de Random Forest (semilla 42) se lee de `outputs/v3/tables/v4_seleccion.json`, igual que `v4_comparaciones.py`, no se reescribe a mano.
+
+Variable: desviación estándar móvil CAUSAL (ddof=1) de Ia y de Ib, ventana W, calculada POR CORRIDA (`run_id`) ANTES de partir en pliegues (usa solo filas anteriores de la misma corrida: es causal, sin fuga); el sub-segmento se corta cuando salta `row_id` o cuando la fila está marcada `discontinuidad`, el mismo criterio de D-V3-056. Ventanas evaluadas: W ∈ {10, 20, 28, 42, 46, 60, 92} (28 y 42 son los periodos aparentes predichos con cada fs, oe1_aliasing_fs.csv; 46 es la ventana ya usada en el capítulo 3; 92 = 2·46).
+
+Dos tablas: `v22_std_auc.csv` (capacidad discriminativa por AUC simetrizado, solo región de desarrollo, por W y canal) y `v22_std_desarrollo.csv` (desempeño en desarrollo con el Random Forest elegido, comparando S_RAW frente a S_RAW + std_Ia_W + std_Ib_W, sobre las filas comunes válidas para W=92 y, por separado, sobre las filas propias de cada W). No se reentrena ningún modelo congelado ni se cambia ninguna tabla de V0–V17 ni de V20–V21.
+
+**Control:** S_RAW con todas las filas (sin restricción de W) reproduce macro_f1_T3=0,9811 y FAR_T1=0,0177 de `v4_conjuntos_sin_filas_comunes.csv`, a 4 decimales — **OK**.
+
+**Resultados:** `v22_std_auc.csv` — la mediana del AUC simetrizado de los 36 pares de condiciones sube con W: 0,7186/0,7485 (Ia/Ib) en W=10, 0,8968/0,9427 en W=28, y llega a 1,0 en Ia y en Ib desde W=42 en adelante (número de pares con AUC_sim≥0,9 (Ia/Ib): 9/8 en W=10, 18/21 en W=28, 22/22 en W=42, 25/25 en W=46, 24/24 en W=60, 25/25 en W=92). El AUC de F0 frente a cada falla eléctrica (F1–F5) es más moderado (0,50–0,76 según W y canal) porque aquí F0 es TODA la región de desarrollo (incluye el transitorio inicial de arranque, con amplitud variando de ~0 a ~90 cuentas), a diferencia de `oe1_firmas_electricas.csv` (que usa solo F0_en_régimen como referencia); los pares que no involucran a F0 (en particular, fallas eléctricas frente a F6–F8) son los que llevan la mediana a 1,0.
+
+`v22_std_desarrollo.csv` — bajo las filas comunes (las válidas para W=92, usadas igual para los 7 W), S_RAW es idéntico en las 7 filas (macro_f1_T3_prom=0,8548, FAR_T1_prom=0,0142, control de consistencia interno), y S_RAW_STD_W mejora con W hasta macro_f1_T3_prom=0,8723 y FAR_T1_prom=0,0 en W=46/92. Bajo las filas propias de cada W (más datos en W chico, menos en W grande), la mejora es más clara: en W=46, S_RAW_STD_W alcanza macro_f1_T3_prom=0,9997 (mín. 0,9992, máx. 1,0) y FAR_T1_prom=0,0 frente a S_RAW=0,9729/0,0183 en las mismas filas; en W=42, S_RAW_STD_W=0,9978 frente a S_RAW=0,9803; en W=60, S_RAW_STD_W=0,9996 frente a S_RAW=0,9778. En W=10 y W=20 (menores que el periodo real) la mejora es marginal o nula (W=10: S_RAW_STD_W=0,9797 vs S_RAW=0,9814, ligeramente peor). Latencia mínima añadida (W/9,78 s): 1,02 s (W=10) a 9,41 s (W=92); en W=46 (el mejor resultado), 4,70 s.
+
+**Efecto:** informativo para el capítulo 4; el modelo congelado (RF elegido, S_RAW, protocolo vigente) no cambia. El resultado sugiere que una ventana coherente con la periodicidad observada (W≈42–46) sí aporta capacidad discriminativa adicional sobre S_RAW en desarrollo, mientras que ventanas mucho más cortas (W=10) no la aportan; no se modifica ningún modelo congelado ni ninguna tabla de V0–V17/V20–V21 a partir de este hallazgo.
+
+**Verificación completa:** entorno virtual limpio de D-V3-051 (Python 3.14.4, Windows-11-10.0.26300); pipeline completo regenerado en 1670,9 s (35 pasos, incluye V22). Modelos: 11 con hash idéntico, 0 con hash distinto, 0 faltantes (de 11). Tablas CSV: 83 idénticas (tolerancia 1e-9), 0 con diferencia, 0 faltantes, 4 no comparables (históricas o manifiesto), 0 no legibles, 0 nuevas (de 87 ya versionadas). Figuras: 76 idénticas (PNG por píxeles, PDF por SHA-256), 0 con diferencia, 0 faltantes, 0 nuevas (de 76 ya versionadas). Conjunto de datos: `data/processed/dataset_v3.csv` idéntico (tolerancia 1e-9), 10892 filas.
+
+**VERIFICACION SUPERADA: 0 discrepancias.** Reporte: outputs/v3/verificacion_entorno_limpio.txt.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
