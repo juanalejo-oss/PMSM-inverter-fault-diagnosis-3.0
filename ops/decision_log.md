@@ -2735,4 +2735,6 @@ k,FAR_promedio,recall_promedio,latencia_s
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
+**Commit final:** `c1541f3895085214b573c4206e9c20b94c2bacf0` (2026-12-16), en `master`.
+
 ---
