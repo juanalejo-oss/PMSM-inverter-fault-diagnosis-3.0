@@ -2658,4 +2658,6 @@ La matriz de confusión de T3 (elegido, bloque final) bajo S_RAW_STD46 tiene las
 
 **Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
 
+**Commit final:** `67915e69489c1522e8d36eaf0c90e1ce5a32cb01` (2026-12-16), en `master`.
+
 ---
