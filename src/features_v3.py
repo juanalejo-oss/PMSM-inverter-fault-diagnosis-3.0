@@ -265,6 +265,35 @@ def filas_validas(df_transformado):
     return ~df_transformado.isna().any(axis=1)
 
 
+class ConAmplitudStd46(BaseEstimator, TransformerMixin):
+    """D-V3-060 (OE3, ablacion V6): columnas base (como SelectColumns) +
+    std_Ia_46/std_Ib_46 -- la MISMA desviacion estandar movil causal
+    (ddof=1, W=46, por corrida, cortada en saltos de row_id/discontinuidad)
+    de columnas_modelo/_lookup_std46 (D-V3-057/059), pegada por
+    (FDD,row_id). Sin parametros que ajustar con train (misma logica que
+    columnas_modelo): fit() solo registra nombres/unidades. transform()
+    exige 'FDD' y 'row_id' en X. Las primeras W_STD46-1 filas de cada
+    sub-segmento quedan en NaN en std_Ia_46/std_Ib_46 (ver filas_validas)."""
+
+    def __init__(self, columnas_base):
+        self.columnas_base = list(columnas_base)
+
+    def fit(self, X, y=None):
+        self.columnas_salida_ = list(self.columnas_base) + [f"std_Ia_{W_STD46}", f"std_Ib_{W_STD46}"]
+        self.unidades_ = {c: "cuentas ADC" for c in self.columnas_base}
+        self.unidades_[f"std_Ia_{W_STD46}"] = "cuentas ADC (desviacion estandar movil causal, W=46)"
+        self.unidades_[f"std_Ib_{W_STD46}"] = "cuentas ADC (desviacion estandar movil causal, W=46)"
+        return self
+
+    def transform(self, X):
+        lookup = _lookup_std46()
+        cols_std = [f"std_Ia_{W_STD46}", f"std_Ib_{W_STD46}"]
+        idx = pd.MultiIndex.from_frame(X[["FDD", "row_id"]])
+        extra = lookup.loc[idx, cols_std]
+        extra.index = X.index
+        return pd.concat([X[self.columnas_base].copy(), extra], axis=1)
+
+
 # ---------------------------------------------------------------------------
 # D-V3-059 (OE2): conjunto principal del modelo (config_v3.CONJUNTO_PRINCIPAL)
 # ---------------------------------------------------------------------------
@@ -345,4 +374,10 @@ CONJUNTOS = {
     "S_WIN_10": lambda: CausalWindow(L=10),
     "S_WIN_20": lambda: CausalWindow(L=20),
     "S_FASE": lambda: FaseClarke(),
+    # D-V3-060 (OE3, ablacion V6, solo con CONJUNTO_PRINCIPAL=S_RAW_STD46):
+    # "S_RAW_STD46" es el conjunto completo del modelo principal nuevo
+    # (PRED_COLS + std_Ia_46 + std_Ib_46); "S_ELEC_AMPLITUD" es "solo
+    # electricas + amplitud" (Ia, Ib, IDC, VDC, VD, std_Ia_46, std_Ib_46).
+    "S_RAW_STD46": lambda: ConAmplitudStd46(PRED_COLS),
+    "S_ELEC_AMPLITUD": lambda: ConAmplitudStd46(["Ia", "Ib", "IDC", "VDC", "VD"]),
 }

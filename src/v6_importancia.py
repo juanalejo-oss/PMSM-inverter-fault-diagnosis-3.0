@@ -42,11 +42,20 @@ import numpy as np
 import pandas as pd
 import joblib
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER, PRED_COLS
+from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER, PRED_COLS, CONJUNTO_PRINCIPAL
 from v4_comun import filas_de, macro_f1
+from features_v3 import columnas_modelo_validas
 
 OUT_MODELS = os.path.join(OUT_V3, "models")
-GRUPOS = {"corrientes": ["Ia", "Ib"], "bus": ["VDC", "IDC", "VD"], "termicas": ["T1", "T2", "T3"]}
+
+# D-V3-060 (OE3, regla 1c): con CONJUNTO_PRINCIPAL=S_RAW_STD46 se permutan
+# las 10 columnas del modelo POR SEPARADO (grupos de 1), incluidas
+# std_Ia_46 y std_Ib_46, en vez de los 3 grupos tematicos de siempre. Con
+# "S_RAW" (por defecto) GRUPOS queda EXACTAMENTE igual que antes (control a).
+if CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+    GRUPOS = {c: [c] for c in PRED_COLS + ["std_Ia_46", "std_Ib_46"]}
+else:
+    GRUPOS = {"corrientes": ["Ia", "Ib"], "bus": ["VDC", "IDC", "VD"], "termicas": ["T1", "T2", "T3"]}
 L_BLOQUE = 10
 N_REP = 30
 
@@ -75,7 +84,13 @@ def permutar_por_bloques(X, cols, y, rng, L=L_BLOQUE):
 
 def main():
     val3 = filas_de("val", "3")
-    X_va, y_va = val3[PRED_COLS].copy(), val3["FDD"]
+    # D-V3-060 (OE3): entradas via columnas_modelo (S_RAW, o S_RAW+std_Ia_46+
+    # std_Ib_46 con CONJUNTO_PRINCIPAL=S_RAW_STD46); val_pliegue3 nunca abre
+    # el bloque de prueba, pero igual se verifica que ninguna fila quede sin
+    # valor de std46 (la misma regla 1a de V4/V5).
+    X_va, m_va = columnas_modelo_validas(val3)
+    assert m_va.all(), f"D-V3-060: {int((~m_va).sum())} fila(s) de val_pliegue3 sin valor de std46."
+    y_va = val3["FDD"]
 
     with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
         sel = json.load(f)

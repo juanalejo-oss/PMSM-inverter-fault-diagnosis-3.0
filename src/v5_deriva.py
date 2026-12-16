@@ -29,8 +29,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, OUT_V3_FIGURES, PRED_COLS, CLASS_ORDER
+from config_v3 import OUT_V3, OUT_V3_TABLES, OUT_V3_FIGURES, CLASS_ORDER
 from v4_comun import filas_de
+from features_v3 import columnas_modelo_validas
 
 OUT_MODELS = os.path.join(OUT_V3, "models")
 VARS_DERIVA = ["score_fault_elegido", "Ia", "Ib", "T1", "T2", "T3"]
@@ -87,8 +88,23 @@ def main():
     datos = {}
     datos_con_clase = {}  # D-V3-025: conserva FDD por fila para los cortes por clase/F0
     for nombre, df in bloques_df.items():
-        sf_elegido = score_fault(pipe_elegido, df[PRED_COLS])
-        sf_competidor = score_fault(pipe_competidor, df[PRED_COLS])
+        # D-V3-060 (OE3): entradas via columnas_modelo. "train" es la
+        # primera particion cronologica de cada corrida, asi que sus
+        # primeras filas de cada sub-segmento SIEMPRE carecen de 46 filas
+        # previas (ver filas_validas) -- se descartan, igual que en
+        # v6_ablacion.py/v21_sobreajuste.py. "val_pliegue3" y "prueba" (el
+        # bloque final) ya tienen todo el historial previo de la misma
+        # corrida (train/brecha/val, regla 1a) y NO deberian tener NaN: se
+        # verifica con un assert.
+        X_df, m_df = columnas_modelo_validas(df)
+        if nombre == "train":
+            X_df, df = X_df[m_df], df[m_df]
+        else:
+            assert m_df.all(), (
+                f"D-V3-060: {int((~m_df).sum())} fila(s) de '{nombre}' sin valor de std46."
+            )
+        sf_elegido = score_fault(pipe_elegido, X_df)
+        sf_competidor = score_fault(pipe_competidor, X_df)
         d = {"score_fault_elegido": sf_elegido, "score_fault_competidor": sf_competidor}
         for col in ["Ia", "Ib", "T1", "T2", "T3"]:
             d[col] = df[col].to_numpy()

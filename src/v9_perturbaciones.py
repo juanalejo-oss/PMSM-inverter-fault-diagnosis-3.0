@@ -36,9 +36,17 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, OUT_V3_FIGURES, CLASS_ORDER, PRED_COLS, THERMAL_COLS
-from v4_comun import filas_de, pesos_clase, obtener_factory, FAMILIA, FAMILIA_ORDER
+from config_v3 import OUT_V3, OUT_V3_TABLES, OUT_V3_FIGURES, CLASS_ORDER, PRED_COLS, THERMAL_COLS, CONJUNTO_PRINCIPAL
+from v4_comun import filas_de, pesos_clase, obtener_factory, FAMILIA, FAMILIA_ORDER, df as DATASET_COMPLETO
 from v5_metricas import matriz_confusion, macro_f1_balanced_acc, metricas_t1_desde_matriz_binaria
+from features_v3 import W_STD46
+# D-V3-060: import DIFERIDO (no a nivel de modulo) de v22_std_movil.
+# v22_std_movil importa v15_oe1_analisis, que en su propio import hace
+# plt.rcParams.update({"font.size": 9, ...}) a nivel de modulo -- importarlo
+# aqui arriba cambiaria el estilo global de matplotlib para el RESTO de
+# este proceso (incluidas las figuras v9_*.png/pdf de mas abajo, aunque
+# CONJUNTO_PRINCIPAL sea "S_RAW" y _std_recalculada nunca se llame).
+# Se importa solo donde realmente se usa, en _std_recalculada.
 
 OUT_MODELS = os.path.join(OUT_V3, "models")
 ADC_MIN, ADC_MAX = 0, 1023
@@ -155,13 +163,62 @@ def generar_escenarios(train_std):
     return escenarios
 
 
-def evaluar(X_raw_perturbado, y_true, modelos):
+def _std_recalculada(df_bloque, X_raw_perturbado):
+    """D-V3-060 (OE3, regla 1b): recalcula std_Ia_46/std_Ib_46 a partir de
+    Ia/Ib YA perturbados y recortados (la std NUNCA se perturba
+    directamente: un desplazamiento/offset no la cambia, un ruido o una
+    ganancia si). Usa el mismo algoritmo causal de v22_std_movil.std_movil_causal,
+    sobre el dataset COMPLETO (para que las primeras filas de cada
+    sub-segmento del bloque conserven la historia REAL -- no perturbada --
+    de filas anteriores de la misma corrida, train/brecha/val incluidos,
+    igual criterio que la regla 1a), sustituyendo SOLO las filas de
+    `df_bloque` por sus valores Ia/Ib perturbados."""
+    from v22_std_movil import std_movil_causal  # import diferido, ver nota junto a las importaciones
+
+    # contexto conserva su indice posicional (0..n-1) -- std_movil_causal usa
+    # sort_values("row_id")/groupby("run_id") como COLUMNAS; convertir el
+    # indice a (FDD,row_id) seria ambiguo ahi (mismo nombre en indice y
+    # columna). Las posiciones del bloque se resuelven aparte, con un mapeo
+    # (FDD,row_id)->posicion.
+    contexto = DATASET_COMPLETO[["FDD", "row_id", "run_id", "discontinuidad", "Ia", "Ib"]].copy()
+    # Ia/Ib son enteros (cuentas ADC) en el dataset original; las versiones
+    # perturbadas (ruido/ganancia) son float, asi que la columna debe serlo
+    # tambien antes de sustituir filas (pandas 3.0 ya no permite una
+    # asignacion float->int64 que pierda precision, LossySetitemError).
+    contexto["Ia"] = contexto["Ia"].astype(float)
+    contexto["Ib"] = contexto["Ib"].astype(float)
+    clave = pd.MultiIndex.from_frame(contexto[["FDD", "row_id"]])
+    posicion_por_clave = pd.Series(np.arange(len(contexto)), index=clave)
+    idx_bloque = pd.MultiIndex.from_frame(df_bloque[["FDD", "row_id"]])
+    posiciones = posicion_por_clave.loc[idx_bloque].to_numpy()
+    contexto.iloc[posiciones, contexto.columns.get_loc("Ia")] = X_raw_perturbado["Ia"].to_numpy()
+    contexto.iloc[posiciones, contexto.columns.get_loc("Ib")] = X_raw_perturbado["Ib"].to_numpy()
+    std_ia = std_movil_causal(contexto, "Ia", W_STD46)
+    std_ib = std_movil_causal(contexto, "Ib", W_STD46)
+    return pd.DataFrame({f"std_Ia_{W_STD46}": std_ia.iloc[posiciones].to_numpy(),
+                          f"std_Ib_{W_STD46}": std_ib.iloc[posiciones].to_numpy()},
+                         index=X_raw_perturbado.index)
+
+
+def evaluar(X_raw_perturbado, y_true, modelos, df_bloque=None):
     """Aplica cada modelo (S_RAW, S_ELEC, S_ELEC_TREL) sobre X_raw_perturbado
-    (ya recortado) y devuelve sus metricas."""
+    (ya recortado) y devuelve sus metricas. "S_RAW" es el modelo elegido YA
+    CONGELADO (D-V3-023): con CONJUNTO_PRINCIPAL=S_RAW_STD46 esto incluye
+    std_Ia_46/std_Ib_46 RECALCULADOS (regla 1b, D-V3-060); el nombre "S_RAW"
+    se conserva (identifica "el modelo elegido", no literalmente el conjunto
+    de 8 columnas) para no romper el resto del script (figuras, impresiones)."""
     filas = {}
     for nombre, estim in modelos.items():
         if nombre == "S_RAW":
-            X = X_raw_perturbado[PRED_COLS]
+            if CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+                extra = _std_recalculada(df_bloque, X_raw_perturbado)
+                X = pd.concat([X_raw_perturbado[PRED_COLS], extra], axis=1)
+                assert not X.isna().any().any(), (
+                    "D-V3-060: alguna fila quedo sin valor de std46 recalculada tras perturbar "
+                    "(regla 1a/1b); la causal se detiene."
+                )
+            else:
+                X = X_raw_perturbado[PRED_COLS]
         elif nombre == "S_ELEC":
             X = X_raw_perturbado[["Ia", "Ib", "VDC", "IDC", "VD"]]
         else:
@@ -221,7 +278,7 @@ def main():
                 rng = np.random.default_rng(semilla)
                 X_pert, canales_tocados = esc["funcion"](df_bloque[PRED_COLS], rng)
                 X_pert_recortado, n_sat = recortar(X_pert, canales_tocados)
-                resultados = evaluar(X_pert_recortado, y_true, modelos)
+                resultados = evaluar(X_pert_recortado, y_true, modelos, df_bloque)
                 for modelo_nombre, metricas in resultados.items():
                     filas_real.append({
                         "escenario": esc["escenario"], "nivel": esc["nivel"], "bloque": bloque_etq,

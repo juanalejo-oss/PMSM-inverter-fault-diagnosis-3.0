@@ -1,0 +1,24 @@
+Verificacion de reproducibilidad - run_all_v3.py --verificar
+CONJUNTO_PRINCIPAL: S_RAW_STD46 (outputs/v3_std46/)
+Interprete: C:\Users\JUAN PABLO ALEJO\AppData\Local\Temp\claude\cee6c8892fee5fc4\23465b65-55f9-439c-911d-3d70c8981ebe\scratchpad\venv_v51\Scripts\python.exe
+Directorio temporal (regeneracion aislada, no se sube a git): C:\Users\JUANPA~1\AppData\Local\Temp\pmsm_v3_verificacion_vztk6dcx
+
+Pipeline completo regenerado en 1179.1 s (26 pasos).
+
+## Hashes de modelos (D-V3-023)
+Modelos: 11 con hash identico, 0 con hash distinto, 0 faltantes (de 11).
+
+## Tablas CSV (tolerancia 1e-09 en columnas numericas)
+  (sin comparar fila a fila, ver docstring): v10_manifiesto_resultados.csv
+Tablas CSV: 55 identicas (tolerancia 1e-09), 0 con diferencia, 0 faltantes, 1 no comparables (historicas o manifiesto), 0 no legibles, 0 nuevas (de 56 ya versionadas).
+
+## Figuras (PNG por pixeles, PDF por SHA-256)
+Figuras: 42 identicas (PNG por pixeles, PDF por SHA-256), 0 con diferencia, 0 faltantes, 0 nuevas (de 42 ya versionadas).
+
+## Conjunto de datos procesado (D-V3-051)
+DATASET: data/processed/dataset_v3.csv identico (tolerancia 1e-09), 10892 filas.
+
+## Pasos no deterministas documentados (no se comparan bit a bit)
+- Columnas de tiempo de entrenamiento / duracion: dependen de la maquina.
+
+VERIFICACION SUPERADA: 0 discrepancias

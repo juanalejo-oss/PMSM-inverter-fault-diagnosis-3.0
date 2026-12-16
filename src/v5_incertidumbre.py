@@ -19,8 +19,9 @@ import ast
 import numpy as np
 import pandas as pd
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER, PRED_COLS
+from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER
 from v4_comun import filas_de, pesos_clase, obtener_factory, construir_pipeline, macro_f1
+from features_v3 import columnas_modelo_validas
 
 OUT_PRED = os.path.join(OUT_V3, "predicciones")
 RNG_SEED = 42
@@ -101,7 +102,20 @@ def main():
         sel = json.load(f)
     train3 = filas_de("train", "3")
     test = filas_de("test", "final")
-    y_tr3 = train3["FDD"]
+
+    # D-V3-060 (OE3): entradas via columnas_modelo (S_RAW, o S_RAW+std_Ia_46+
+    # std_Ib_46 con CONJUNTO_PRINCIPAL=S_RAW_STD46); la std del bloque de
+    # prueba se calcula causalmente con las filas ANTERIORES de la MISMA
+    # corrida (incluidas train/brecha/val, ver v22_std_movil.construir_std_lookup
+    # sobre el dataset completo) -- exactamente lo disponible en operacion.
+    X_tr3_full, m_tr3 = columnas_modelo_validas(train3)
+    X_te_full, m_te = columnas_modelo_validas(test)
+    assert m_te.all(), (
+        f"D-V3-060: {int((~m_te).sum())} fila(s) del bloque de prueba sin valor de "
+        f"std46; la causal se detiene (protocolo D-V3-060, regla 1a)."
+    )
+    y_tr3 = train3["FDD"][m_tr3]
+    X_tr3 = X_tr3_full[m_tr3]
     w3 = pesos_clase(y_tr3)
     sw3 = y_tr3.map(w3).to_numpy()
 
@@ -118,8 +132,8 @@ def main():
             if hasattr(estim, "random_state"):
                 estim.random_state = semilla
             pipe = construir_pipeline(estim, estandarizar)
-            pipe.fit(train3[PRED_COLS], y_tr3, clf__sample_weight=sw3)
-            y_pred = pipe.predict(test[PRED_COLS])
+            pipe.fit(X_tr3, y_tr3, clf__sample_weight=sw3)
+            y_pred = pipe.predict(X_te_full)
             mf1 = macro_f1(test["FDD"], y_pred, CLASS_ORDER)
             semilla_rows.append({"modelo": nombre_modelo, "familia": familia, "semilla": semilla,
                                   "macro_f1_T3_prueba": mf1})

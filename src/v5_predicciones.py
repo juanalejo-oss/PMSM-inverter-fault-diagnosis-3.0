@@ -24,6 +24,7 @@ from config_v3 import OUT_V3, PRED_COLS, THERMAL_COLS, CLASS_ORDER
 from v4_comun import filas_de
 from v4_referencias import b1_predict, b2_predict
 from v4_detectores import umbral_empirico
+from features_v3 import columnas_modelo_validas
 
 OUT_PRED = os.path.join(OUT_V3, "predicciones")
 os.makedirs(OUT_PRED, exist_ok=True)
@@ -46,7 +47,16 @@ def guardar(df_part, y_pred, score_fault, modelo, politica, particion, extra_col
 
 
 def predecir_supervisado(pipe, df_part, t_p2=None):
-    X = df_part[PRED_COLS]
+    # D-V3-060 (OE3): entradas via columnas_modelo (S_RAW, o S_RAW+std_Ia_46+
+    # std_Ib_46 con CONJUNTO_PRINCIPAL=S_RAW_STD46), para elegido/competidor
+    # (los unicos que llaman a esta funcion). La std del bloque de prueba es
+    # causal e incluye las filas anteriores de la MISMA corrida (train,
+    # brecha, val), exactamente lo disponible en operacion (regla 1a).
+    X, mask = columnas_modelo_validas(df_part)
+    assert mask.all(), (
+        f"D-V3-060: {int((~mask).sum())} fila(s) sin valor de std46 al predecir; "
+        f"la causal se detiene (protocolo D-V3-060, regla 1a)."
+    )
     y_pred_p1 = pipe.predict(X)
     clases = np.array(pipe.named_steps["clf"].classes_) if hasattr(pipe, "named_steps") else pipe.classes_
     f0_idx = int(np.where(clases == "F0")[0][0])

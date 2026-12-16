@@ -35,9 +35,9 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER
+from config_v3 import OUT_V3, OUT_V3_TABLES, CLASS_ORDER, CONJUNTO_PRINCIPAL
 from v4_comun import filas_de, pesos_clase, obtener_factory, FAMILIA, FAMILIA_ORDER
-from features_v3 import CONJUNTOS
+from features_v3 import CONJUNTOS, filas_validas
 from v5_metricas import (matriz_confusion, metricas_por_clase_desde_matriz,
                           macro_f1_balanced_acc, metricas_t1_desde_matriz_binaria,
                           matriz_confusion_con_otra, macro_f1_balanced_acc_con_otra,
@@ -46,8 +46,19 @@ from v5_metricas import (matriz_confusion, metricas_por_clase_desde_matriz,
 OUT_MATRICES = os.path.join(OUT_V3, "v6_matrices")
 os.makedirs(OUT_MATRICES, exist_ok=True)
 
-CONJUNTOS_V6 = ["S_RAW", "S_ELEC", "S_CORR", "S_BUS", "S_TABS", "S_T1", "S_T2", "S_T3",
-                "S_TREL", "S_ELEC_TREL", "S_HIST", "S_CTRL"]
+# D-V3-060 (OE3, regla 1d): con CONJUNTO_PRINCIPAL=S_RAW_STD46, el conjunto
+# "completo" pasa a ser S_RAW_STD46 (el que de verdad entrena el modelo
+# elegido/competidor, ver v4_final.py); se agregan "S_RAW" tal cual (ahora
+# leido como "sin amplitud") y "S_ELEC_AMPLITUD" ("solo electricas +
+# amplitud"). El resto de la ablacion (S_ELEC, S_CORR, ...) queda igual. Con
+# "S_RAW" (por defecto) la lista es EXACTAMENTE la de antes (control a).
+CONJUNTO_COMPLETO_V6 = "S_RAW_STD46" if CONJUNTO_PRINCIPAL == "S_RAW_STD46" else "S_RAW"
+if CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+    CONJUNTOS_V6 = ["S_RAW_STD46", "S_RAW", "S_ELEC_AMPLITUD", "S_ELEC", "S_CORR", "S_BUS", "S_TABS",
+                    "S_T1", "S_T2", "S_T3", "S_TREL", "S_ELEC_TREL", "S_HIST", "S_CTRL"]
+else:
+    CONJUNTOS_V6 = ["S_RAW", "S_ELEC", "S_CORR", "S_BUS", "S_TABS", "S_T1", "S_T2", "S_T3",
+                    "S_TREL", "S_ELEC_TREL", "S_HIST", "S_CTRL"]
 
 with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
     SEL = json.load(f)
@@ -117,6 +128,18 @@ def main():
             X_va = transformer.transform(val)
             y_tr, y_va = train["FDD"], val["FDD"]
 
+            # D-V3-060 (regla 1a): filas sin ventana/std completa (p.ej. las
+            # primeras W-1 de cada sub-segmento con S_RAW_STD46/S_ELEC_AMPLITUD)
+            # se excluyen del entrenamiento; la validacion NUNCA debe perder
+            # filas (si alguna quedara, se detiene aqui). Con los conjuntos
+            # preexistentes (sin NaN) esto es un no-op (mascaras siempre True).
+            m_tr, m_va = filas_validas(X_tr), filas_validas(X_va)
+            assert m_va.all(), (
+                f"D-V3-060: {int((~m_va).sum())} fila(s) de validacion (conjunto "
+                f"{conjunto}, pliegue {p}) sin ventana/std completa."
+            )
+            X_tr, y_tr = X_tr[m_tr], y_tr[m_tr]
+
             w = pesos_clase(y_tr)
             sw = y_tr.map(w).to_numpy()
             estim = obtener_factory("RF", PARAMS_ELEGIDO)()
@@ -148,6 +171,14 @@ def main():
 
         X_te = transformer_pliegue3.transform(test)
         y_te = test["FDD"]
+        # D-V3-060 (regla 1a): la std del bloque de prueba es causal e
+        # incluye las filas anteriores de la MISMA corrida (train, brecha,
+        # val) -- exactamente lo disponible en operacion; nunca debe faltar.
+        m_te = filas_validas(X_te)
+        assert m_te.all(), (
+            f"D-V3-060: {int((~m_te).sum())} fila(s) del bloque de prueba (conjunto "
+            f"{conjunto}) sin ventana/std completa."
+        )
         y_pred_te = modelo_pliegue3.predict(X_te)
         fila_test, m3_te, pc3_te = calcular_fila(y_te, y_pred_te, conjunto, "prueba")
         filas_ablacion.append(fila_test)
@@ -196,8 +227,8 @@ def main():
 
     # -- Pregunta explicita: cuanto del desempeno en T4 (F0-F5) se conserva
     #    sin variables termicas (S_ELEC, S_CORR no incluyen T1-T3) ----------
-    base_raw = ablacion_df[(ablacion_df.conjunto == "S_RAW")].set_index("bloque")["macro_f1_T4"]
-    print("\n--- Retencion de macro-F1(T4) sin variables termicas, respecto a S_RAW ---")
+    base_raw = ablacion_df[(ablacion_df.conjunto == CONJUNTO_COMPLETO_V6)].set_index("bloque")["macro_f1_T4"]
+    print(f"\n--- Retencion de macro-F1(T4) sin variables termicas, respecto a {CONJUNTO_COMPLETO_V6} ---")
     for conj in ["S_ELEC", "S_CORR"]:
         fila_conj = ablacion_df[(ablacion_df.conjunto == conj)].set_index("bloque")["macro_f1_T4"]
         for bloque in ["validacion_pliegue3", "prueba"]:

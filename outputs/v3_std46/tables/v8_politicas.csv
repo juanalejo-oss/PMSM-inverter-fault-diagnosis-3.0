@@ -1,0 +1,9 @@
+modelo,bloque,politica,t,operador,N0,m,empates,FAR,recall,precision,FNR
+elegido,validacion_pliegue3,P1,,argmax (9 clases),,,,0.0,1.0,1.0,0.0
+elegido,validacion_pliegue3,P2,0.3454519845412706,>,564.0,28.0,1.0,0.04964539007092199,1.0,0.966547192353644,0.0
+elegido,prueba,P1,,argmax (9 clases),,,,0.0186263096623981,1.0,0.988050784167289,0.0
+elegido,prueba,P2,0.3454519845412706,>,564.0,28.0,1.0,0.370197904540163,1.0,0.8062157221206582,0.0
+competidor,validacion_pliegue3,P1,,argmax (9 clases),,,,0.0,1.0,1.0,0.0
+competidor,validacion_pliegue3,P2,1.2170677769929306e-05,>,564.0,28.0,1.0,0.04964539007092199,1.0,0.966547192353644,0.0
+competidor,prueba,P1,,argmax (9 clases),,,,0.0465657741559953,1.0,0.9706529713866472,0.0
+competidor,prueba,P2,1.2170677769929306e-05,>,564.0,28.0,1.0,0.5436554132712457,1.0,0.7391061452513966,0.0

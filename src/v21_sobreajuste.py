@@ -23,11 +23,12 @@ import ast
 
 import pandas as pd
 
-from config_v3 import OUT_V3_TABLES, PRED_COLS, CLASS_ORDER
+from config_v3 import OUT_V3_TABLES, CLASS_ORDER
 from v4_comun import (
     filas_de, pesos_clase, macro_f1, familia_de, metricas_t1,
     obtener_factory, construir_pipeline, FAMILIA_ORDER, manifiesto,
 )
+from features_v3 import columnas_modelo_validas
 
 RUTA_BUSQUEDA = os.path.join(OUT_V3_TABLES, "v4_busqueda_completa.csv")
 RUTA_PLIEGUES = os.path.join(OUT_V3_TABLES, "v21_sobreajuste_pliegues.csv")
@@ -82,8 +83,17 @@ def evaluar_sobreajuste(configuraciones):
             val = filas_de("val", p)
             assert_no_bloque_final(train)
             assert_no_bloque_final(val)
-            X_tr, y_tr = train[PRED_COLS], train["FDD"]
-            X_va, y_va = val[PRED_COLS], val["FDD"]
+            # D-V3-060 (OE3): entradas via columnas_modelo, MISMA logica de
+            # mascara/reponderacion que v4_comun.evaluar_configuracion
+            # (D-V3-059), para que macro_f1_T3_val_prom siga coincidiendo
+            # con v4_busqueda_completa.csv (control_reproduce_busqueda).
+            X_tr_full, m_tr = columnas_modelo_validas(train)
+            X_va_full, m_va = columnas_modelo_validas(val)
+            assert m_va.all(), (
+                f"D-V3-060: {int((~m_va).sum())} fila(s) de validacion (pliegue {p}) sin valor de std46."
+            )
+            X_tr, y_tr = X_tr_full[m_tr], train["FDD"][m_tr]
+            X_va, y_va = X_va_full, val["FDD"]
             w = pesos_clase(y_tr)
             sw = y_tr.map(w).to_numpy()
 

@@ -44,7 +44,13 @@ from v4_comun import (
     FAMILIA_ORDER, construir_pipeline, df, familia_de, filas_de, macro_f1,
     manifiesto, metricas_t1, obtener_factory, pesos_clase,
 )
-from v15_oe1_analisis import region_desarrollo
+# D-V3-060: import DIFERIDO (no a nivel de modulo) de v15_oe1_analisis, que
+# en su propio import hace plt.rcParams.update({"font.size": 9, ...}) a
+# nivel de modulo -- importarlo aqui arriba cambiaria el estilo global de
+# matplotlib para CUALQUIER proceso que importe este modulo (p.ej. via
+# features_v3._lookup_std46, usada por columnas_modelo bajo
+# CONJUNTO_PRINCIPAL=S_RAW_STD46), aunque nunca dibuje ninguna figura de
+# V15/OE1. region_desarrollo solo se usa en main(), se importa ahi.
 
 TAB = Path(OUT_V3_TABLES)
 VENTANAS = [10, 20, 28, 42, 46, 60, 92]
@@ -261,6 +267,8 @@ def construir_desarrollo(std_lookup, ventanas):
 
 
 def main():
+    from v15_oe1_analisis import region_desarrollo  # import diferido, ver nota junto a las importaciones
+
     mf1_t3_control, far_t1_control = control_reproduce_s_raw()
     print(f"Control 5: macro_f1_T3={mf1_t3_control:.4f} (esperado 0,9811), "
           f"FAR_T1={far_t1_control:.4f} (esperado 0,0177) -- OK")

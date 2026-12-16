@@ -70,6 +70,14 @@ discrepancias"), y ademas se imprime por stdout. `main()` termina con
 `sys.exit(1)` si N > 0 o si algun paso del pipeline fallo; con 0 y pipeline
 completo, termina con codigo 0.
 
+D-V3-059/060 (OE2/OE3): con la variable de entorno CONJUNTO_PRINCIPAL=
+S_RAW_STD46 (ver src/config_v3.py), tanto el modo normal como --verificar
+usan la lista filtrada PASOS_STD46 (V2-V12 y V21 unicamente; V1 nunca se
+ejecuta, el dataset no depende del conjunto principal) y comparan/escriben
+bajo outputs/v3_std46/ en vez de outputs/v3/ (ver _out_v3_dir_para). Sin la
+variable (o con "S_RAW"), el comportamiento es EXACTAMENTE el descrito
+arriba, sin cambios.
+
 Pasos no deterministas conocidos, documentados explicitamente (no se
 fuerza su coincidencia binaria):
   - Orden de recorrido de sistema de archivos / nombres de archivo
@@ -134,6 +142,25 @@ PASOS = [
     ("V22 - desviacion estandar movil como predictor (solo desarrollo)", "v22_std_movil.py"),
 ]
 
+# D-V3-060 (OE3): con CONJUNTO_PRINCIPAL=S_RAW_STD46 solo se ejecutan los
+# pasos V2-V12 y V21 (nunca V1 -- el dataset no depende del conjunto
+# principal, ver _preparar_prerequisitos_std46 -- ni V13/V15/V18-V20/V22,
+# que son analisis de OE1 o exploraciones de desarrollo independientes del
+# conjunto principal vigente). El modo por defecto (S_RAW) sigue
+# ejecutando la lista PASOS completa, sin cambios.
+_SCRIPTS_STD46 = {
+    "v2_particiones.py", "v2_acf_neff.py", "v3_variables.py",
+    "v4_referencias.py", "v4_busqueda.py", "v4_seleccion.py", "v4_comparaciones.py",
+    "v4_tareas.py", "v4_detectores.py", "v4_final.py",
+    "v5_predicciones.py", "v5_metricas.py", "v5_eventos.py", "v5_incertidumbre.py", "v5_deriva.py",
+    "v6_ablacion.py", "v6_importancia.py", "v6_historia_termica.py",
+    "v7_detectores.py", "v8_umbral_deriva.py", "v9_perturbaciones.py",
+    "close_f7_v3.py", "v10_cierre.py",
+    "v11_figuras_tesis.py", "v12_figuras_tesis_complementarias.py",
+    "v21_sobreajuste.py",
+}
+PASOS_STD46 = [p for p in PASOS if p[1] in _SCRIPTS_STD46]
+
 # Columnas que dependen de la maquina/carga, no del algoritmo: se listan en
 # el reporte pero no entran en la comparacion de tolerancia 1e-9.
 COLUMNAS_NO_DETERMINISTAS = {
@@ -190,14 +217,66 @@ def ejecutar_paso(nombre, script, env):
     return dt
 
 
+def _out_v3_dir_para(env):
+    """Replica, en el proceso PADRE (sin importar config_v3, para no fijar
+    su CONJUNTO_PRINCIPAL/V3_OUTPUT_ROOT por el resto de la ejecucion), la
+    misma logica de rutas de src/config_v3.py para el `env` que va a recibir
+    un subproceso."""
+    raiz = env.get("V3_OUTPUT_ROOT", ROOT)
+    subdir = "v3_std46" if env.get("CONJUNTO_PRINCIPAL", "S_RAW") == "S_RAW_STD46" else "v3"
+    return os.path.join(raiz, "outputs", subdir)
+
+
+def _dataset_v3_csv_para(env):
+    raiz = env.get("V3_OUTPUT_ROOT", ROOT)
+    return os.path.join(raiz, "data", "processed", "dataset_v3.csv")
+
+
+def _preparar_prerequisitos_std46(env):
+    """D-V3-059/060: el pipeline filtrado (V2-V12, V21) nunca ejecuta V1,
+    que es quien normalmente produce data/processed/dataset_v3.csv y
+    outputs/v3_std46/tables/v1_duplicados_previos.csv. Ambos son
+    independientes del conjunto principal (mismo dataset, mismo protocolo
+    de deduplicacion); si todavia no existen en el destino (p.ej. el
+    directorio temporal aislado de --verificar), se copian de la version
+    real outputs/v3/ ya versionada en vez de regenerarse."""
+    out_std46 = _out_v3_dir_para(env)
+    os.makedirs(os.path.join(out_std46, "tables"), exist_ok=True)
+    # outputs/v3/figures/ la crea v1_auditoria_descriptiva.py (V1), que
+    # PASOS_STD46 nunca ejecuta; sin esto, el primer script que guarda una
+    # figura (v2_acf_neff.py) falla con FileNotFoundError en un destino
+    # nuevo (p. ej. el directorio temporal aislado de --verificar).
+    os.makedirs(os.path.join(out_std46, "figures"), exist_ok=True)
+    destino_dup = os.path.join(out_std46, "tables", "v1_duplicados_previos.csv")
+    if not os.path.exists(destino_dup):
+        origen_dup = os.path.join(ROOT, "outputs", "v3", "tables", "v1_duplicados_previos.csv")
+        shutil.copyfile(origen_dup, destino_dup)
+
+    destino_dataset = _dataset_v3_csv_para(env)
+    if not os.path.exists(destino_dataset):
+        origen_dataset = os.path.join(ROOT, "data", "processed", "dataset_v3.csv")
+        os.makedirs(os.path.dirname(destino_dataset), exist_ok=True)
+        shutil.copyfile(origen_dataset, destino_dataset)
+
+
 def ejecutar_pipeline(env):
     """D-V3-054: SOURCE_DATE_EPOCH=0 en el entorno de cada subproceso, para
     que matplotlib incruste una fecha de creacion fija en los PDF (misma
-    figura -> mismo archivo, ver docstring del modulo)."""
+    figura -> mismo archivo, ver docstring del modulo). D-V3-060: con
+    CONJUNTO_PRINCIPAL=S_RAW_STD46 (ya presente en `env`, heredado de
+    dict(os.environ) por quien llama, y propagado a cada subproceso via
+    subprocess.run(env=env) en ejecutar_paso) se usa la lista filtrada
+    PASOS_STD46 en vez de la completa."""
     env = dict(env)
     env["SOURCE_DATE_EPOCH"] = "0"
+    conjunto = env.get("CONJUNTO_PRINCIPAL", "S_RAW")
+    if conjunto == "S_RAW_STD46":
+        pasos = PASOS_STD46
+        _preparar_prerequisitos_std46(env)
+    else:
+        pasos = PASOS
     tiempos = []
-    for nombre, script in PASOS:
+    for nombre, script in pasos:
         dt = ejecutar_paso(nombre, script, env)
         tiempos.append((nombre, script, dt))
     return tiempos
@@ -503,15 +582,18 @@ def comparar_dataset(tmp_root, reporte):
 
 
 def verificar(ruta_reporte):
+    conjunto = os.environ.get("CONJUNTO_PRINCIPAL", "S_RAW")
+    subdir = "v3_std46" if conjunto == "S_RAW_STD46" else "v3"
     tmp_root = tempfile.mkdtemp(prefix="pmsm_v3_verificacion_")
     print(f"Directorio temporal aislado para la regeneracion: {tmp_root}")
     env = dict(os.environ)
     env["V3_OUTPUT_ROOT"] = tmp_root
     os.makedirs(os.path.join(tmp_root, "data", "processed"), exist_ok=True)
-    os.makedirs(os.path.join(tmp_root, "outputs", "v3"), exist_ok=True)
+    os.makedirs(os.path.join(tmp_root, "outputs", subdir), exist_ok=True)
 
     reporte = []
     reporte.append("Verificacion de reproducibilidad - run_all_v3.py --verificar")
+    reporte.append(f"CONJUNTO_PRINCIPAL: {conjunto} (outputs/{subdir}/)")
     reporte.append(f"Interprete: {sys.executable}")
     reporte.append(f"Directorio temporal (regeneracion aislada, no se sube a git): {tmp_root}")
     reporte.append("")
@@ -530,8 +612,8 @@ def verificar(ruta_reporte):
     reporte.append(f"Pipeline completo regenerado en {dt_total:.1f} s ({len(tiempos)} pasos).")
     reporte.append("")
 
-    out_v3_real = os.path.join(ROOT, "outputs", "v3")
-    out_v3_nuevo = os.path.join(tmp_root, "outputs", "v3")
+    out_v3_real = os.path.join(ROOT, "outputs", subdir)
+    out_v3_nuevo = os.path.join(tmp_root, "outputs", subdir)
 
     reporte.append("## Hashes de modelos (D-V3-023)")
     modelos = comparar_hashes_modelos(out_v3_real, out_v3_nuevo, reporte)
