@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import FuncFormatter
 
-from config_v3 import OUT_V3, DATASET_V3_CSV
+from config_v3 import OUT_V3, DATASET_V3_CSV, CONJUNTO_PRINCIPAL
 
 OUT = Path(OUT_V3)
 FIG = OUT / "figures" / "tesis"
@@ -44,6 +44,19 @@ C1, C2, C3 = "#1f4e79", "#c55a11", "#7f7f7f"
 
 def letra(ax, s, dx=-0.18):
     ax.text(dx, 1.02, s, transform=ax.transAxes, fontsize=10, fontweight="bold", va="bottom")
+
+
+def _base_sin_perturbar(out_dir):
+    """D-V3-061: desempeño del modelo ELEGIDO ya congelado, SIN perturbar, en
+    el bloque final (nivel 0 de la figura de perturbaciones), desde
+    v5_resumen_global.csv (particion='prueba', modelo='elegido') -- NUNCA de
+    la fila 'S_RAW' de v6_ablacion.csv (que en S_RAW_STD46 es el RF
+    reentrenado SIN amplitud, no el modelo elegido; en S_RAW coincide con
+    esta cifra por construcción, verificado, así que usar esta función no
+    cambia la figura de outputs/v3/)."""
+    g = pd.read_csv(Path(out_dir) / "tables" / "v5_resumen_global.csv")
+    fila = g[(g.particion == "prueba") & (g.modelo == "elegido")].iloc[0]
+    return float(fila.macro_f1_T3), float(fila.FAR_T1)
 
 
 def acf(x, H=200):
@@ -108,13 +121,32 @@ def main():
 
     # 3. Ablación desde v6_ablacion.csv
     a = pd.read_csv(OUT / "tables" / "v6_ablacion.csv")
-    order = ["S_RAW", "S_HIST", "S_TABS", "S_ELEC_TREL", "S_TREL", "S_T2", "S_T3", "S_T1",
-             "S_CORR", "S_ELEC", "S_BUS", "S_CTRL"]
-    names = {"S_RAW": "S_RAW: 8 señales (principal)", "S_HIST": "S_RAW + Temp_Diff_Max",
-             "S_TABS": "Solo T1, T2, T3", "S_ELEC_TREL": "Eléctricas + diferencias térmicas",
-             "S_TREL": "Solo diferencias térmicas", "S_T1": "Solo T1", "S_T2": "Solo T2",
-             "S_T3": "Solo T3", "S_CORR": "Solo Ia, Ib", "S_ELEC": "Eléctricas (sin térmicas)",
-             "S_BUS": "Solo bus (VDC, IDC, VD)", "S_CTRL": "Control: solo tiempo t_s"}
+    # D-V3-061: el conjunto principal y su etiqueta en esta figura se toman
+    # de config_v3.CONJUNTO_PRINCIPAL, sin texto fijo. En S_RAW_STD46 se
+    # agregan las filas S_RAW_STD46 (principal) y S_ELEC_AMPLITUD (D-V3-060);
+    # en S_RAW (por defecto) la lista/etiquetas y el titulo quedan
+    # EXACTAMENTE igual que antes de D-V3-061 (para no cambiar la figura ya
+    # verificada de outputs/v3/).
+    if CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+        order = ["S_RAW_STD46", "S_RAW", "S_HIST", "S_TABS", "S_ELEC_TREL", "S_TREL", "S_T2", "S_T3",
+                 "S_T1", "S_ELEC_AMPLITUD", "S_CORR", "S_ELEC", "S_BUS", "S_CTRL"]
+        names = {"S_RAW_STD46": "S_RAW + amplitud de Ia e Ib (principal)",
+                 "S_RAW": "S_RAW (sin amplitud)", "S_HIST": "S_RAW + Temp_Diff_Max",
+                 "S_TABS": "Solo T1, T2, T3", "S_ELEC_TREL": "Eléctricas + diferencias térmicas",
+                 "S_TREL": "Solo diferencias térmicas", "S_T1": "Solo T1", "S_T2": "Solo T2",
+                 "S_T3": "Solo T3", "S_ELEC_AMPLITUD": "Eléctricas + amplitud",
+                 "S_CORR": "Solo Ia, Ib", "S_ELEC": "Eléctricas (sin térmicas)",
+                 "S_BUS": "Solo bus (VDC, IDC, VD)", "S_CTRL": "Control: solo tiempo t_s"}
+        titulo_ablacion = "Macro-F1 de T3 por conjunto de variables"
+    else:
+        order = ["S_RAW", "S_HIST", "S_TABS", "S_ELEC_TREL", "S_TREL", "S_T2", "S_T3", "S_T1",
+                 "S_CORR", "S_ELEC", "S_BUS", "S_CTRL"]
+        names = {"S_RAW": "S_RAW: 8 señales (principal)", "S_HIST": "S_RAW + Temp_Diff_Max",
+                 "S_TABS": "Solo T1, T2, T3", "S_ELEC_TREL": "Eléctricas + diferencias térmicas",
+                 "S_TREL": "Solo diferencias térmicas", "S_T1": "Solo T1", "S_T2": "Solo T2",
+                 "S_T3": "Solo T3", "S_CORR": "Solo Ia, Ib", "S_ELEC": "Eléctricas (sin térmicas)",
+                 "S_BUS": "Solo bus (VDC, IDC, VD)", "S_CTRL": "Control: solo tiempo t_s"}
+        titulo_ablacion = "Sin temperaturas el desempeño cae a menos de la mitad"
     dv = a[a.bloque == "desarrollo_promedio_3_pliegues"].set_index("conjunto").macro_f1_T3
     te = a[a.bloque == "prueba"].set_index("conjunto").macro_f1_T3
     fig, ax = plt.subplots(figsize=(5.6, 3.3))
@@ -129,7 +161,7 @@ def main():
     ax.set_xlabel("Macro-F1 (9 clases)")
     ax.xaxis.set_major_formatter(COMA)
     ax.legend(loc="lower right")
-    ax.set_title("Sin temperaturas el desempeño cae a menos de la mitad")
+    ax.set_title(titulo_ablacion)
     fig.savefig(FIG / "ablacion_v3.png")
     plt.close(fig)
 
@@ -159,8 +191,7 @@ def main():
     # 5. Perturbaciones del modelo elegido (S_RAW) en el bloque final, desde v9_perturbaciones.csv
     v = pd.read_csv(OUT / "tables" / "v9_perturbaciones.csv")
     v = v[(v.modelo == "S_RAW") & (v.bloque == "prueba")]
-    base = a[(a.bloque == "prueba") & (a.conjunto == "S_RAW")].iloc[0]
-    f1_0, far_0 = float(base.macro_f1_T3), float(base.FAR_T1)
+    f1_0, far_0 = _base_sin_perturbar(OUT)
 
     def lvl(s):
         return float(str(s).split("=")[-1].replace("%", ""))

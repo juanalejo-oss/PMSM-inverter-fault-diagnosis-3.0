@@ -61,6 +61,32 @@ generan los scripts de este pipeline no embeben una fecha, asi que no
 necesitan esta variable para ser reproducibles bit a bit (metadatos de
 texto como "Software" se ignoran en la comparacion por pixeles).
 
+D-V3-061: los scripts que SOLO predicen/puntuan con un modelo YA CONGELADO
+(ver _SCRIPTS_PREDICCION_UN_HILO: V5 en adelante, close_f7_v3.py, V11/V12)
+se ejecutan ademas con OMP_NUM_THREADS=1, MKL_NUM_THREADS=1 y
+OPENBLAS_NUM_THREADS=1 (un solo hilo por proceso). HistGradientBoosting
+paraleliza internamente (OpenMP) la suma de histogramas/reducciones al
+predecir; el orden exacto de esa suma en punto flotante no esta
+garantizado entre ejecuciones, y normalmente el error resultante (ultimo
+bit) es insignificante. Pero v8_umbral_deriva.py aplica el umbral P2 del
+competidor (HistGradientBoosting) a puntajes de la clase F0 casi nulos
+(t ~ 1e-5): se encontro una muestra del bloque de prueba a solo ~2.7e-8 del
+umbral, dentro del margen de ese ruido de ultimo bit, que en una ejecucion
+(de ~3) quedo del lado equivocado de la comparacion estricta ">" y cambio
+v8_politicas.csv/v8_puntos_operativos.{pdf,png} (FAR y precision del
+competidor, bloque prueba) sin que ningun hash de modelo congelado
+cambiara. Forzar un solo hilo SOLO en estos pasos de prediccion elimina
+esa fuente de no determinismo sin tocar el ENTRENAMIENTO/CONGELAMIENTO
+(V1-V4): se verifico que forzar un solo hilo tambien ahi deja bit a bit
+identicos los arboles y umbrales de binning de HistGradientBoosting, pero
+cambia el valor de un atributo propio del objeto fitted
+(_bin_mapper.n_threads, el conteo de hilos usado al ajustar, sin efecto en
+ninguna prediccion) -- y por lo tanto el hash SHA-256 del .joblib
+congelado, que D-V3-023 fija como ancla del congelamiento. No se modifica
+n_jobs=-1 de RandomForestClassifier (src/v4_comun.py): sus puntajes de
+prediccion quedaron identicos en las pruebas de reproducibilidad de
+D-V3-061 (ver ops/decision_log.md).
+
 No se sobreescribe nada en outputs/v3/ en este modo: el reporte completo se
 escribe SIEMPRE en el archivo --reporte (por defecto
 outputs/v3/verificacion_entorno_limpio.txt), tanto si la verificacion
@@ -259,6 +285,36 @@ def _preparar_prerequisitos_std46(env):
         shutil.copyfile(origen_dataset, destino_dataset)
 
 
+# D-V3-061: scripts que PREDICEN/puntuan con un modelo YA CONGELADO (V5 en
+# adelante, mas close_f7_v3.py y las figuras V11/V12 que leen esas
+# predicciones/umbrales) -- se ejecutan con OMP_NUM_THREADS=MKL_NUM_THREADS=
+# OPENBLAS_NUM_THREADS=1 (un solo hilo por proceso). HistGradientBoosting
+# paraleliza internamente (OpenMP) la suma de histogramas/reducciones al
+# predecir; el orden exacto de esa suma en punto flotante no esta
+# garantizado entre ejecuciones. En v8_umbral_deriva.py esto importaba:
+# el umbral P2 del competidor cae en una zona de puntajes de F0 casi nulos
+# (t ~ 1e-5), y se encontro una muestra del bloque de prueba a solo ~2.7e-8
+# del umbral -- dentro de ese margen de ruido, suficiente para que en una
+# ejecucion (de ~3) quedara del lado equivocado de la comparacion estricta
+# ">" y cambiara v8_politicas.csv/v8_puntos_operativos.{pdf,png} (FAR y
+# precision del competidor, bloque prueba), sin que cambiara ningun hash de
+# modelo congelado. NO se aplica a V1-V4 (ingesta, particiones, variables,
+# busqueda/seleccion/congelamiento): forzar un solo hilo ahi SI cambia el
+# contenido serializado de los modelos congelados (se verifico que
+# HistGradientBoostingClassifier guarda el conteo de hilos usado en el
+# ajuste como atributo propio, _bin_mapper.n_threads, aunque los arboles y
+# umbrales de binning resultantes sean bit a bit identicos) -- y D-V3-023
+# fija esos hashes como el ancla del congelamiento; no se re-congela nada
+# por esto.
+_SCRIPTS_PREDICCION_UN_HILO = {
+    "v5_predicciones.py", "v5_metricas.py", "v5_eventos.py", "v5_incertidumbre.py", "v5_deriva.py",
+    "v6_ablacion.py", "v6_importancia.py", "v6_historia_termica.py",
+    "v7_detectores.py", "v8_umbral_deriva.py", "v9_perturbaciones.py",
+    "close_f7_v3.py",
+    "v11_figuras_tesis.py", "v12_figuras_tesis_complementarias.py",
+}
+
+
 def ejecutar_pipeline(env):
     """D-V3-054: SOURCE_DATE_EPOCH=0 en el entorno de cada subproceso, para
     que matplotlib incruste una fecha de creacion fija en los PDF (misma
@@ -266,9 +322,17 @@ def ejecutar_pipeline(env):
     CONJUNTO_PRINCIPAL=S_RAW_STD46 (ya presente en `env`, heredado de
     dict(os.environ) por quien llama, y propagado a cada subproceso via
     subprocess.run(env=env) en ejecutar_paso) se usa la lista filtrada
-    PASOS_STD46 en vez de la completa."""
+    PASOS_STD46 en vez de la completa. D-V3-061: los scripts de
+    _SCRIPTS_PREDICCION_UN_HILO reciben ademas OMP_NUM_THREADS=
+    MKL_NUM_THREADS=OPENBLAS_NUM_THREADS=1 (ver comentario de esa
+    constante); el resto del pipeline (entrenamiento/congelamiento) se
+    ejecuta exactamente igual que antes de D-V3-061, en ambos modos."""
     env = dict(env)
     env["SOURCE_DATE_EPOCH"] = "0"
+    env_un_hilo = dict(env)
+    env_un_hilo["OMP_NUM_THREADS"] = "1"
+    env_un_hilo["MKL_NUM_THREADS"] = "1"
+    env_un_hilo["OPENBLAS_NUM_THREADS"] = "1"
     conjunto = env.get("CONJUNTO_PRINCIPAL", "S_RAW")
     if conjunto == "S_RAW_STD46":
         pasos = PASOS_STD46
@@ -277,7 +341,8 @@ def ejecutar_pipeline(env):
         pasos = PASOS
     tiempos = []
     for nombre, script in pasos:
-        dt = ejecutar_paso(nombre, script, env)
+        env_paso = env_un_hilo if script in _SCRIPTS_PREDICCION_UN_HILO else env
+        dt = ejecutar_paso(nombre, script, env_paso)
         tiempos.append((nombre, script, dt))
     return tiempos
 

@@ -98,3 +98,27 @@ def test_modo_por_defecto_conjuntos_v6_y_grupos_v6_sin_cambios():
     assert v6_importancia.GRUPOS == {
         "corrientes": ["Ia", "Ib"], "bus": ["VDC", "IDC", "VD"], "termicas": ["T1", "T2", "T3"],
     }
+
+
+def test_perturbaciones_nivel_cero_usa_metricas_del_modelo_elegido_std46():
+    """D-V3-061: en el arbol S_RAW_STD46, el nivel 0 (sin perturbar) de la
+    figura de perturbaciones debe ser el desempeño del modelo ELEGIDO sin
+    perturbar en el bloque final (v5_resumen_global.csv), no la fila 'S_RAW'
+    de v6_ablacion.csv (que ahi es el RF reentrenado SIN amplitud -- el valor
+    incorrecto que se usaba antes de D-V3-061, y que producia un falso pico
+    en el escenario offset_termico_comun, nivel +5)."""
+    from pathlib import Path
+
+    import v11_figuras_tesis as v11
+
+    out_std46 = Path(ROOT) / "outputs" / "v3_std46"
+    if not (out_std46 / "tables" / "v5_resumen_global.csv").exists():
+        pytest.skip("outputs/v3_std46 no esta generado en este entorno")
+
+    f1_0, far_0 = v11._base_sin_perturbar(out_std46)
+    assert f1_0 == pytest.approx(0.9946, abs=5e-4)
+    assert far_0 == pytest.approx(0.0186, abs=5e-4)
+
+    ablacion = pd.read_csv(out_std46 / "tables" / "v6_ablacion.csv")
+    fila_sin_amplitud = ablacion[(ablacion.bloque == "prueba") & (ablacion.conjunto == "S_RAW")].iloc[0]
+    assert f1_0 != pytest.approx(float(fila_sin_amplitud.macro_f1_T3), abs=1e-3)

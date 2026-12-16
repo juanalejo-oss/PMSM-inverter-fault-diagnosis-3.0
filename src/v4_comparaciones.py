@@ -16,13 +16,13 @@ import json
 import numpy as np
 import pandas as pd
 
-from config_v3 import OUT_V3_TABLES, PRED_COLS, CLASS_ORDER
+from config_v3 import OUT_V3_TABLES, PRED_COLS, CLASS_ORDER, CONJUNTO_PRINCIPAL
 from v4_comun import (
     filas_de, pesos_clase, evaluar_configuracion, promedio_pliegues, obtener_factory,
     construir_pliegues_desarrollo, construir_pipeline, macro_f1, familia_de, FAMILIA_ORDER,
     metricas_t1, RANDOM_STATE,
 )
-from features_v3 import CausalWindow, FaseClarke, ElecTRel, filas_validas
+from features_v3 import CausalWindow, FaseClarke, ElecTRel, filas_validas, columnas_modelo_validas
 
 with open(os.path.join(OUT_V3_TABLES, "v4_seleccion.json")) as f:
     SEL = json.load(f)
@@ -140,21 +140,41 @@ for G in [25, 50, 100]:
             continue
         w = pesos_clase(y_tr)
         sw = y_tr.map(w).to_numpy()
-        for nombre, factory, estandarizar, con_peso in [
-            ("elegido", factory_elegido, ESTANDARIZAR_ELEGIDO, True),
-            ("competidor", factory_competidor, MODELO_COMPETIDOR in ("LR", "SVM"), True),
-            ("B3_centroide", lambda: NearestCentroid(), True, False),
+        # D-V3-061: con CONJUNTO_PRINCIPAL=S_RAW_STD46, elegido/competidor usan
+        # columnas_modelo (incluye std_Ia_46/std_Ib_46, D-V3-059/060); la
+        # referencia B3_centroide sigue con PRED_COLS, sin cambios. En modo
+        # S_RAW (por defecto) este bloque no se ejecuta y el resto del codigo
+        # queda identico a antes de D-V3-061.
+        if CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+            X_tr_m_full, m_tr_m = columnas_modelo_validas(train)
+            X_va_m_full, m_va_m = columnas_modelo_validas(val)
+            assert m_va_m.all(), (
+                f"D-V3-061: {int((~m_va_m).sum())} fila(s) de validacion (G={G}, pliegue {p}) "
+                "sin valor de std46."
+            )
+            X_tr_m, y_tr_m = X_tr_m_full[m_tr_m], y_tr[m_tr_m]
+            w_m = pesos_clase(y_tr_m)
+            sw_m = y_tr_m.map(w_m).to_numpy()
+            X_va_m = X_va_m_full
+        for nombre, factory, estandarizar, con_peso, usa_modelo in [
+            ("elegido", factory_elegido, ESTANDARIZAR_ELEGIDO, True, True),
+            ("competidor", factory_competidor, MODELO_COMPETIDOR in ("LR", "SVM"), True, True),
+            ("B3_centroide", lambda: NearestCentroid(), True, False, False),
         ]:
+            if usa_modelo and CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+                X_tr_i, y_tr_i, sw_i, X_va_i, y_va_i = X_tr_m, y_tr_m, sw_m, X_va_m, y_va
+            else:
+                X_tr_i, y_tr_i, sw_i, X_va_i, y_va_i = X_tr, y_tr, sw, X_va, y_va
             pipe = construir_pipeline(factory(), estandarizar)
             if con_peso:
-                pipe.fit(X_tr, y_tr, clf__sample_weight=sw)
+                pipe.fit(X_tr_i, y_tr_i, clf__sample_weight=sw_i)
             else:
-                pipe.fit(X_tr, y_tr)
-            y_pred = pipe.predict(X_va)
-            mf1_t3 = macro_f1(y_va, y_pred, CLASS_ORDER)
-            m1 = metricas_t1(y_va, y_pred)
+                pipe.fit(X_tr_i, y_tr_i)
+            y_pred = pipe.predict(X_va_i)
+            mf1_t3 = macro_f1(y_va_i, y_pred, CLASS_ORDER)
+            m1 = metricas_t1(y_va_i, y_pred)
             sens_rows.append({"G": G, "pliegue": p, "modelo": nombre, "macro_f1_T3": mf1_t3,
-                               "FAR_T1": m1["FAR"], "n_train": len(X_tr), "n_val": len(X_va)})
+                               "FAR_T1": m1["FAR"], "n_train": len(X_tr_i), "n_val": len(X_va_i)})
     soporte_min = resumen_tam[resumen_tam["pliegue"] == 1]["n_train"].min()
     print(f"  G={G}: soporte minimo pliegue1={soporte_min}")
 sens_df = pd.DataFrame(sens_rows)
@@ -193,11 +213,26 @@ for k in [1, 3, 5]:
     for p in ["1", "2", "3"]:
         train = filas_de("train", p)
         val = filas_de("val", p)
-        w = pesos_clase(train["FDD"])
-        sw = train["FDD"].map(w).to_numpy()
+        # D-V3-061: igual criterio que en 5c (elegido con columnas_modelo bajo
+        # S_RAW_STD46; esta seccion solo evalua el modelo elegido, nunca tuvo
+        # fila de competidor).
+        if CONJUNTO_PRINCIPAL == "S_RAW_STD46":
+            X_tr_full, m_tr = columnas_modelo_validas(train)
+            X_va_full, m_va = columnas_modelo_validas(val)
+            assert m_va.all(), (
+                f"D-V3-061: {int((~m_va).sum())} fila(s) de validacion (pliegue {p}, k={k}) "
+                "sin valor de std46."
+            )
+            X_tr, y_tr = X_tr_full[m_tr], train["FDD"][m_tr]
+            X_va = X_va_full
+        else:
+            X_tr, y_tr = train[PRED_COLS], train["FDD"]
+            X_va = val[PRED_COLS]
+        w = pesos_clase(y_tr)
+        sw = y_tr.map(w).to_numpy()
         pipe = construir_pipeline(factory_elegido(), ESTANDARIZAR_ELEGIDO)
-        pipe.fit(train[PRED_COLS], train["FDD"], clf__sample_weight=sw)
-        y_pred = pipe.predict(val[PRED_COLS])
+        pipe.fit(X_tr, y_tr, clf__sample_weight=sw)
+        y_pred = pipe.predict(X_va)
         es_falla_bin = (y_pred != "F0").astype(int)
         alarma = aplicar_persistencia(es_falla_bin, val["run_id"].to_numpy(), val["row_id"].to_numpy(), k)
         y_true_bin = (val["FDD"] != "F0").astype(int).to_numpy()

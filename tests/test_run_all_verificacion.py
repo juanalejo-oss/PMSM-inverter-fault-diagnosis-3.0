@@ -187,3 +187,37 @@ def test_figura_nueva_no_versionada_se_detecta(tmp_path):
 
     assert contadores["nuevas"] == 1
     assert any("FIGURA NUEVA no versionada" in linea and "f_nueva.png" in linea for linea in reporte)
+
+
+def test_un_solo_hilo_solo_en_pasos_de_prediccion(monkeypatch):
+    """D-V3-061: OMP_NUM_THREADS/MKL_NUM_THREADS/OPENBLAS_NUM_THREADS=1 solo
+    en los scripts que predicen/puntuan con un modelo ya congelado (V5 en
+    adelante, close_f7_v3.py, V11/V12); los de entrenamiento y
+    congelamiento (V1-V4) deben recibir el entorno sin esas variables, para
+    no alterar el hash de los modelos congelados (D-V3-023)."""
+    llamadas = []
+
+    def _fake_ejecutar_paso(nombre, script, env):
+        llamadas.append((script, env))
+        return 0.0
+
+    monkeypatch.setattr(run_all_v3, "ejecutar_paso", _fake_ejecutar_paso)
+    env = dict(os.environ)
+    env.pop("CONJUNTO_PRINCIPAL", None)
+    env.pop("V3_OUTPUT_ROOT", None)
+    run_all_v3.ejecutar_pipeline(env)
+
+    hilos_vars = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+    entrenamiento = {
+        "v2_particiones.py", "v2_acf_neff.py", "v3_variables.py",
+        "v4_referencias.py", "v4_busqueda.py", "v4_seleccion.py",
+        "v4_comparaciones.py", "v4_tareas.py", "v4_detectores.py", "v4_final.py",
+    }
+    vistos = {script for script, _ in llamadas}
+    assert entrenamiento <= vistos
+    assert run_all_v3._SCRIPTS_PREDICCION_UN_HILO <= vistos
+    for script, env_paso in llamadas:
+        if script in entrenamiento:
+            assert not any(v in env_paso for v in hilos_vars), script
+        elif script in run_all_v3._SCRIPTS_PREDICCION_UN_HILO:
+            assert all(env_paso.get(v) == "1" for v in hilos_vars), script

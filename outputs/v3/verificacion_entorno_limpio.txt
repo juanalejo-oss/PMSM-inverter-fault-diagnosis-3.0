@@ -1,9 +1,9 @@
 Verificacion de reproducibilidad - run_all_v3.py --verificar
 CONJUNTO_PRINCIPAL: S_RAW (outputs/v3/)
 Interprete: C:\Users\JUAN PABLO ALEJO\AppData\Local\Temp\claude\cee6c8892fee5fc4\23465b65-55f9-439c-911d-3d70c8981ebe\scratchpad\venv_v51\Scripts\python.exe
-Directorio temporal (regeneracion aislada, no se sube a git): C:\Users\JUANPA~1\AppData\Local\Temp\pmsm_v3_verificacion_tszczhkt
+Directorio temporal (regeneracion aislada, no se sube a git): C:\Users\JUANPA~1\AppData\Local\Temp\pmsm_v3_verificacion_adzbotag
 
-Pipeline completo regenerado en 1209.5 s (35 pasos).
+Pipeline completo regenerado en 1501.2 s (35 pasos).
 
 ## Hashes de modelos (D-V3-023)
 Modelos: 11 con hash identico, 0 con hash distinto, 0 faltantes (de 11).

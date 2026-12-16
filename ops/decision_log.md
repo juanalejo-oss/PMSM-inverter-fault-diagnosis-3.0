@@ -2661,3 +2661,78 @@ La matriz de confusión de T3 (elegido, bloque final) bajo S_RAW_STD46 tiene las
 **Commit final:** `67915e69489c1522e8d36eaf0c90e1ce5a32cb01` (2026-12-16), en `master`.
 
 ---
+
+### D-V3-061 — Figuras, análisis de desarrollo y determinismo de la predicción con S_RAW_STD46
+
+**Problemas detectados al revisar D-V3-060:**
+
+1. **Ablación (`outputs/v3_std46/figures/tesis/ablacion_v3.png`):** no mostraba las filas S_RAW_STD46 ni S_ELEC_AMPLITUD (D-V3-060), y seguía etiquetando "S_RAW: 8 señales (principal)" aunque el conjunto principal de ese árbol es S_RAW_STD46.
+2. **Perturbaciones (`outputs/v3_std46/figures/tesis/perturbaciones_v3.png`):** el punto "sin perturbar" (nivel 0) tomaba macro-F1=0,8871/FAR=0,3981 de la fila "S_RAW" (sin amplitud) de `v6_ablacion.csv`, en vez de 0,9946/0,0186 (modelo elegido sin perturbar, bloque prueba, `v5_resumen_global.csv`). El error producía un falso pico en el escenario `offset_termico_comun`, nivel +5.
+3. **Brecha y persistencia:** `v4_sensibilidad_gap.csv` y `v4_persistencia.csv` (sección 5c/5d de `v4_comparaciones.py`) seguían usando `PRED_COLS` (S_RAW) para "elegido"/"competidor" en vez de `columnas_modelo`/`columnas_modelo_validas` (D-V3-059/060): la fila "elegido" mezclaba la configuración nueva (RF `max_depth=5`, D-V3-059) con las variables viejas (8 columnas, sin std_Ia_46/std_Ib_46).
+
+**Cambios (solo bajo `CONJUNTO_PRINCIPAL=S_RAW_STD46`; el modo por defecto queda exactamente igual que antes de D-V3-061):**
+
+- **(a) `v11_figuras_tesis.py`:** la ablación toma `order`/`names`/título desde `config_v3.CONJUNTO_PRINCIPAL`, sin texto fijo. En modo nuevo: S_RAW_STD46 → "S_RAW + amplitud de Ia e Ib (principal)", S_RAW → "S_RAW (sin amplitud)", S_ELEC_AMPLITUD → "Eléctricas + amplitud"; título "Macro-F1 de T3 por conjunto de variables". En modo por defecto, `order`/`names`/título quedan byte a byte iguales a antes de D-V3-061 (se verificó que la ablación S_RAW del modo por defecto reproduce exactamente la cifra del modelo elegido — 0,9382586951059102/0,1175785797438882 en ambas fuentes — así que el cambio de fuente de datos del nivel 0 es seguro en ese modo también). Se añadió `_base_sin_perturbar(out_dir)`, que lee `v5_resumen_global.csv` (partición="prueba", modelo="elegido") en vez de la fila "S_RAW" de `v6_ablacion.csv`; usada en ambos modos. Figuras de v11/v12 revisadas, sin cambios de código necesarios (ya eran agnósticas al árbol vía `config_v3.OUT_V3`/`TAB`, y "elegido"=RF/"competidor"=HGB en ambos árboles): comparación de modelos, matriz de confusión (B4), ROC/puntos operativos, deriva, series temporales, correlaciones, particiones térmicas, sensibilidad a la brecha (esta última solo necesitaba el dato corregido de `v4_comparaciones.py`, sin cambio de código en v12).
+- **(b) `v4_comparaciones.py`:** en modo S_RAW_STD46, las secciones 5c (sensibilidad a la brecha) y 5d (persistencia) usan `columnas_modelo`/`columnas_modelo_validas` para "elegido" y "competidor" (con `assert` de completitud de std46 en validación); la referencia B3_centroide sigue con `PRED_COLS`, sin cambios. Se confirmó que `v4_comparaciones.py` no congela ningún modelo: `v4_modelos_hashes.csv` quedó byte a byte idéntico antes/después de regenerar el árbol nuevo.
+- **(c) Regeneración:** se regeneraron, en modo nuevo, `v4_comparaciones.py`, `v11_figuras_tesis.py`, `v12_figuras_tesis_complementarias.py` y `v10_cierre.py`. En modo por defecto se confirmó que `outputs/v3` no cambia salvo columnas no deterministas (`fit_time_s` en `v4_ponderacion.csv`, revertida) y el manifiesto autorreferente.
+- **(d) Prueba nueva (`tests/test_v5_v12_std46.py`):** en S_RAW_STD46, el nivel 0 de la figura de perturbaciones usa las métricas del modelo elegido (`v11._base_sin_perturbar`), no la fila "S_RAW" de la ablación.
+
+**Hallazgo de no determinismo (encontrado al verificar el paso anterior, no causado por los cambios de (a)-(d); `v8_umbral_deriva.py` no fue tocado por D-V3-061):** la primera verificación completa en modo S_RAW_STD46 (tras (a)-(d)) falló de forma intermitente con 3 discrepancias en `v8_politicas.csv` (FAR/precision del competidor, bloque prueba, diferencia ≈0,001773≈1/564) y `v8_puntos_operativos.{pdf,png}`. Investigación: dos regeneraciones adicionales del árbol completo en el mismo entorno virtual limpio coincidieron entre sí y con la referencia versionada (0 discrepancias en ambas) — descarta un desajuste estable de entorno/build. Localización: el umbral P2 del competidor (HistGradientBoostingClassifier) es `t≈1,2170677769929306e-05` (zona de puntajes de F0 casi nulos); una muestra F0 del bloque de prueba puntúa `1,2197447532114047e-05`, a solo **2,68e-8 del umbral** — margen compatible con el ruido de último bit de la suma paralela (OpenMP) que `HistGradientBoostingClassifier` hace internamente al predecir (no al entrenar: con semilla fija, el ajuste ya es determinista). El bloque de calibración que define `t` está protegido por construcción (vecino más cercano a ~1e-7 de `t`); el bloque de prueba no tiene esa protección, y esta muestra cae en la zona de riesgo.
+
+**Primer intento de corrección, descartado:** fijar `OMP_NUM_THREADS=MKL_NUM_THREADS=OPENBLAS_NUM_THREADS=1` para TODO el pipeline (incluido entrenamiento) eliminaba el no determinismo en `v8_politicas.csv`/`v8_puntos_operativos` (0 discrepancias en 11/11 hashes salvo uno), pero cambiaba el hash SHA-256 de `competidor_HGB.joblib`. Diagnóstico exhaustivo (comparación de atributos del objeto `HistGradientBoostingClassifier` ajustado): los 2700 nodos de los 300 árboles y los umbrales de binning (`bin_thresholds_`) quedaron bit a bit idénticos; el único atributo que cambiaba era `_bin_mapper.n_threads` (6→1, el conteo de hilos usado al ajustar, metadato de proveniencia sin efecto en ninguna predicción) — confirmado con `comparar_tablas`/`comparar_figuras`/`comparar_hashes_modelos` dando 0 diferencias en todo lo demás. Aun así, por ser un hash de modelo congelado (D-V3-023 lo fija como ancla), se descartó esta vía: no se re-congeló nada.
+
+**Corrección final — un solo hilo SOLO en los pasos de predicción:** en `run_all_v3.py`, el conjunto nuevo `_SCRIPTS_PREDICCION_UN_HILO` (`v5_predicciones.py`, `v5_metricas.py`, `v5_eventos.py`, `v5_incertidumbre.py`, `v5_deriva.py`, `v6_ablacion.py`, `v6_importancia.py`, `v6_historia_termica.py`, `v7_detectores.py`, `v8_umbral_deriva.py`, `v9_perturbaciones.py`, `close_f7_v3.py`, `v11_figuras_tesis.py`, `v12_figuras_tesis_complementarias.py`) recibe `OMP_NUM_THREADS=MKL_NUM_THREADS=OPENBLAS_NUM_THREADS=1`; los pasos de entrenamiento/congelamiento (V1–V4) se ejecutan con el entorno sin esas variables, exactamente igual que antes de D-V3-061, en ambos modos. `n_jobs=-1` de `RandomForestClassifier` (`src/v4_comun.py`) no se modificó: sus puntajes de predicción fueron idénticos en todas las pruebas de reproducibilidad de este hallazgo. **Prueba nueva (`tests/test_run_all_verificacion.py::test_un_solo_hilo_solo_en_pasos_de_prediccion`):** mockea `ejecutar_paso` para confirmar que los scripts de entrenamiento (V2–V4) no reciben esas tres variables y los de `_SCRIPTS_PREDICCION_UN_HILO` sí.
+
+**`v4_sensibilidad_gap.csv` (outputs/v3_std46/, contenido completo):**
+
+```
+G,pliegue,modelo,macro_f1_T3,FAR_T1,n_train,n_val
+25,1,elegido,0.9992437669857025,0.0,3577,1411
+25,1,competidor,0.9800269571777961,0.007042253521126761,3577,1411
+25,1,B3_centroide,0.5926921981413426,0.625,4027,1411
+25,2,elegido,1.0,0.0,4988,1411
+25,2,competidor,1.0,0.0,4988,1411
+25,2,B3_centroide,0.5782737010286705,0.6338028169014085,5438,1411
+25,3,elegido,1.0,0.0,6399,1411
+25,3,competidor,1.0,0.0,6399,1411
+25,3,B3_centroide,0.5551507831056663,0.6549295774647887,6849,1411
+50,1,elegido,0.999219797171051,0.0,3241,1373
+50,1,competidor,0.9984558710156719,0.0017730496453900709,3241,1373
+50,1,B3_centroide,0.5860968087578424,0.6205673758865248,3691,1373
+50,2,elegido,1.0,0.0,4614,1373
+50,2,competidor,1.0,0.0,4614,1373
+50,2,B3_centroide,0.5659339254116093,0.6631205673758865,5064,1373
+50,3,elegido,1.0,0.0,5987,1373
+50,3,competidor,1.0,0.0,5987,1373
+50,3,B3_centroide,0.5645586548133595,0.6276595744680851,6437,1373
+100,1,elegido,0.6251536360018327,0.0,2684,1298
+100,1,competidor,0.6196802003868722,0.0035971223021582736,2684,1298
+100,1,B3_centroide,0.5818387397950064,0.5773381294964028,3028,1298
+100,2,elegido,0.8565187799814494,0.0,3893,1298
+100,2,competidor,0.8573524586706287,0.0,3893,1298
+100,2,B3_centroide,0.5672164937351423,0.6726618705035972,4314,1298
+100,3,elegido,0.858974358974359,0.0,5163,1298
+100,3,competidor,0.8573524586706287,0.0,5163,1298
+100,3,B3_centroide,0.5501983254849466,0.6312949640287769,5612,1298
+```
+
+**`v4_persistencia.csv` (outputs/v3_std46/, contenido completo):**
+
+```
+k,FAR_promedio,recall_promedio,latencia_s
+1,0.0,1.0,0.0
+3,0.0,0.9802224969097652,0.201999798000202
+5,0.0,0.9604449938195302,0.403999596000404
+```
+
+**Verificación (a), primera corrida en modo S_RAW_STD46 (`CONJUNTO_PRINCIPAL=S_RAW_STD46 python run_all_v3.py --verificar --reporte outputs/v3_std46/verificacion_entorno_limpio.txt`, mismo entorno virtual limpio de D-V3-051/060):** pipeline completo regenerado en 1107,3 s (26 pasos); 11/11 modelos con hash idéntico; 55 tablas idénticas (tolerancia 1e-9), 1 no comparable (manifiesto), 0 con diferencia, 0 faltantes, 0 nuevas (de 56); 42 figuras idénticas, 0 con diferencia, 0 faltantes, 0 nuevas; `data/processed/dataset_v3.csv` idéntico (10892 filas). **VERIFICACION SUPERADA: 0 discrepancias.**
+
+**Verificación (b), segunda corrida en modo S_RAW_STD46 (misma orden, mismo entorno):** pipeline completo regenerado en similar duración (26 pasos); 11/11 modelos con hash idéntico; 55 tablas idénticas, 1 no comparable, 0 con diferencia, 0 faltantes, 0 nuevas; 42 figuras idénticas, 0 con diferencia, 0 faltantes, 0 nuevas; dataset idéntico. **VERIFICACION SUPERADA: 0 discrepancias.** Reporte final (el que queda versionado): `outputs/v3_std46/verificacion_entorno_limpio.txt`.
+
+**Verificación (c), modo por defecto (`python run_all_v3.py --verificar`, mismo entorno virtual limpio):** pipeline completo regenerado en 1501,2 s (35 pasos); 11/11 modelos con hash idéntico; 83 tablas idénticas (tolerancia 1e-9), 4 no comparables (históricas o manifiesto), 0 con diferencia, 0 faltantes, 0 nuevas (de 87); 76 figuras idénticas, 0 con diferencia, 0 faltantes, 0 nuevas; dataset idéntico. **VERIFICACION SUPERADA: 0 discrepancias.** Reporte: `outputs/v3/verificacion_entorno_limpio.txt`.
+
+**Etiqueta `entrega-v3` sin mover:** verificado, sigue en `43ad5154c33b836756c54c0971e1a82c4aeaca15`.
+
+**Autorizado por:** Autor; ejecutado por Ingeniero de pipeline.
+
+---
